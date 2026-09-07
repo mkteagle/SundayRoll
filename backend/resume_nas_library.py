@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import database_retry
 import asyncio
 import os
 from pathlib import Path
@@ -98,9 +99,9 @@ def reconcile(relative: str, receipt: dict, source_root: Path) -> bool:
 
 async def mirror(relative: str, receipt: dict, source_root: Path, privacy: str) -> bool:
     photo_id = receipt["kindred_photo_id"]
-    if main._existing_flickr_copy(photo_id):
+    if await database_retry.call(lambda: main._existing_flickr_copy(photo_id), label='_existing_flickr_copy'):
         return False
-    creds = main.get_flickr_credentials()
+    creds = await database_retry.call(lambda: main.get_flickr_credentials(), label='get_flickr_credentials')
     if not creds:
         raise RuntimeError("Flickr OAuth is not configured")
     source = source_root / relative
@@ -116,28 +117,33 @@ async def mirror(relative: str, receipt: dict, source_root: Path, privacy: str) 
         if original is None:
             raise FileNotFoundError(f"Managed video original missing: {photo_id}")
         video_queue.enqueue(photo_id, original, metadata, privacy)
-        main._queue_flickr_replication(photo_id)
+        await database_retry.call(lambda: main._queue_flickr_replication(photo_id), label='_queue_flickr_replication')
         receipt["flickr_status"] = "queued"
         return False
-    job_id = main._queue_flickr_replication(photo_id)
-    main._set_replication_status(job_id, "running")
+    job_id = await database_retry.call(lambda: main._queue_flickr_replication(photo_id), label='_queue_flickr_replication')
+    await database_retry.call(lambda: main._set_replication_status(job_id, "running"), label='_set_replication_status')
     try:
-        flickr_id = await main._upload_to_flickr(
-            str(source), source.name, metadata["title"], metadata["description"],
-            creds, privacy=privacy,
-        )
-        main._record_flickr_copy(photo_id, flickr_id, creds.get("user_id", ""))
+        flickr_id = database_retry.recorded_flickr_result(photo_id, creds.get("user_id", ""))
+        if not flickr_id:
+            flickr_id = await main._upload_to_flickr(
+                str(source), source.name, metadata["title"], metadata["description"],
+                creds, privacy=privacy,
+            )
+        database_retry.save_flickr_result(photo_id, flickr_id, creds.get("user_id", ""))
+        await database_retry.call(lambda: main._record_flickr_copy(photo_id, flickr_id, creds.get("user_id", "")), label='_record_flickr_copy')
         if metadata["taken_at_unix"]:
             await main._flickr_set_dates(flickr_id, metadata["taken_at_unix"], creds)
         if metadata["latitude"] is not None and metadata["longitude"] is not None:
             await main._flickr_set_location(
                 flickr_id, metadata["latitude"], metadata["longitude"], creds
             )
-        main._set_replication_status(job_id, "done")
+        await database_retry.call(lambda: main._set_replication_status(job_id, "done"), label='_set_replication_status')
         receipt["flickr_photo_id"] = flickr_id
         return True
+    except database_retry.DatabaseUnavailable:
+        raise
     except Exception as exc:
-        main._set_replication_status(job_id, "retry", f"{type(exc).__name__}: {exc}"[:1000])
+        await database_retry.call(lambda: main._set_replication_status(job_id, "retry", f"{type(exc).__name__}: {exc}"[:1000]), label='_set_replication_status')
         raise
     finally:
         Path(str(source) + ".jpg").unlink(missing_ok=True)
@@ -163,7 +169,7 @@ async def _run(args: argparse.Namespace) -> int:
     recovered = 0
     verified_receipts = set()
     for number, (relative, receipt) in enumerate(receipts.items(), 1):
-        if reconcile(relative, receipt, source_root):
+        if await database_retry.call(lambda: reconcile(relative, receipt, source_root), label='reconcile'):
             recovered += 1
             verified_receipts.add(relative)
         if number % 100 == 0:
@@ -173,9 +179,9 @@ async def _run(args: argparse.Namespace) -> int:
 
     # Read available mirrors once. Completed files need neither a second
     # reconciliation nor a full checkpoint rewrite on every restart.
-    available_mirrors = {str(row["photo_id"]): row["provider_key"] for row in main.db_query(
+    available_mirrors = {str(row["photo_id"]): row["provider_key"] for row in await database_retry.call(lambda: main.db_query(
         "SELECT photo_id, provider_key FROM photo_copies WHERE provider='flickr' AND status='available'"
-    )}
+    ), label='db_query')}
     mirrored = 0
     analyzed = 0
     failures = 0
@@ -203,34 +209,37 @@ async def _run(args: argparse.Namespace) -> int:
             else:
                 receipt = receipts[relative]
                 if relative not in verified_receipts:
-                    reconcile(relative, receipt, source_root)
+                    await database_retry.call(lambda: reconcile(relative, receipt, source_root), label='reconcile')
             if await mirror(relative, receipt, source_root, args.privacy):
                 mirrored += 1
-            flickr_id = receipt.get("flickr_photo_id") or main._existing_flickr_copy(
+            flickr_id = receipt.get("flickr_photo_id") or await database_retry.call(lambda: main._existing_flickr_copy(
                 receipt["kindred_photo_id"]
-            )
+            ), label='_existing_flickr_copy')
             receipt["flickr_photo_id"] = flickr_id
             if (
                 not args.defer_analysis
                 and flickr_id
                 and source.suffix.lower() not in staged_import.VIDEO_EXTENSIONS
             ):
-                already_processed = main.db_query(
+                already_processed = await database_retry.call(lambda: main.db_query(
                     "SELECT 1 FROM processed_photos WHERE photo_id = %s LIMIT 1",
                     (flickr_id,),
-                )
+                ), label='db_query')
                 if not already_processed:
                     original = managed_original(receipt["kindred_photo_id"])
                     await main._process_uploaded_photo(
                         flickr_id, str(original) if original else None
                     )
-                    processed = main.db_query(
+                    processed = await database_retry.call(lambda: main.db_query(
                         "SELECT 1 FROM processed_photos WHERE photo_id = %s LIMIT 1",
                         (flickr_id,),
-                    )
+                    ), label='db_query')
                     if processed:
                         analyzed += 1
             progress["failed"].pop(relative, None)
+        except database_retry.DatabaseUnavailable as exc:
+            print(f"[import] paused at {relative}: {exc}; checkpoint retained", flush=True)
+            return 1
         except Exception as exc:
             failures += 1
             progress["failed"][relative] = f"{type(exc).__name__}: {exc}"[:1000]

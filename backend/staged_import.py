@@ -14,6 +14,7 @@ deleted or moved.
 from __future__ import annotations
 
 import argparse
+import database_retry
 from contextlib import contextmanager
 import fcntl
 import tempfile
@@ -152,39 +153,44 @@ async def import_one(
     import main
 
     metadata = read_metadata(source)
-    nas_copy = main._store_nas_original(
+    nas_copy = await database_retry.call(lambda: main._store_nas_original(
         str(source), source.name, main._content_type_for_filename(source.name),
         metadata["title"], metadata["description"], metadata["taken_at_unix"],
         metadata["latitude"], metadata["longitude"], None,
-    )
+    ), label='_store_nas_original')
     if not nas_copy:
         raise RuntimeError("PHOTO_STORAGE_ROOT is not configured")
 
-    flickr_id = main._existing_flickr_copy(nas_copy["kindred_photo_id"])
+    flickr_id = await database_retry.call(lambda: main._existing_flickr_copy(nas_copy["kindred_photo_id"]), label='_existing_flickr_copy')
     replication_job_id = None
     if not flickr_id and mirror_flickr:
-        credentials = main.get_flickr_credentials()
+        credentials = await database_retry.call(lambda: main.get_flickr_credentials(), label='get_flickr_credentials')
         if not credentials:
             raise RuntimeError("Flickr OAuth is not configured")
-        replication_job_id = main._queue_flickr_replication(nas_copy["kindred_photo_id"])
-        main._set_replication_status(replication_job_id, "running")
+        replication_job_id = await database_retry.call(lambda: main._queue_flickr_replication(nas_copy["kindred_photo_id"]), label='_queue_flickr_replication')
+        await database_retry.call(lambda: main._set_replication_status(replication_job_id, "running"), label='_set_replication_status')
         try:
-            flickr_id = await main._upload_to_flickr(
-                str(source), source.name, metadata["title"],
-                metadata["description"], credentials, privacy=privacy,
-            )
-            main._record_flickr_copy(
+            flickr_id = database_retry.recorded_flickr_result(nas_copy["kindred_photo_id"], credentials.get("user_id", ""))
+            if not flickr_id:
+                flickr_id = await main._upload_to_flickr(
+                    str(source), source.name, metadata["title"],
+                    metadata["description"], credentials, privacy=privacy,
+                )
+            database_retry.save_flickr_result(nas_copy["kindred_photo_id"], flickr_id, credentials.get("user_id", ""))
+            await database_retry.call(lambda: main._record_flickr_copy(
                 nas_copy["kindred_photo_id"], flickr_id, credentials.get("user_id", "")
-            )
+            ), label='_record_flickr_copy')
             if metadata["taken_at_unix"]:
                 await main._flickr_set_dates(flickr_id, metadata["taken_at_unix"], credentials)
             if metadata["latitude"] is not None and metadata["longitude"] is not None:
                 await main._flickr_set_location(
                     flickr_id, metadata["latitude"], metadata["longitude"], credentials
                 )
-            main._set_replication_status(replication_job_id, "done")
+            await database_retry.call(lambda: main._set_replication_status(replication_job_id, "done"), label='_set_replication_status')
+        except database_retry.DatabaseUnavailable:
+            raise
         except Exception as exc:
-            main._set_replication_status(replication_job_id, "retry", str(exc)[:1000])
+            await database_retry.call(lambda: main._set_replication_status(replication_job_id, "retry", str(exc)[:1000]), label='_set_replication_status')
             raise
         finally:
             # HEIC conversion creates this temporary sibling. Never alter source originals.
@@ -278,6 +284,9 @@ async def _run(args: argparse.Namespace) -> int:
                 )
             progress["completed"][relative] = receipt
             progress["failed"].pop(relative, None)
+        except database_retry.DatabaseUnavailable as exc:
+            print(f"[import] paused at {relative}: {exc}; checkpoint retained", flush=True)
+            return 1
         except Exception as exc:
             progress["failed"][relative] = str(exc)[:1000]
             print(f"[import] failed {relative}: {exc}", flush=True)
