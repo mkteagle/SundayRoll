@@ -20,7 +20,9 @@ def managed_original(photo_id: str) -> Path | None:
     except (ValueError, TypeError):
         return None
     root = Path(os.environ["PHOTO_STORAGE_ROOT"])
-    matches = list(root.glob(f"{photo_id[:2]}/{photo_id}/original.*"))
+    matches = list((root / "videos").glob(f"{photo_id[:2]}/{photo_id}/original.*"))
+    if not matches:
+        matches = list(root.glob(f"{photo_id[:2]}/{photo_id}/original.*"))
     return matches[0] if len(matches) == 1 else None
 
 
@@ -107,6 +109,15 @@ async def mirror(relative: str, receipt: dict, source_root: Path, privacy: str) 
     if source is None or not source.exists():
         raise FileNotFoundError(relative)
     metadata = staged_import.read_metadata(source_root / relative)
+    if source.suffix.lower() in staged_import.VIDEO_EXTENSIONS:
+        copies = main.db_query("SELECT provider_key, sha256 FROM photo_copies WHERE photo_id=%s AND provider='nas' AND status='available'", (photo_id,))
+        if not copies:
+            raise RuntimeError('Video has no durable NAS copy')
+        main._queue_video(dict(copies[0], kindred_photo_id=photo_id),
+                          metadata['title'], metadata['description'], privacy,
+                          metadata['taken_at_unix'], metadata['latitude'], metadata['longitude'])
+        receipt['flickr_status'] = 'pending'
+        return False
     job_id = main._queue_flickr_replication(photo_id)
     main._set_replication_status(job_id, "running")
     try:

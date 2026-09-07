@@ -96,6 +96,72 @@ services:
       - ./data/model-cache:/app/cache
     networks: [kindred-internal]
 
+  video-converter:
+    image: kindred-api:recovery-54b251c
+    profiles: [video]
+    restart: unless-stopped
+    command: ["python", "-u", "/app/video_mirror.py", "convert"]
+    cpus: 2.0
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kindred}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-kindred}
+      PYTHONUNBUFFERED: "1"
+      XDG_CACHE_HOME: /app/cache
+      PHOTO_STORAGE_ROOT: /data/photos/originals
+      API_KEY: ${API_KEY:?Set API_KEY in .env}
+      SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
+      FLICKR_API_KEY: ${FLICKR_API_KEY:-}
+      FLICKR_SECRET: ${FLICKR_SECRET:-}
+      FLICKR_OAUTH_TOKEN: ${FLICKR_OAUTH_TOKEN:-}
+      FLICKR_OAUTH_SECRET: ${FLICKR_OAUTH_SECRET:-}
+      FLICKR_USER_ID: ${FLICKR_USER_ID:-}
+      APP_REVIEW_USERNAME: ${APP_REVIEW_USERNAME:-}
+      APP_REVIEW_PASSWORD: ${APP_REVIEW_PASSWORD:-}
+      PYTHONPATH: /app:/app/data
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    volumes:
+      - ./data/backend:/app/data
+      - ./data/photos:/data/photos
+    networks: [kindred-internal]
+
+  video-uploader:
+    image: kindred-api:recovery-54b251c
+    profiles: [video]
+    restart: unless-stopped
+    command: ["python", "-u", "/app/video_mirror.py", "upload"]
+    cpus: 2.0
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kindred}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-kindred}
+      PYTHONUNBUFFERED: "1"
+      XDG_CACHE_HOME: /app/cache
+      PHOTO_STORAGE_ROOT: /data/photos/originals
+      API_KEY: ${API_KEY:?Set API_KEY in .env}
+      SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
+      FLICKR_API_KEY: ${FLICKR_API_KEY:-}
+      FLICKR_SECRET: ${FLICKR_SECRET:-}
+      FLICKR_OAUTH_TOKEN: ${FLICKR_OAUTH_TOKEN:-}
+      FLICKR_OAUTH_SECRET: ${FLICKR_OAUTH_SECRET:-}
+      FLICKR_USER_ID: ${FLICKR_USER_ID:-}
+      APP_REVIEW_USERNAME: ${APP_REVIEW_USERNAME:-}
+      APP_REVIEW_PASSWORD: ${APP_REVIEW_PASSWORD:-}
+      PYTHONPATH: /app:/app/data
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    volumes:
+      - ./data/backend:/app/data
+      - ./data/photos:/data/photos
+    networks: [kindred-internal]
+
   web:
     build:
       context: ../../apps/web

@@ -30,7 +30,9 @@ class LocalStorageProvider(StorageProvider):
         stable_id = str(uuid.UUID(photo_id))
         source = Path(source)
         digest = sha256()
-        destination_dir = self.root / stable_id[:2] / stable_id
+        from video_mirror import VIDEO_EXTENSIONS
+        archive = self.root / "videos" if Path(filename).suffix.lower() in VIDEO_EXTENSIONS else self.root
+        destination_dir = archive / stable_id[:2] / stable_id
         destination_dir.mkdir(parents=True, exist_ok=True)
         destination = destination_dir / f"original{self._safe_suffix(filename)}"
 
