@@ -20,7 +20,7 @@ import { JUNK_LABELS, refreshLibraryVisibility, type JunkReason } from "@/lib/li
 import { BACKEND, fmt } from "@/lib/constants";
 import { useFavorites } from "@/components/kx/favorites";
 import { OptimizedPhoto } from "@/components/optimized-photo";
-import { loadedThumbnail, photoImageUrl, prefetchImage, viewerImageUrl } from "@/lib/image-delivery";
+import { loadedThumbnail, prefetchImage, setViewerImagePending, viewerImageUrl } from "@/lib/image-delivery";
 import { ChevronLeftIcon, CloseIcon, HeartIcon } from "@/components/kx/icons";
 
 const VideoGifDialog = lazy(() => import("./video-gif-dialog"));
@@ -221,7 +221,7 @@ function PhotoLightboxOverlay({
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [mediaResult, setMediaResult] = useState<{ url: string; loaded: boolean }>();
-  const [detailPhotoId, setDetailPhotoId] = useState<string>();
+  const [detailResult, setDetailResult] = useState<{ photoId: string; loaded: boolean }>();
   const [retry, setRetry] = useState<{ photoId: string; attempt: number }>();
   const [moreOpen, setMoreOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -253,27 +253,46 @@ function PhotoLightboxOverlay({
   const hasPrev = index > 0;
   const hasNext = index < total - 1;
 
+  const cachedThumb = useMemo(() => loadedThumbnail(photoId), [photoId]);
+  const isVideo = currentPhoto?.media_kind === "video";
+  const videoUrl = `${BACKEND}/photos/${photoId}/local?variant=original`;
+  const posterUrl = `${BACKEND}/photos/${photoId}/local?variant=thumb`;
+  const mediaUrl = isVideo ? videoUrl : viewerImageUrl(photoId);
+  const attempt = retry?.photoId === photoId ? retry.attempt : 0;
+  const requestUrl = attempt ? `${mediaUrl}&retry=${attempt}` : mediaUrl;
+  const imageLoaded = mediaResult?.url === requestUrl && mediaResult.loaded;
+  const imageError = mediaResult?.url === requestUrl && !mediaResult.loaded;
+  const detailLoaded = detailResult?.photoId === photoId && detailResult.loaded;
+  const detailRequested = !isVideo && imageLoaded && (zoom > 1 || detailLoaded);
+  const prioritizing = (!imageLoaded && !imageError) || (detailRequested && detailResult?.photoId !== photoId);
+
+  useLayoutEffect(() => {
+    if (!prioritizing) return;
+    setViewerImagePending(true);
+    return () => setViewerImagePending(false);
+  }, [prioritizing]);
+
   // Fetch metadata
   const { data: metadata } = useQuery<PhotoMetadata>({
     queryKey: ["photo-metadata", photoId],
-    queryFn: () =>
-      fetch(`${BACKEND}/photos/${photoId}/metadata`).then((r) => {
+    queryFn: ({ signal }) =>
+      fetch(`${BACKEND}/photos/${photoId}/metadata`, { signal }).then((r) => {
         if (!r.ok) return null;
         return r.json();
       }),
-    enabled: !!photoId,
+    enabled: !prioritizing && infoOpen,
     staleTime: 10 * 60 * 1000,
   });
 
   // Fetch detections (people tags)
   const { data: detections } = useQuery<PhotoDetectionsResponse>({
     queryKey: ["photo-detections-lb", photoId],
-    queryFn: () =>
-      fetch(`${BACKEND}/photos/${photoId}/detections`).then((r) => {
+    queryFn: ({ signal }) =>
+      fetch(`${BACKEND}/photos/${photoId}/detections`, { signal }).then((r) => {
         if (!r.ok) return null;
         return r.json();
       }),
-    enabled: !!photoId,
+    enabled: !prioritizing && (infoOpen || !currentPhoto?.photo_title),
     staleTime: 10 * 60 * 1000,
   });
 
@@ -294,7 +313,7 @@ function PhotoLightboxOverlay({
     setZoom(1);
     setPanOffset({ x: 0, y: 0 });
     setRetry(undefined);
-    setDetailPhotoId(undefined);
+    setDetailResult(undefined);
     setMoreOpen(false);
     setShareOpen(false);
     setCopySuccess(false);
@@ -475,26 +494,13 @@ function PhotoLightboxOverlay({
     return groups;
   }, [detections]);
 
-  const cachedThumb = useMemo(() => loadedThumbnail(photoId), [photoId]);
-  const thumbUrl = cachedThumb || currentPhoto?.thumbnail_url || photoImageUrl(photoId, 320);
-  const isVideo = currentPhoto?.media_kind === "video";
-  // Videos stream the NAS original; the poster is the cached frame ffmpeg cut.
-  const videoUrl = `${BACKEND}/photos/${photoId}/local?variant=original`;
-  const posterUrl = `${BACKEND}/photos/${photoId}/local?variant=thumb`;
-  const mediaUrl = isVideo ? videoUrl : viewerImageUrl(photoId);
-  const attempt = retry?.photoId === photoId ? retry.attempt : 0;
-  const requestUrl = attempt && mediaUrl ? `${mediaUrl}&retry=${attempt}` : mediaUrl;
-  const imageLoaded = mediaResult?.url === requestUrl && mediaResult.loaded;
-  const imageError = mediaResult?.url === requestUrl && !mediaResult.loaded;
-  const detailLoaded = detailPhotoId === photoId;
-  const detailRequested = !isVideo && imageLoaded && (zoom > 1 || detailLoaded);
   const photoTransform = {
     transform: `scale(${zoom}) translate(${panOffset.x / zoom}px, ${panOffset.y / zoom}px)`,
     transition: dragging ? "none" : "transform 0.2s ease",
   };
 
   useEffect(() => {
-    if (!imageLoaded) return;
+    if (!imageLoaded || prioritizing) return;
     const controller = new AbortController();
     for (const offset of [1, -1]) {
       const photo = photos[index + offset];
@@ -503,7 +509,7 @@ function PhotoLightboxOverlay({
       }
     }
     return () => controller.abort();
-  }, [imageLoaded, index, photos]);
+  }, [imageLoaded, index, photos, prioritizing]);
 
   const title = currentPhoto?.photo_title || detections?.photo_title || (isVideo ? "Untitled video" : "Untitled photo");
 
@@ -705,8 +711,8 @@ function PhotoLightboxOverlay({
 
             {!isVideo && (
               <div className="lb-photo-stage">
-                {!imageLoaded && (
-                  <img src={thumbUrl} alt="" className="lb-placeholder" referrerPolicy="no-referrer" draggable={false} />
+                {!imageLoaded && cachedThumb && (
+                  <img src={cachedThumb} alt="" className="lb-placeholder" referrerPolicy="no-referrer" draggable={false} style={photoTransform} />
                 )}
                 {requestUrl && (
                   <img
@@ -727,11 +733,13 @@ function PhotoLightboxOverlay({
                   <img
                     key={photoId}
                     src={viewerImageUrl(photoId, true)}
+                    fetchPriority="high"
                     decoding="async"
                     alt=""
                     aria-hidden="true"
                     className={`lb-main-image ${detailLoaded ? "is-loaded" : ""}`}
-                    onLoad={() => setDetailPhotoId(photoId)}
+                    onLoad={() => setDetailResult({ photoId, loaded: true })}
+                    onError={() => setDetailResult({ photoId, loaded: false })}
                     onClick={handleImageClick}
                     draggable={false}
                     style={photoTransform}
@@ -771,7 +779,7 @@ function PhotoLightboxOverlay({
                 aria-label={`${p.media_kind === "video" ? "Video" : "Photo"} ${i + 1}`}
                 aria-current={i === index ? "true" : undefined}
               >
-                <OptimizedPhoto photoId={p.photo_id} video={p.media_kind === "video"} thumbnailUrl={p.thumbnail_url} />
+                <OptimizedPhoto photoId={p.photo_id} video={p.media_kind === "video"} thumbnailUrl={p.thumbnail_url} defer={prioritizing} />
               </button>
             ))}
           </div>

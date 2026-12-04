@@ -1,16 +1,24 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { decodedThumbnail, retainDecodedThumbnail, touchDecodedThumbnail } from "@/lib/decoded-thumbnails";
-import { forgetThumbnail, loadedThumbnail, rememberThumbnail, thumbnailUrlIsFresh } from "@/lib/image-delivery";
+import {
+  fallbackThumbnailUrl,
+  forgetThumbnail,
+  isViewerImagePending,
+  loadedThumbnail,
+  rememberThumbnail,
+  subscribeToViewerPriority,
+  thumbnailUrlIsFresh,
+} from "@/lib/image-delivery";
 import { thumbUrl } from "@/components/kx/photos";
 
 export type ThumbnailPriority = "visible" | "nearby" | "deferred" | "automatic";
 
-/** Display a bounded thumbnail with one fallback to Kindred's delivery route. */
+/** Display a bounded thumbnail and retry through the NAS when delivery fails. */
 export function OptimizedPhoto({
   photoId, video = false, alt = "", className, thumbnailUrl,
-  priority = "automatic", onSettled, thumbnailScope,
+  priority = "automatic", onSettled, thumbnailScope, defer = false,
 }: {
   photoId: string;
   video?: boolean;
@@ -18,11 +26,13 @@ export function OptimizedPhoto({
   className?: string;
   thumbnailUrl?: string;
   thumbnailScope?: string;
+  defer?: boolean;
   priority?: ThumbnailPriority;
   onSettled?: (id: string) => void;
 }) {
   const [failedDirect, setFailedDirect] = useState<string[]>([]);
   const [result, setResult] = useState<{ photoId: string; url: string; loaded: boolean }>();
+  const viewerPending = useSyncExternalStore(subscribeToViewerPriority, isViewerImagePending, () => false);
   const virtualized = priority !== "automatic";
   const decodedId = `${thumbnailScope ?? ""}:${photoId}`;
   const [snapshot, setSnapshot] = useState(() => {
@@ -62,12 +72,13 @@ export function OptimizedPhoto({
   const preferred = [remembered, thumbnailUrl]
     .find(url => url && !failedDirect.includes(url) && thumbnailUrlIsFresh(url));
   const displayed = result?.photoId === photoId && result.loaded ? result.url : undefined;
-  const url = displayed ?? preferred ?? fallback;
+  const nasFallback = fallbackThumbnailUrl(photoId, video);
+  const url = displayed ?? preferred ?? (failedDirect.includes(fallback) ? nasFallback : fallback);
   const resolved = result?.photoId === photoId && result.url === url;
   const loaded = resolved && result.loaded;
   const unavailable = resolved && !result.loaded;
   const wasLoaded = loaded || (!unavailable && remembered === url);
-  const request = priority !== "deferred" || wasLoaded;
+  const request = wasLoaded || (!defer && !viewerPending && priority !== "deferred");
   const state = wasLoaded ? "loaded" : unavailable ? "unavailable" : "loading";
 
   return (
@@ -80,6 +91,7 @@ export function OptimizedPhoto({
             <path d="m3 16 5-5 4 4 3-3 6 6" />
             <circle cx="15.5" cy="8.5" r="1" />
           </svg>
+          {unavailable && <span className="kx-thumbnail-unavailable">Thumbnail unavailable</span>}
         </span>
       )}
       {request && !unavailable && (
@@ -95,7 +107,7 @@ export function OptimizedPhoto({
           }}
           onError={() => {
             forgetThumbnail(photoId, url);
-            if (url !== fallback) {
+            if (url !== nasFallback) {
               setFailedDirect(failed => [...failed, url]);
               setResult(current => current?.url === url ? undefined : current);
             }

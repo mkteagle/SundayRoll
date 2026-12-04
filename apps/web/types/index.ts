@@ -93,6 +93,7 @@ export interface FutureFilter {
 
 export interface SearchResult {
   photo_id: string;
+  thumbnail_url?: string;
   media_kind?: "photo" | "video";
   date_taken?: string | null;
   duration_seconds?: number | null;

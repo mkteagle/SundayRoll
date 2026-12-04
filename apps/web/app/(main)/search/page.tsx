@@ -5,6 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { BACKEND, fmt } from "@/lib/constants";
 import type { SearchResult } from "@/types";
+import { OptimizedPhoto } from "@/components/optimized-photo";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { LIBRARY_ICON_PATHS, NavIcon, PlayIcon, SearchIcon } from "@/components/kx/icons";
 import { readRecent, rememberSearch } from "@/components/kx/search-overlay";
@@ -29,6 +30,8 @@ const MEDIA_CHIPS: { value: Media; label: string }[] = [
 
 /** How many people to offer as chips before the list gets unwieldy. */
 const PEOPLE_CHIPS = 4;
+const FIRST_RESULTS = 32;
+const MAX_RESULTS = 100;
 const EMPTY_DATE: DateRange = { field: "taken", from: "", to: "" };
 const CLOCK = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 7v5l3 2";
 const CALENDAR = "M3 6h18v15H3z M3 10h18 M8 3v5m8-5v5";
@@ -65,6 +68,7 @@ function SearchContent() {
   const [recents, setRecents] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [person, setPerson] = useState(searchParams.get("cluster_id") || "");
+  const [expandedQuery, setExpandedQuery] = useState<string | null>(null);
   const initialCategory = searchParams.get("category");
 
   const trimmed = input.trim();
@@ -142,13 +146,15 @@ function SearchContent() {
   const queryReady = lastUrlQuery.current === urlQuery || urlQuery === input;
   const ready = enabled && !settling && queryReady && !searchOpen;
   const captureBrowse = !textQuery && !person && range.field === "taken" && (media !== "all" || Boolean(range.from || range.to));
-  const textResults = useSearchResults(params.toString(), 100, ready && !captureBrowse, true);
+  const searchKey = params.toString();
+  const resultLimit = expandedQuery === searchKey ? MAX_RESULTS : FIRST_RESULTS;
+  const textResults = useSearchResults(searchKey, resultLimit, ready && !captureBrowse, true);
   const catalog = useInfiniteQuery<{ photos: LibraryPhoto[]; next_cursor: string | null }>({
     queryKey: ["kx-search-capture", media, range.from, range.to],
     enabled: ready && captureBrowse,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam, signal }) => {
-      const query = new URLSearchParams({ media, limit: "48", sort: "newest" });
+      const query = new URLSearchParams({ media, limit: "48", sort: "newest", signed_thumbnails: "true" });
       if (range.from) query.set("date_from", range.from);
       if (range.to) query.set("date_to", range.to);
       if (pageParam) query.set("cursor", pageParam as string);
@@ -203,6 +209,7 @@ function SearchContent() {
       results.map((result) => ({
         photo_id: result.photo_id,
         thumb_url: thumbFor(result),
+        thumbnail_url: result.thumbnail_url,
         photo_title: result.photo_title,
         flickr_url: result.flickr_url,
         media_kind: result.media_kind,
@@ -294,7 +301,7 @@ function SearchContent() {
 
       {showResults && <>
         <p className="kx-search-count" role="status">
-          {fmt.format(results.length)}{(captureBrowse ? catalog.hasNextPage : results.length >= 100) ? "+" : ""} {results.length === 1 ? "result" : "results"}
+          {fmt.format(results.length)}{(captureBrowse ? catalog.hasNextPage : results.length >= resultLimit) ? "+" : ""} {results.length === 1 ? "result" : "results"}
         </p>
         {groups.map(([day, items]) => <section key={day} className="kx-search-results-group">
           {day && <h2>{new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(day))}</h2>}
@@ -305,17 +312,20 @@ function SearchContent() {
               onClick={() => openLightbox(result.photo_id, lightboxPhotos)}
               aria-label={result.photo_title || (result.media_kind === "video" ? "Open video" : "Open photo")}
             >
-              <img src={thumbFor(result)} alt="" loading="lazy" decoding="async" />
+              <OptimizedPhoto photoId={result.photo_id} video={result.media_kind === "video"} thumbnailUrl={result.thumbnail_url} />
               {result.media_kind === "video" && <span className="kx-tile-video"><PlayIcon size={10} />{formatDuration(result.duration_seconds) ?? "Video"}</span>}
               {result.match_type === "person" && result.match_name && <span className="kx-matchbadge">{result.match_name}</span>}
             </button>)}
           </div>
         </section>)}
-        {captureBrowse && catalog.isFetchingNextPage && (
+        {(captureBrowse ? catalog.isFetchingNextPage : resultLimit === MAX_RESULTS && textResults.loading) && (
           <div className="kx-library-loading" role="status">
             <span className="kx-spinner-ring" aria-hidden="true" />
             Loading more results…
           </div>
+        )}
+        {!captureBrowse && resultLimit < MAX_RESULTS && results.length >= resultLimit && !searching && (
+          <button className="kx-button" onClick={() => setExpandedQuery(searchKey)}>Show more results</button>
         )}
         {captureBrowse && catalog.hasNextPage && <div ref={resultsEnd} aria-hidden="true" style={{ height: 1 }} />}
       </>}
