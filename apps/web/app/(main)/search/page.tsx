@@ -31,7 +31,7 @@ const MEDIA_CHIPS: { value: Media; label: string }[] = [
 /** How many people to offer as chips before the list gets unwieldy. */
 const PEOPLE_CHIPS = 4;
 const FIRST_RESULTS = 32;
-const MAX_RESULTS = 100;
+const SEARCH_API_LIMIT = 200;
 const EMPTY_DATE: DateRange = { field: "taken", from: "", to: "" };
 const CLOCK = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 7v5l3 2";
 const CALENDAR = "M3 6h18v15H3z M3 10h18 M8 3v5m8-5v5";
@@ -68,7 +68,7 @@ function SearchContent() {
   const [recents, setRecents] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [person, setPerson] = useState(searchParams.get("cluster_id") || "");
-  const [expandedQuery, setExpandedQuery] = useState<string | null>(null);
+  const [searchWindow, setSearchWindow] = useState<{ query: string; limit: number }>();
   const initialCategory = searchParams.get("category");
 
   const trimmed = input.trim();
@@ -147,7 +147,7 @@ function SearchContent() {
   const ready = enabled && !settling && queryReady && !searchOpen;
   const captureBrowse = !textQuery && !person && range.field === "taken" && (media !== "all" || Boolean(range.from || range.to));
   const searchKey = params.toString();
-  const resultLimit = expandedQuery === searchKey ? MAX_RESULTS : FIRST_RESULTS;
+  const resultLimit = searchWindow?.query === searchKey ? searchWindow.limit : FIRST_RESULTS;
   const textResults = useSearchResults(searchKey, resultLimit, ready && !captureBrowse, true);
   const catalog = useInfiniteQuery<{ photos: LibraryPhoto[]; next_cursor: string | null }>({
     queryKey: ["kx-search-capture", media, range.from, range.to],
@@ -175,16 +175,21 @@ function SearchContent() {
   const retry = captureBrowse ? (catalog.isFetchNextPageError ? fetchNextPage : catalog.refetch) : textResults.retry;
   const searching = enabled && (settling || !queryReady || (captureBrowse ? catalog.isLoading : textResults.loading));
   const showResults = ready && results.length > 0;
-  const canLoadNextPage = showResults && captureBrowse && catalog.hasNextPage && !catalog.isFetching && !error;
+  const hasMoreSearchResults = resultLimit < SEARCH_API_LIMIT && results.length >= resultLimit;
+  const hasMoreResults = captureBrowse ? catalog.hasNextPage : hasMoreSearchResults;
+  const canLoadNextPage = showResults && hasMoreResults && !searching && !catalog.isFetching && !error;
   useEffect(() => {
     const target = resultsEnd.current;
     if (!target || !canLoadNextPage) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      if (captureBrowse) void fetchNextPage({ cancelRefetch: false });
+      else setSearchWindow({ query: searchKey, limit: Math.min(resultLimit * 2, SEARCH_API_LIMIT) });
     }, { root: target.closest(".kx-content"), rootMargin: "0px 0px 600px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [canLoadNextPage, fetchNextPage]);
+  }, [canLoadNextPage, captureBrowse, fetchNextPage, resultLimit, searchKey]);
   useEffect(() => {
     if (ready && !searching && !error && debouncedQ) {
       rememberSearch(debouncedQ);
@@ -301,7 +306,7 @@ function SearchContent() {
 
       {showResults && <>
         <p className="kx-search-count" role="status">
-          {fmt.format(results.length)}{(captureBrowse ? catalog.hasNextPage : results.length >= resultLimit) ? "+" : ""} {results.length === 1 ? "result" : "results"}
+          {fmt.format(results.length)}{hasMoreResults ? "+" : ""} {results.length === 1 ? "result" : "results"}
         </p>
         {groups.map(([day, items]) => <section key={day} className="kx-search-results-group">
           {day && <h2>{new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(day))}</h2>}
@@ -318,16 +323,13 @@ function SearchContent() {
             </button>)}
           </div>
         </section>)}
-        {(captureBrowse ? catalog.isFetchingNextPage : resultLimit === MAX_RESULTS && textResults.loading) && (
+        {(captureBrowse ? catalog.isFetchingNextPage : resultLimit > FIRST_RESULTS && textResults.loading) && (
           <div className="kx-library-loading" role="status">
             <span className="kx-spinner-ring" aria-hidden="true" />
             Loading more results…
           </div>
         )}
-        {!captureBrowse && resultLimit < MAX_RESULTS && results.length >= resultLimit && !searching && (
-          <button className="kx-button" onClick={() => setExpandedQuery(searchKey)}>Show more results</button>
-        )}
-        {captureBrowse && catalog.hasNextPage && <div ref={resultsEnd} aria-hidden="true" style={{ height: 1 }} />}
+        {hasMoreResults && <div ref={resultsEnd} aria-hidden="true" style={{ height: 1 }} />}
       </>}
     </>
   );

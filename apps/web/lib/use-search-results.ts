@@ -24,7 +24,7 @@ async function fetchSearch(params: string, limit: number, mode: "quick" | "visua
   const timer = setTimeout(cancel, SEARCH_TIMEOUT_MS);
   try {
     const response = await fetch(`${BACKEND}/search?${query}`, { signal: controller.signal });
-    if (!response.ok) throw new Error("Search is unavailable");
+    if (!response.ok) throw new Error("Search is unavailable", { cause: response.status });
     return (await response.json()) as SearchResponse;
   } finally {
     clearTimeout(timer);
@@ -35,12 +35,15 @@ async function fetchSearch(params: string, limit: number, mode: "quick" | "visua
 export function useSearchResults(params: string, limit: number, enabled: boolean, expand: boolean) {
   const filters = new URLSearchParams(params);
   const canSearchVisually = (filters.get("q")?.trim().length ?? 0) >= 3 && filters.get("media") !== "video";
+  const retryTemporaryError = (failures: number, error: Error) => expand && failures === 0
+    && (error instanceof TypeError || error.cause === 502 || error.cause === 503 || error.cause === 504);
   const quick = useQuery({
     queryKey: ["kx-search", "quick", params, limit],
     queryFn: ({ signal }) => fetchSearch(params, limit, "quick", signal),
     enabled,
     staleTime: 60_000,
-    retry: false,
+    retry: retryTemporaryError,
+    retryDelay: 300,
     placeholderData: (previous, query) => query?.queryKey[2] === params ? previous : undefined,
   });
   const direct = quick.data?.results ?? EMPTY_RESULTS;
@@ -54,7 +57,8 @@ export function useSearchResults(params: string, limit: number, enabled: boolean
     queryFn: ({ signal }) => fetchSearch(params, limit, "visual", signal),
     enabled: runVisual,
     staleTime: 60_000,
-    retry: false,
+    retry: retryTemporaryError,
+    retryDelay: 300,
     placeholderData: (previous, query) => query?.queryKey[2] === params ? previous : undefined,
   });
 
