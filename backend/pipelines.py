@@ -137,14 +137,18 @@ def build(rows: dict, disk: dict | None = None, workers: dict | None = None) -> 
          'Privately mirrors eligible NAS originals to the household Flickr account'),
     ]
     recognition = workers.get('recognition') or {}
-    if recognition.get('split_stages'):
-        specifications.append((
-            'categorization', 'recognition', 'Photo categorization', rows.get('categorized', 0),
-            rows.get('recognition_total'), 'Analyzes photos for visual search and categories',
-        ))
-        if recognition.get('faces_enabled', True):
+    separated = workers.get('recognition_categories') or workers.get('recognition_faces')
+    if separated or recognition.get('split_stages'):
+        if workers.get('recognition_categories') or (not separated and recognition.get('categories_enabled', True)):
             specifications.append((
-                'faces', 'recognition', 'Face recognition', rows.get('indexed', 0),
+                'categorization', 'recognition_categories' if separated else 'recognition',
+                'Photo categorization', rows.get('categorized', 0),
+                rows.get('recognition_total'), 'Analyzes photos for visual search and categories',
+            ))
+        if workers.get('recognition_faces') or (not separated and recognition.get('faces_enabled', True)):
+            specifications.append((
+                'faces', 'recognition_faces' if separated else 'recognition',
+                'Face recognition', rows.get('indexed', 0),
                 rows.get('recognition_total'), 'Finds faces and groups photos by person',
             ))
     else:

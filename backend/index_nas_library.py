@@ -14,7 +14,7 @@ import main
 
 
 def pending(limit: int | None, library_only: bool = False, stage: str = "all",
-            before: tuple | None = None) -> list[dict]:
+            before: tuple | None = None, *, wait_for_categories: bool = True) -> list[dict]:
     suffix = " LIMIT %s" if limit else ""
     source_join = "JOIN nas_source_files source ON source.photo_id=p.id" if library_only else ""
     source_filter = "AND source.preview_ready_at IS NOT NULL" if library_only else ""
@@ -23,7 +23,9 @@ def pending(limit: int | None, library_only: bool = False, stage: str = "all",
     if stage == "categories":
         source_filter += " AND source.categorized_at IS NULL AND source.ml_error IS NULL"
     elif stage == "faces":
-        source_filter += " AND (source.categorized_at IS NOT NULL OR source.ml_error IS NOT NULL) AND source.face_error IS NULL"
+        source_filter += " AND source.face_error IS NULL"
+        if wait_for_categories:
+            source_filter += " AND (source.categorized_at IS NOT NULL OR source.ml_error IS NOT NULL)"
     elif library_only:
         source_filter += " AND source.ml_error IS NULL AND source.face_error IS NULL"
     capture_order = "COALESCE(p.taken_at, '0001-01-01'::timestamptz)"

@@ -4201,6 +4201,11 @@ async def _process_uploaded_photo(
     """Run ML for a Flickr photo, preferring its NAS original when supplied."""
     import urllib.parse
 
+    include_faces = index_stage != "categories" and os.environ.get("KINDRED_FACE_INDEXING", "1") == "1"
+    include_categories = index_stage != "faces" and os.environ.get("KINDRED_CATEGORY_INDEXING", "1") == "1"
+    if not include_faces and not include_categories:
+        return
+
     category_step = "reading the catalog"
     try:
         photo_url = ""
@@ -4273,7 +4278,7 @@ async def _process_uploaded_photo(
         counts = {"people": 0, "pets": 0, "vehicles": 0}
 
         try:
-            if index_stage != "categories":
+            if include_faces:
                 from people_index import detect_faces
 
                 for bbox, score, embedding in detect_faces(get_face_app(), img):
@@ -4281,7 +4286,7 @@ async def _process_uploaded_photo(
                         bbox, score, embedding, img)
                     counts["people"] += 1
 
-            if index_stage != "faces":
+            if include_categories:
                 category_step = "detecting objects"
                 yolo_results = get_yolo()(img[:, :, ::-1], verbose=False)
                 # Decide what is worth embedding before embedding anything. This

@@ -54,13 +54,35 @@ services:
 
   nas-recognition:
     <<: *library-worker
+    profiles: [legacy-recognition]
     cpus: ${KINDRED_RECOGNITION_CPUS:-4}
     cpu_shares: 256
     mem_limit: 8g
     environment:
       <<: *library-environment
       KINDRED_RECOGNITION_WORKERS: ${KINDRED_RECOGNITION_WORKERS:-2}
+      KINDRED_CATEGORY_INDEXING: ${KINDRED_CATEGORY_INDEXING:-1}
     command: [python, -u, /app/index_nas_watch.py]
+
+  nas-categorization:
+    <<: *library-worker
+    profiles: [kindred-categories]
+    cpus: ${KINDRED_RECOGNITION_CPUS:-4}
+    mem_limit: 8g
+    environment:
+      <<: *library-environment
+      KINDRED_RECOGNITION_WORKERS: ${KINDRED_RECOGNITION_WORKERS:-2}
+    command: [python, -u, /app/index_nas_watch.py, --stage, categories]
+
+  nas-face-recognition:
+    <<: *library-worker
+    profiles: [kindred-faces]
+    cpus: ${KINDRED_RECOGNITION_CPUS:-4}
+    mem_limit: 8g
+    environment:
+      <<: *library-environment
+      KINDRED_RECOGNITION_WORKERS: ${KINDRED_RECOGNITION_WORKERS:-2}
+    command: [python, -u, /app/index_nas_watch.py, --stage, faces]
 
   flickr-original-match:
     <<: *library-worker

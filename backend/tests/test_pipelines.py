@@ -146,6 +146,9 @@ class BuildTests(unittest.TestCase):
         self.assertEqual([row['key'] for row in result][-2:], ['faces', 'categorization'])
         self.assertTrue(result[-2]['running'])
         self.assertEqual(result[-1]['phase'], 'queued')
+        workers['recognition']['categories_enabled'] = False
+        self.assertEqual([row['key'] for row in build(rows, workers=workers)][-1], 'faces')
+        self.assertNotIn('categorization', [row['key'] for row in build(rows, workers=workers)])
         workers['recognition']['faces_enabled'] = False
         self.assertNotIn('faces', [row['key'] for row in build(rows, workers=workers)])
 

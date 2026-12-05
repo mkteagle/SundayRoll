@@ -24,6 +24,8 @@ def progress(root='/app/data'):
         ('discovery', 'nas-discovery-status.json'),
         ('previews', 'nas-preview-status.json'),
         ('recognition', 'nas-recognition-status.json'),
+        ('recognition_categories', 'nas-categorization-status.json'),
+        ('recognition_faces', 'nas-face-recognition-status.json'),
         ('r2', R2_STATUS_FILE),
         ('flickr_match', 'worker-status/flickr-match-status.json'),
         ('flickr_backup', 'worker-status/flickr-nas-backup-status.json'),
@@ -42,7 +44,7 @@ def progress(root='/app/data'):
                        'failed', 'waiting', 'batches', 'batch_completed', 'updated_at', 'elapsed_seconds', 'thumbnail_total',
                        'stage', 'workers', 'in_flight', 'rate_per_minute', 'commit_batch_size', 'counts_authoritative', 'decode_seconds', 'metadata_seconds', 'commit_seconds',
                        'remote_total', 'matched', 'unmatched', 'skipped',
-                       'checked_discovery_version', 'split_stages', 'faces_enabled')
+                       'checked_discovery_version', 'split_stages', 'faces_enabled', 'categories_enabled')
             clean = {field: value[field] for field in allowed if field in value}
             if key == 'discovery':
                 clean['version'] = stat.st_mtime_ns

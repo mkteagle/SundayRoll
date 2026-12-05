@@ -36,6 +36,8 @@ services:
       # Evictable transforms survive application container replacements.
       IMAGE_CACHE_PATH: /app/cache/image-transforms.sqlite3
       PHOTO_STORAGE_ROOT: /data/photos/originals
+      KINDRED_CATEGORY_INDEXING: ${KINDRED_CATEGORY_INDEXING:-0}
+      KINDRED_FACE_INDEXING: ${KINDRED_FACE_INDEXING:-0}
       API_KEY: ${API_KEY:?Set API_KEY in .env}
       SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
@@ -90,6 +92,8 @@ services:
       PYTHONUNBUFFERED: "1"
       XDG_CACHE_HOME: /app/cache
       PHOTO_STORAGE_ROOT: /data/photos/originals
+      KINDRED_CATEGORY_INDEXING: ${KINDRED_CATEGORY_INDEXING:-0}
+      KINDRED_FACE_INDEXING: ${KINDRED_FACE_INDEXING:-0}
       API_KEY: ${API_KEY:?Set API_KEY in .env}
       SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
