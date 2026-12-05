@@ -62,7 +62,7 @@ class RestBudgetTests(unittest.TestCase):
         previous = sys.modules.get("main")
         sys.modules["main"] = main
         try:
-            asyncio.run(import_one(Path("/tmp/photo.jpg"), analyze=False,
+            asyncio.run(import_one(Path("/tmp/photo.jpg"),
                                    mirror_flickr=True, privacy="private"))
         finally:
             if previous is None:

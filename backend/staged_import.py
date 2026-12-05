@@ -240,7 +240,7 @@ def quarantine_duplicate(source: Path, source_root: Path, quarantine_root: Path)
 
 
 async def import_one(
-    source: Path, *, analyze: bool, mirror_flickr: bool, privacy: str
+    source: Path, *, mirror_flickr: bool, privacy: str
 ) -> dict:
     # Import lazily so scan/dry-run tests do not boot the API or ML stack.
     import main
@@ -306,9 +306,6 @@ async def import_one(
         finally:
             # HEIC conversion creates this temporary sibling. Never alter source originals.
             Path(str(source) + ".jpg").unlink(missing_ok=True)
-
-    if analyze and flickr_id and source.suffix.lower() not in VIDEO_EXTENSIONS:
-        await main._process_uploaded_photo(flickr_id)
 
     return {
         "kindred_photo_id": nas_copy["kindred_photo_id"],
@@ -385,7 +382,6 @@ async def _run(args: argparse.Namespace) -> int:
         try:
             receipt = await import_one(
                 path,
-                analyze=not args.defer_analysis,
                 mirror_flickr=not args.defer_flickr,
                 privacy=args.privacy,
             )
@@ -414,7 +410,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("source")
     result.add_argument("--progress", default="/app/data/staged-import-progress.json")
     result.add_argument("--privacy", choices=("private", "family", "friends", "friends_family", "public"), default="family")
-    result.add_argument("--defer-analysis", action="store_true")
+    result.add_argument("--defer-analysis", action="store_true", help=argparse.SUPPRESS)
     result.add_argument(
         "--defer-flickr", action="store_true",
         help="Import to NAS/Kindred now and mirror to Flickr on a later pass",

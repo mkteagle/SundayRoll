@@ -52,16 +52,6 @@ services:
     mem_limit: 4g
     command: [python, -u, /app/prepare_nas_previews.py]
 
-  nas-recognition:
-    <<: *library-worker
-    cpus: ${KINDRED_RECOGNITION_CPUS:-4}
-    cpu_shares: 256
-    mem_limit: 8g
-    environment:
-      <<: *library-environment
-      KINDRED_RECOGNITION_WORKERS: ${KINDRED_RECOGNITION_WORKERS:-2}
-    command: [python, -u, /app/index_nas_watch.py]
-
   flickr-original-match:
     <<: *library-worker
     profiles: [flickr-match]

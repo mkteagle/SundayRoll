@@ -17,7 +17,7 @@ import throttle
 from psycopg2.extras import execute_values
 from capture_date import parse_filename_datetime
 from nas_browser import IMAGES, VIDEOS
-from worker_priority import preview_queue_access
+from worker_priority import preview_queue_access, read_status
 
 RAW = {'.dng', '.cr2', '.cr3', '.nef', '.arw', '.raf', '.orf', '.rw2'}
 MORE_VIDEO = {'.mts', '.m2v', '.m4p', '.ogg', '.ogv'}
@@ -85,6 +85,107 @@ def save_status(path, status):
     status['updated_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
     temporary = path.with_name(path.name + '.tmp')
     temporary.write_text(json.dumps(status));temporary.replace(path)
+
+
+def discover_new_files(root, checkpoint, connection, state, batch_size):
+    """Reopen changed directories and register new names without rescanning originals."""
+    completed = checkpoint['completed_dirs']
+    directories = list(completed)
+    queued = set(directories)
+    added = errors = scanned = 0
+    while directories:
+        relative = directories.pop()
+        directory = root / relative
+        try:
+            info = directory.lstat()
+            mtime = info.st_mtime_ns
+            if not stat_mode.S_ISDIR(info.st_mode):
+                continue
+        except FileNotFoundError:
+            # Keep the checkpoint so a moved or temporarily unavailable folder
+            # is checked when it reappears. The job only registers additions.
+            continue
+        except OSError:
+            errors += 1
+            continue
+        saved = completed.get(relative)
+        if saved and saved[0] == mtime:
+            continue
+        if not directory.resolve().is_relative_to(root):
+            continue
+        prefix = f'{relative}/' if relative else ''
+        try:
+            candidates = []
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.name.startswith('.') or entry.name in ('@eaDir', '@Recycle'):
+                        continue
+                    if entry.is_dir(follow_symlinks=False):
+                        child = prefix + entry.name
+                        if child not in queued:
+                            queued.add(child)
+                            directories.append(child)
+                    elif Path(entry.name).suffix.lower() in IMAGES | VIDEOS | RAW | MORE_VIDEO:
+                        candidates.append(prefix + entry.name)
+            folder_errors = 0
+            with preview_queue_access(state.parent, discovery=True):
+                for offset in range(0, len(candidates), batch_size):
+                    paths = candidates[offset:offset + batch_size]
+                    with connection.cursor() as cursor:
+                        cursor.execute('''SELECT relative_path FROM nas_source_files
+                            WHERE source_key=%s AND relative_path=ANY(%s)''', (checkpoint['source_key'], paths))
+                        known = {path for path, in cursor}
+                    batch = []
+                    for path in paths:
+                        if path in known:
+                            continue
+                        try:
+                            row = source_file(root, root / path, checkpoint['source_key'])
+                        except OSError:
+                            folder_errors += 1
+                            continue
+                        if row is not None:
+                            batch.append(row)
+                        elif (root / path).is_file() and not (root / path).is_symlink() and time.time_ns() - mtime < 600_000_000_000:
+                            # An uploader can create an empty destination before
+                            # it writes the file, without changing directory mtime again.
+                            folder_errors += 1
+                    added += register_batch(connection, batch, checkpoint['source_key'])
+                    connection.commit()
+            errors += folder_errors
+            if not folder_errors:
+                completed[relative] = [mtime, len(candidates)]
+            scanned += 1
+        except OSError:
+            errors += 1
+    return added, errors, scanned
+
+
+def run_incremental(args):
+    root = Path(args.source).resolve(strict=True)
+    state = Path(args.status)
+    checkpoint_path = state.with_suffix('.checkpoint.json')
+    with state.with_suffix('.lock').open('a+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        checkpoint = json.loads(checkpoint_path.read_text())
+        if (not checkpoint.get('complete') or checkpoint.get('source_key') != args.source_key
+                or checkpoint.get('source') != (args.checkpoint_source or str(root))):
+            raise RuntimeError('Incremental discovery requires a complete checkpoint for this source')
+        started = time.monotonic()
+        with closing(psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=10)) as connection:
+            added, errors, scanned = discover_new_files(root, checkpoint, connection, state, args.batch_size)
+            status = read_status(state)
+            if scanned or not status:
+                with connection.cursor() as cursor:
+                    cursor.execute('SELECT count(*) FROM nas_source_files WHERE source_key=%s', (args.source_key,))
+                    count = cursor.fetchone()[0]
+                if count != status.get('registered') or not status.get('complete'):
+                    save_status(state, dict(complete=True, running=False, phase='complete',
+                                            registered=count, found=count, folders=len(checkpoint['completed_dirs']),
+                                            errors=errors, elapsed_seconds=round(time.monotonic() - started, 1)))
+        if scanned:
+            save_status(checkpoint_path, checkpoint)
+        print(json.dumps(dict(added=added, errors=errors, folders_scanned=scanned)), flush=True)
 
 
 def run(args):
@@ -180,4 +281,9 @@ if __name__ == '__main__':
     parser.add_argument('--batch-size',type=int,default=10000)
     parser.add_argument('--rescan',action='store_true',help='Explicitly recheck an already completed source scan')
     parser.add_argument('--limit',type=int)
-    run(parser.parse_args())
+    parser.add_argument('--incremental', action='store_true', help='Register new files after a complete first pass')
+    parser.add_argument('--checkpoint-source', help='Source path recorded by the original scan, if mounted differently')
+    args = parser.parse_args()
+    if args.batch_size < 1 or (args.incremental and (args.rescan or args.limit)):
+        parser.error('Use a positive batch size and choose one discovery mode')
+    (run_incremental if args.incremental else run)(args)

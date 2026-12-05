@@ -20,8 +20,7 @@ class ReconciliationTests(unittest.TestCase):
             }))
             snapshot = progress(root)
             self.assertTrue(previews_finished(snapshot))
-            self.assertTrue(snapshot['recognition']['split_stages'])
-            self.assertFalse(snapshot['recognition']['faces_enabled'])
+            self.assertNotIn('recognition', snapshot)
             snapshot['previews']['stale'] = True
             self.assertFalse(previews_finished(snapshot))
             snapshot['previews'].update(stale=False, in_flight=1)

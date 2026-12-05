@@ -54,7 +54,6 @@ FLICKR_OAUTH_TOKEN = os.environ.get("FLICKR_OAUTH_TOKEN", "")
 FLICKR_OAUTH_SECRET = os.environ.get("FLICKR_OAUTH_SECRET", "")
 FLICKR_USER_ID = os.environ.get("FLICKR_USER_ID", "")
 HOUSEHOLD_FLICKR_USER_ID = os.environ.get("KINDRED_HOUSEHOLD_FLICKR_USER_ID", "").strip()
-SCAN_SECRET = os.environ.get("SCAN_SECRET", "")
 API_KEY = os.environ.get("API_KEY", "")
 PHOTO_STORAGE_ROOT = os.environ.get("PHOTO_STORAGE_ROOT", "")
 PUBLIC_API_URL = os.environ.get("PUBLIC_API_URL", "http://localhost:8000").rstrip("/")
@@ -124,25 +123,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
             # Deliberately anonymous. A share token grants exactly its own
             # subject, so no session is established and none is honoured here.
             return await call_next(request)
-        if path == "/scan/auto":
-            if await asyncio.to_thread(household_closed):
-                return JSONResponse(status_code=410, content={"detail": "This household was deleted"})
-            # Optionally extract user (session OR API key) so admin auth can substitute
-            # for the SCAN_SECRET. Auth is not *required* here — the handler also accepts
-            # the shared SCAN_SECRET query param for cron-style triggers.
-            session_token = request.headers.get("X-Session-Token")
-            if session_token:
-                user = await asyncio.to_thread(validate_session, session_token)
-                if user:
-                    request.state.user = {**user, "auth_method": "session"}
-            else:
-                key = request.headers.get("X-API-Key") or request.query_params.get("api_key")
-                if key and key.startswith("knd_"):
-                    api_user = await asyncio.to_thread(validate_api_key, key)
-                    if api_user:
-                        request.state.user = {**api_user, "auth_method": "api_key"}
-            return await call_next(request)
-
         # Try session token first (web users) — check header and query param for image endpoints
         session_token = request.headers.get("X-Session-Token") or request.query_params.get("session_token")
         if session_token:
@@ -473,7 +453,6 @@ def get_flickr_credentials() -> dict | None:
 
 # ── Lazy model init ───────────────────────────────────────────────────────────
 _face_app = None
-_yolo = None
 _clip_model = None
 _clip_preprocess = None
 _clip_tokenizer = None
@@ -508,17 +487,6 @@ def get_face_app():
                 _face_app = model
     return _face_app
 
-def get_yolo():
-    global _yolo
-    if _yolo is None:
-        from ultralytics import YOLO
-
-        cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "ultralytics"
-        with _model_cache_lock(cache, "yolov8n"):
-            if _yolo is None:
-                _yolo = YOLO(str(cache / "yolov8n.pt"))
-    return _yolo
-
 def get_clip():
     global _clip_model, _clip_preprocess, _clip_tokenizer
     if _clip_model is None:
@@ -533,23 +501,13 @@ def get_clip():
                 _clip_model = model.eval()
     return _clip_model, _clip_preprocess, _clip_tokenizer
 
-PET_CLASSES     = {15: "cat", 16: "dog", 17: "horse", 18: "sheep", 19: "cow", 20: "elephant", 21: "bear", 22: "zebra", 23: "giraffe"}
-VEHICLE_CLASSES = {2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
-
 # ── Request models ────────────────────────────────────────────────────────────
-class ProcessPhotoRequest(BaseModel):
-    photo_id: str
-    photo_url: Optional[str] = None
-
 class ResendKeyRequest(BaseModel):
     api_key: str
 
 class EmailInviteRequest(BaseModel):
     email: str
     name: Optional[str] = None
-
-class AnalyzeRequest(BaseModel):
-    photos: list[dict]
 
 class BackupStatusRequest(BaseModel):
     flickr_photo_ids: list[str] = Field(default_factory=list)
@@ -1674,185 +1632,6 @@ def _build_invite_email_html(inviter_name: str, invite_code: str, recipient_name
   </table>
 </body>
 </html>"""
-
-# ── Analysis endpoints ───────────────────────────────────────────────────────
-
-@app.post("/analyze")
-async def analyze_photos(req: AnalyzeRequest, background_tasks: BackgroundTasks, admin=Depends(require_admin)):
-    job_id = str(uuid.uuid4())
-    jobs[job_id] = {
-        "status": "running", "progress": 0,
-        "total": len(req.photos), "message": "Starting...",
-        "counts": {"people": 0, "pets": 0, "vehicles": 0},
-    }
-    background_tasks.add_task(_run_analysis, job_id, req.photos)
-    return {"job_id": job_id}
-
-@app.post("/process-photo")
-async def process_photo(req: ProcessPhotoRequest, admin=Depends(require_admin)):
-    """Process a single newly-uploaded photo through the full ML pipeline.
-
-    Accepts photo_id and optional photo_url. If photo_url is not provided,
-    constructs it via the Flickr API (flickr.photos.getInfo).
-    """
-    import cv2
-    import urllib.parse
-
-    photo_id = req.photo_id
-    photo_url = req.photo_url
-
-    # If no URL provided, look it up from Flickr
-    if not photo_url:
-        flickr_creds = get_flickr_credentials()
-        if not FLICKR_API_KEY or not flickr_creds:
-            raise HTTPException(500, "Flickr OAuth not configured")
-        flickr_url = "https://api.flickr.com/services/rest"
-        params = {
-            "method": "flickr.photos.getInfo",
-            "photo_id": photo_id,
-            "format": "json",
-            "nojsoncallback": "1",
-        }
-        oauth_params = _flickr_oauth_sign(flickr_url, params)
-        auth_header = "OAuth " + ", ".join(
-            f'{k}="{urllib.parse.quote(str(v), "")}"'
-            for k, v in oauth_params.items()
-        )
-        qs = urllib.parse.urlencode(params)
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.get(f"{flickr_url}?{qs}", headers={"Authorization": auth_header})
-            data = resp.json()
-        if data.get("stat") != "ok":
-            raise HTTPException(400, f"Could not fetch photo info: {data.get('message', 'unknown')}")
-        info = data["photo"]
-        server = info.get("server", "")
-        secret = info.get("secret", "")
-        farm = info.get("farm", "")
-        photo_url = f"https://live.staticflickr.com/{server}/{photo_id}_{secret}_z.jpg"
-
-    # Build a photo dict compatible with insert_detection / _run_analysis
-    flickr_creds_for_owner = get_flickr_credentials()
-    owner_id = (flickr_creds_for_owner or {}).get("user_id", "") or ""
-    photo = {
-        "id": photo_id,
-        "url": photo_url,
-        "title": "",
-        "owner": owner_id,
-        "thumb": photo_url.replace("_z.jpg", "_q.jpg") if "_z.jpg" in photo_url else photo_url,
-        "flickr_url": f"https://www.flickr.com/photos/{owner_id}/{photo_id}" if owner_id else "",
-    }
-
-    # If we fetched info above, use it for title
-    if 'info' in dir() or 'info' in locals():
-        try:
-            photo["title"] = info.get("title", {}).get("_content", "") if isinstance(info.get("title"), dict) else str(info.get("title", ""))
-        except Exception:
-            pass
-
-    # Download the image
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.get(photo_url)
-        resp.raise_for_status()
-    arr = np.frombuffer(resp.content, np.uint8)
-    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-    if img is None:
-        raise HTTPException(400, "Could not decode image")
-
-    face_app = get_face_app()
-    yolo = get_yolo()
-    conn = get_db()
-
-    counts = {"people": 0, "pets": 0, "vehicles": 0}
-
-    try:
-        # Face detection
-        faces = face_app.get(img)
-        for face in faces:
-            bbox = face.bbox.tolist()
-            bw, bh = bbox[2] - bbox[0], bbox[3] - bbox[1]
-            if bw < 24 or bh < 24:
-                continue
-            x1, y1 = max(0, int(bbox[0])), max(0, int(bbox[1]))
-            x2, y2 = min(img.shape[1], int(bbox[2])), min(img.shape[0], int(bbox[3]))
-            face_crop = img[y1:y2, x1:x2]
-            if face_crop.size > 0:
-                gray = cv2.cvtColor(face_crop, cv2.COLOR_BGR2GRAY)
-                if cv2.Laplacian(gray, cv2.CV_64F).var() < 15:
-                    continue
-            if float(face.det_score) < 0.35:
-                continue
-            insert_detection(conn, photo, "people", "face",
-                bbox, float(face.det_score),
-                face.embedding.tolist(), img)
-            counts["people"] += 1
-
-        # YOLO object detection
-        yolo_results = yolo(img[:, :, ::-1], verbose=False)
-        for box in yolo_results[0].boxes:
-            cls_id = int(box.cls[0])
-            score = float(box.conf[0])
-            if score < 0.4:
-                continue
-            xyxy = box.xyxy[0].tolist()
-            clip_emb = clip_embed_image(img, bbox=xyxy)
-            emb_list = clip_emb.tolist() if clip_emb is not None else []
-            if cls_id in PET_CLASSES:
-                insert_detection(conn, photo, "pets", PET_CLASSES[cls_id],
-                    xyxy, score, emb_list, img)
-                counts["pets"] += 1
-            elif cls_id in VEHICLE_CLASSES:
-                insert_detection(conn, photo, "vehicles", VEHICLE_CLASSES[cls_id],
-                    xyxy, score, emb_list, img)
-                counts["vehicles"] += 1
-
-        # CLIP photo embedding
-        photo_clip = clip_embed_image(img)
-        if photo_clip is not None:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    INSERT INTO photo_embeddings (photo_id, clip_embedding)
-                    VALUES (%s, %s) ON CONFLICT (photo_id) DO NOTHING
-                """, (photo_id, np.array(photo_clip, dtype=np.float32)))
-
-        # Dominant colors
-        try:
-            colors = _extract_dominant_colors(img)
-            if colors:
-                with conn.cursor() as cur:
-                    cur.execute("""
-                        INSERT INTO photo_colors (photo_id, colors)
-                        VALUES (%s, %s) ON CONFLICT (photo_id) DO NOTHING
-                    """, (photo_id, json.dumps(colors)))
-        except Exception:
-            pass
-
-        conn.commit()
-
-        # Re-cluster categories that got new detections
-        for cat in ("people", "pets", "vehicles"):
-            if counts[cat] > 0:
-                try:
-                    run_clustering(cat, distance_threshold=0.80)
-                except Exception as e:
-                    print(f"  process-photo cluster {cat} failed: {e}")
-
-    except Exception as e:
-        conn.rollback()
-        raise HTTPException(500, f"ML processing failed: {e}")
-    finally:
-        conn.close()
-
-    if sum(counts.values()) > 0:
-        create_notification("photo_processed", "Photo processed",
-            f"{counts['people']} faces · {counts['pets']} animals · {counts['vehicles']} vehicles",
-            {"photo_id": photo_id})
-
-    return {
-        "photo_id": photo_id,
-        "counts": counts,
-        "message": f"Processed: {counts['people']} faces, {counts['pets']} pets, {counts['vehicles']} vehicles",
-    }
-
 
 @app.get("/jobs/active")
 def get_active_job():
@@ -3857,7 +3636,7 @@ async def upload_photo(
     latitude: float | None = Form(None),
     longitude: float | None = Form(None),
     client_upload_id: str | None = Form(None),
-    skip_processing: bool = Query(False),
+    skip_processing: bool = Query(False, include_in_schema=False),
     privacy: str = Query("family"),
     album_id: str | None = Query(None),
     user=Depends(get_current_user),
@@ -3868,7 +3647,6 @@ async def upload_photo(
     tokens are used so members don't need their own Flickr accounts.
 
     Query params:
-    - `skip_processing=true` — suppress per-photo ML for bulk runs (then hit /scan/auto)
     - `privacy` — one of: private, family (default), friends, friends_family, public
     - `album_id` — Kindred album UUID, slug, or Flickr photoset id. The photo
       is symlinked into the album on the NAS and added to its Flickr photoset.
@@ -4033,11 +3811,6 @@ async def upload_photo(
             user.get("user_id"),
         )
 
-    # Trigger async ML processing for images (not videos), unless caller opted out
-    ext = os.path.splitext(filename)[1].lower()
-    if not skip_processing and ext not in VIDEO_EXTENSIONS:
-        background_tasks.add_task(_process_uploaded_photo, photo_id)
-
     return {
         "photo_id": photo_id,
         "kindred_photo_id": nas_copy["kindred_photo_id"] if nas_copy else None,
@@ -4188,192 +3961,6 @@ async def upload_photos_batch(
                                 error=str(getattr(exc, 'detail', exc))))
     ok_count = sum(r['status'] == 'ok' for r in results)
     return {'results': results, 'uploaded': ok_count, 'failed': len(photos) - ok_count}
-
-
-async def _process_uploaded_photo(
-    photo_id: str,
-    local_path: str | None = None,
-    cluster_after: bool = True,
-    fetch_flickr_info: bool = True,
-    index_stage: Literal["all", "categories", "faces"] = "all",
-    category_source_mtime_ns: int | None = None,
-) -> None:
-    """Run ML for a Flickr photo, preferring its NAS original when supplied."""
-    import urllib.parse
-
-    category_step = "reading the catalog"
-    try:
-        photo_url = ""
-        if fetch_flickr_info:
-            flickr_creds = get_flickr_credentials()
-            if not flickr_creds:
-                return
-            flickr_url = "https://api.flickr.com/services/rest"
-            params = {
-                "method": "flickr.photos.getInfo", "photo_id": photo_id,
-                "format": "json", "nojsoncallback": "1",
-            }
-            oauth_params = _flickr_oauth_sign(flickr_url, params)
-            auth_header = "OAuth " + ", ".join(
-                f'{k}="{urllib.parse.quote(str(v), "")}"'
-                for k, v in oauth_params.items()
-            )
-            qs = urllib.parse.urlencode(params)
-            async with httpx.AsyncClient(timeout=30) as client:
-                resp = await client.get(
-                    f"{flickr_url}?{qs}", headers=_flickr_headers(auth_header)
-                )
-                data = resp.json()
-            if data.get("stat") != "ok":
-                print(f"[upload-process] Could not fetch photo info for {photo_id}: {data.get('message')}")
-                return
-            info = data["photo"]
-            server, secret = info.get("server", ""), info.get("secret", "")
-            photo_url = f"https://live.staticflickr.com/{server}/{photo_id}_{secret}_z.jpg"
-            owner_id = flickr_creds.get("user_id", "") or ""
-            title_value = info.get("title", {})
-            title = title_value.get("_content", "") if isinstance(title_value, dict) else str(title_value)
-            photo = {
-                "id": photo_id, "url": photo_url, "title": title,
-                "owner": owner_id, "thumb": photo_url.replace("_z.jpg", "_q.jpg"),
-                "flickr_url": f"https://www.flickr.com/photos/{owner_id}/{photo_id}" if owner_id else "",
-            }
-        else:
-            catalog = db_query(
-                "SELECT COALESCE(NULLIF(title, ''), original_filename, '') AS title FROM photos WHERE id=%s",
-                (photo_id,),
-            )
-            photo = {
-                "id": photo_id, "url": "", "title": catalog[0]["title"] if catalog else "",
-                "owner": "", "thumb": "", "flickr_url": "",
-            }
-
-        # Run ML processing. NAS recovery passes a local original so indexing does
-        # not waste bandwidth downloading the same image back from Flickr. Fall
-        # back to Flickr's normalized JPEG for formats OpenCV cannot decode.
-        category_step = "decoding the image"
-        import cv2
-        img = cv2.imread(local_path, cv2.IMREAD_COLOR) if local_path else None
-        if img is None and photo_url:
-            async with httpx.AsyncClient(timeout=30) as client:
-                resp = await client.get(photo_url)
-                resp.raise_for_status()
-            arr = np.frombuffer(resp.content, np.uint8)
-            img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        if img is None:
-            if index_stage == "categories":
-                from categorization_log import CategorizationError
-
-                raise CategorizationError("decode_failed", "OpenCV could not decode an image from the NAS original or its cached preview.")
-            print(f"[upload-process] Could not decode image for {photo_id}")
-            return
-
-        category_step = "opening the database"
-        conn = get_db()
-        counts = {"people": 0, "pets": 0, "vehicles": 0}
-
-        try:
-            if index_stage != "categories":
-                from people_index import detect_faces
-
-                for bbox, score, embedding in detect_faces(get_face_app(), img):
-                    insert_detection(conn, photo, "people", "face",
-                        bbox, score, embedding, img)
-                    counts["people"] += 1
-
-            if index_stage != "faces":
-                category_step = "detecting objects"
-                yolo_results = get_yolo()(img[:, :, ::-1], verbose=False)
-                # Decide what is worth embedding before embedding anything. This
-                # used to run CLIP over every box YOLO returned and then discard the
-                # ones that were neither pet nor vehicle -- on a street scene that is
-                # a dozen forward passes to keep two.
-                wanted = []
-                for box in yolo_results[0].boxes:
-                    score = float(box.conf[0])
-                    if score < 0.4:
-                        continue
-                    cls_id = int(box.cls[0])
-                    if cls_id in PET_CLASSES:
-                        category, subtype = "pets", PET_CLASSES[cls_id]
-                    elif cls_id in VEHICLE_CLASSES:
-                        category, subtype = "vehicles", VEHICLE_CLASSES[cls_id]
-                    else:
-                        continue
-                    wanted.append((box.xyxy[0].tolist(), score, category, subtype))
-
-                # Every crop and the whole frame in one pass through the model.
-                category_step = "generating visual embeddings"
-                embeddings = clip_embed_regions(img, [bbox for bbox, _, _, _ in wanted] + [None])
-                photo_clip = embeddings[-1]
-                if index_stage == "categories" and photo_clip is None:
-                    from categorization_log import CategorizationError
-
-                    raise CategorizationError("embedding_failed", "The visual model returned no embedding for this image.")
-                category_step = "saving the analysis"
-                for (xyxy, score, category, subtype), clip_emb in zip(wanted, embeddings):
-                    insert_detection(conn, photo, category, subtype, xyxy, score,
-                        clip_emb.tolist() if clip_emb is not None else [], img,
-                        mark_processed=index_stage == "all", record_frame=index_stage == "categories")
-                    counts[category] += 1
-                if photo_clip is not None:
-                    with conn.cursor() as cur:
-                        cur.execute("""
-                            INSERT INTO photo_embeddings (photo_id, clip_embedding)
-                            VALUES (%s, %s) ON CONFLICT (photo_id) DO NOTHING
-                        """, (photo_id, np.array(photo_clip, dtype=np.float32)))
-
-                try:
-                    colors = _extract_dominant_colors(img)
-                    if colors:
-                        with conn.cursor() as cur:
-                            cur.execute("""
-                                INSERT INTO photo_colors (photo_id, colors)
-                                VALUES (%s, %s) ON CONFLICT (photo_id) DO NOTHING
-                            """, (photo_id, json.dumps(colors)))
-                except Exception:
-                    pass
-
-            with conn.cursor() as cur:
-                if index_stage == "categories":
-                    from categorization_log import record_success
-
-                    record_success(cur, photo_id, category_source_mtime_ns)
-                else:
-                    # A successful face pass also records photos with zero detections.
-                    cur.execute(
-                        "INSERT INTO processed_photos (photo_id) VALUES (%s) ON CONFLICT DO NOTHING",
-                        (photo_id,),
-                    )
-
-            conn.commit()
-
-            if cluster_after:
-                for cat in ("people", "pets", "vehicles"):
-                    if counts[cat] <= 0:
-                        continue
-                    try:
-                        run_clustering(cat, distance_threshold=0.80)
-                    except Exception as e:
-                        print(f"  upload-process cluster {cat} failed: {e}")
-
-        except Exception as e:
-            conn.rollback()
-            if index_stage == "categories":
-                raise
-            print(f"[upload-process] ML processing failed for {photo_id}: {e}")
-        finally:
-            conn.close()
-
-    except Exception as e:
-        if index_stage == "categories":
-            from categorization_log import describe_error
-
-            failure = describe_error(e, category_step)
-            if failure is e:
-                raise
-            raise failure from e
-        print(f"[upload-process] Failed to process uploaded photo {photo_id}: {e}")
 
 
 @app.get("/search")
@@ -6275,133 +5862,6 @@ def claim_pairing_code(body: PairingClaimRequest, request: FastAPIRequest):
     }
 
 
-@app.post("/scan/auto")
-async def auto_scan(request: FastAPIRequest, background_tasks: BackgroundTasks, secret: str = ""):
-    """Nightly auto-scan: fetch all Flickr photos and analyze new ones.
-    Auth: either provide the SCAN_SECRET query param, or be an authenticated admin user.
-    """
-    # Allow admin session auth as an alternative to the shared secret
-    admin_auth = False
-    user = getattr(request.state, "user", None)
-    if user and user.get("role") == "admin":
-        admin_auth = True
-    if not admin_auth and secret != SCAN_SECRET:
-        raise HTTPException(403, "Invalid scan secret")
-    flickr_creds = get_flickr_credentials()
-    if not FLICKR_API_KEY or not flickr_creds:
-        raise HTTPException(500, "Flickr OAuth not configured")
-
-    # Fetch all photos from Flickr using OAuth
-    import urllib.parse
-
-    flickr_url = "https://api.flickr.com/services/rest"
-    flickr_uid = flickr_creds["user_id"]
-    all_photos = []
-    page = 1
-
-    while True:
-        params = {
-            "method": "flickr.people.getPhotos",
-            "user_id": flickr_uid,
-            "per_page": "500",
-            "page": str(page),
-            "extras": "url_z,url_b,owner_name,title,media",
-            "media": "photos",
-            "format": "json",
-            "nojsoncallback": "1",
-        }
-        signed = _flickr_oauth_sign(flickr_url, params, flickr_creds)
-        auth_header = "OAuth " + ", ".join(f'{k}="{urllib.parse.quote(str(v), "")}"'
-                                           for k, v in signed.items())
-        qs = urllib.parse.urlencode(params)
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.get(f"{flickr_url}?{qs}", headers={"Authorization": auth_header})
-            data = resp.json()
-
-        if data.get("stat") != "ok":
-            break
-
-        for p in data["photos"]["photo"]:
-            url_z = p.get("url_z") or p.get("url_b") or f"https://live.staticflickr.com/{p['server']}/{p['id']}_{p['secret']}_z.jpg"
-            all_photos.append({
-                "id": p["id"],
-                "url": url_z,
-                "title": p.get("title", ""),
-                "owner": p.get("ownername", flickr_uid),
-                "thumb": f"https://live.staticflickr.com/{p['server']}/{p['id']}_{p['secret']}_q.jpg",
-                "flickr_url": f"https://www.flickr.com/photos/{flickr_uid}/{p['id']}",
-            })
-
-        if page >= data["photos"]["pages"]:
-            break
-        page += 1
-
-    if not all_photos:
-        return {"message": "No photos found", "count": 0}
-
-    job_id = str(uuid.uuid4())
-    jobs[job_id] = {
-        "status": "running", "progress": 0,
-        "total": len(all_photos), "message": "Auto-scan starting...",
-        "counts": {"people": 0, "pets": 0, "vehicles": 0},
-    }
-    background_tasks.add_task(_run_analysis, job_id, all_photos)
-    return {"message": f"Auto-scan started with {len(all_photos)} photos", "job_id": job_id, "count": len(all_photos)}
-
-@app.post("/backfill-clip")
-async def backfill_clip(background_tasks: BackgroundTasks, admin=Depends(require_admin)):
-    """Backfill CLIP embeddings for pet/vehicle detections that have NULL embeddings."""
-    job_id = str(uuid.uuid4())
-    jobs[job_id] = {"status": "running", "progress": 0, "total": 0, "message": "Starting CLIP backfill..."}
-    background_tasks.add_task(_backfill_clip, job_id)
-    return {"job_id": job_id}
-
-async def _backfill_clip(job_id: str):
-    import cv2
-    rows = db_query("""
-        SELECT id, photo_url, bbox, category FROM detections
-        WHERE embedding IS NULL AND category IN ('pets', 'vehicles')
-    """)
-    jobs[job_id]["total"] = len(rows)
-    conn = get_db()
-    updated = 0
-    try:
-        async with httpx.AsyncClient(timeout=20) as client:
-            for i, r in enumerate(rows):
-                jobs[job_id]["progress"] = i + 1
-                jobs[job_id]["message"] = f"[{i+1}/{len(rows)}] CLIP embedding"
-                try:
-                    resp = await client.get(r["photo_url"])
-                    resp.raise_for_status()
-                    arr = np.frombuffer(resp.content, np.uint8)
-                    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                    if img is None:
-                        continue
-                    bbox = r["bbox"] if isinstance(r["bbox"], list) else []
-                    emb = clip_embed_image(img, bbox=bbox if bbox else None)
-                    if emb is not None and len(emb) == 512:
-                        vec = np.array(emb, dtype=np.float32)
-                        with conn.cursor() as cur:
-                            cur.execute("UPDATE detections SET embedding = %s WHERE id = %s", (vec, r["id"]))
-                        conn.commit()
-                        updated += 1
-                except Exception as e:
-                    print(f"  backfill error {r['id']}: {e}")
-                    conn.rollback()
-                await asyncio.sleep(0)
-
-        # Cluster pets and vehicles now that they have embeddings
-        for cat in ("pets", "vehicles"):
-            try:
-                run_clustering(cat, distance_threshold=0.80)
-            except Exception as e:
-                print(f"  cluster {cat} failed: {e}")
-    finally:
-        conn.close()
-
-    jobs[job_id]["status"] = "done"
-    jobs[job_id]["message"] = f"Backfilled {updated} CLIP embeddings"
-
 @app.post("/backfill-photo-clips")
 async def backfill_photo_clips(background_tasks: BackgroundTasks, admin=Depends(require_admin)):
     """Backfill CLIP embeddings for all photos that don't have one yet."""
@@ -6762,8 +6222,7 @@ def get_pipelines(request: FastAPIRequest, user=Depends(get_current_user)):
     result = pipelines.build(rows, snapshot.get('inventory'), snapshot)
     for entry in result:
         key = entry['key']
-        worker_key = 'recognition' if key == 'index' or key in pipelines.RECOGNITION_PHASES else key
-        worker = snapshot.get(worker_key) or {}
+        worker = snapshot.get(key) or {}
         rate = worker.get('rate_per_minute') if entry['running'] else None
         if rate is None and entry['running']:
             rate = _rate_per_minute(key, entry['done'])
@@ -8192,183 +7651,6 @@ async def backfill_colors(background_tasks: BackgroundTasks, admin=Depends(requi
     return {"job_id": job_id}
 
 
-# ── Background analysis ───────────────────────────────────────────────────────
-
-async def _run_analysis(job_id: str, photos: list[dict]):
-    import cv2
-    from concurrent.futures import ThreadPoolExecutor
-
-    face_app = get_face_app()
-    yolo     = get_yolo()
-
-    # Log sync start
-    sync_id = None
-    try:
-        rows = db_query("""
-            INSERT INTO sync_logs (job_id, total_photos, status) VALUES (%s, %s, 'running')
-            RETURNING id
-        """, (job_id, len(photos)))
-        sync_id = rows[0]["id"] if rows else None
-    except Exception:
-        pass
-
-    # Get already-processed photo IDs
-    existing_rows = db_query("SELECT photo_id FROM processed_photos")
-    existing = {r["photo_id"] for r in existing_rows}
-
-    # Thread pool for parallel ML inference
-    executor = ThreadPoolExecutor(max_workers=3)
-
-    conn = get_db()
-    batch_count = 0
-    try:
-        async with httpx.AsyncClient(timeout=20) as client:
-            for i, photo in enumerate(photos):
-                jobs[job_id]["progress"] = i + 1
-                jobs[job_id]["message"] = f"[{i+1}/{len(photos)}] {photo.get('title', photo['id'])[:50]}"
-
-                if photo["id"] in existing:
-                    continue
-
-                try:
-                    t_start = _time.time()
-                    resp = await client.get(photo["url"])
-                    resp.raise_for_status()
-                    t_download = _time.time() - t_start
-                    arr = np.frombuffer(resp.content, np.uint8)
-                    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                    if img is None:
-                        continue
-
-                    # Run ArcFace, YOLOv8, and CLIP in parallel threads
-                    t_ml_start = _time.time()
-                    loop = asyncio.get_event_loop()
-                    face_future = loop.run_in_executor(executor, face_app.get, img)
-                    yolo_future = loop.run_in_executor(executor, lambda: yolo(img[:, :, ::-1], verbose=False))
-                    clip_future = loop.run_in_executor(executor, clip_embed_image, img, None)
-
-                    faces, yolo_results, photo_clip = await asyncio.gather(
-                        face_future, yolo_future, clip_future
-                    )
-
-                    # Process faces
-                    for face in faces:
-                        bbox = face.bbox.tolist()
-                        bw, bh = bbox[2]-bbox[0], bbox[3]-bbox[1]
-                        if bw < 24 or bh < 24:
-                            continue
-                        x1, y1 = max(0, int(bbox[0])), max(0, int(bbox[1]))
-                        x2, y2 = min(img.shape[1], int(bbox[2])), min(img.shape[0], int(bbox[3]))
-                        face_crop = img[y1:y2, x1:x2]
-                        if face_crop.size > 0:
-                            gray = cv2.cvtColor(face_crop, cv2.COLOR_BGR2GRAY)
-                            if cv2.Laplacian(gray, cv2.CV_64F).var() < 15:
-                                continue
-                        if float(face.det_score) < 0.35:
-                            continue
-                        insert_detection(conn, photo, "people", "face",
-                            bbox, float(face.det_score),
-                            face.embedding.tolist(), img)
-                        jobs[job_id]["counts"]["people"] += 1
-
-                    # Process pets/vehicles
-                    for box in yolo_results[0].boxes:
-                        cls_id = int(box.cls[0])
-                        score = float(box.conf[0])
-                        if score < 0.4:
-                            continue
-                        xyxy = box.xyxy[0].tolist()
-
-                        clip_emb = clip_embed_image(img, bbox=xyxy)
-                        emb_list = clip_emb.tolist() if clip_emb is not None else []
-
-                        if cls_id in PET_CLASSES:
-                            insert_detection(conn, photo, "pets", PET_CLASSES[cls_id],
-                                xyxy, score, emb_list, img)
-                            jobs[job_id]["counts"]["pets"] += 1
-                        elif cls_id in VEHICLE_CLASSES:
-                            insert_detection(conn, photo, "vehicles", VEHICLE_CLASSES[cls_id],
-                                xyxy, score, emb_list, img)
-                            jobs[job_id]["counts"]["vehicles"] += 1
-
-                    # Store CLIP photo embedding (already computed above)
-                    if photo_clip is not None:
-                        try:
-                            with conn.cursor() as cur:
-                                cur.execute("""
-                                    INSERT INTO photo_embeddings (photo_id, clip_embedding)
-                                    VALUES (%s, %s) ON CONFLICT (photo_id) DO NOTHING
-                                """, (photo["id"], np.array(photo_clip, dtype=np.float32)))
-                        except Exception:
-                            pass
-
-                    # Color extraction (fast, ~0.1s)
-                    try:
-                        colors = _extract_dominant_colors(img)
-                        if colors:
-                            with conn.cursor() as cur:
-                                cur.execute("""
-                                    INSERT INTO photo_colors (photo_id, colors)
-                                    VALUES (%s, %s) ON CONFLICT (photo_id) DO NOTHING
-                                """, (photo["id"], json.dumps(colors)))
-                    except Exception:
-                        pass
-
-                    # Batch commit every 5 photos instead of every photo
-                    batch_count += 1
-                    t_total = _time.time() - t_start
-                    t_ml = _time.time() - t_ml_start
-                    if batch_count % 50 == 0:
-                        print(f"  Photo {batch_count}: download={t_download:.1f}s ml={t_ml:.1f}s total={t_total:.1f}s")
-                    if batch_count % 5 == 0:
-                        conn.commit()
-
-                except Exception as e:
-                    print(f"  x photo {photo['id']}: {e}")
-                    conn.rollback()
-                    continue
-
-                await asyncio.sleep(0)
-
-        conn.commit()  # Final commit
-
-        # Auto-cluster
-        jobs[job_id]["message"] = "Clustering faces..."
-        for cat in ("people", "pets", "vehicles"):
-            try:
-                run_clustering(cat, distance_threshold=0.80)
-            except Exception as e:
-                print(f"  Auto-cluster {cat} failed: {e}")
-
-    finally:
-        conn.close()
-        executor.shutdown(wait=False)
-
-    c = jobs[job_id]["counts"]
-    jobs[job_id]["status"] = "done"
-    jobs[job_id]["message"] = f"Done — {c['people']} faces, {c['pets']} pets, {c['vehicles']} vehicles"
-
-    # Log sync completion
-    if sync_id:
-        try:
-            db_query("""
-                UPDATE sync_logs SET finished_at = now(), status = 'done',
-                    new_faces = %s, new_pets = %s, new_vehicles = %s
-                WHERE id = %s
-            """, (c["people"], c["pets"], c["vehicles"], sync_id), fetch=False)
-        except Exception:
-            pass
-
-    # Notifications
-    total_found = c["people"] + c["pets"] + c["vehicles"]
-    if total_found > 0:
-        create_notification("scan_complete", "Scan complete",
-            f"{c['people']} faces · {c['pets']} animals · {c['vehicles']} vehicles detected",
-            {"faces": c["people"], "pets": c["pets"], "vehicles": c["vehicles"]})
-    else:
-        create_notification("scan_complete", "Scan complete", "No new detections found")
-
-
 def _register_phone_backup_resource(path, resource, manifest, owner):
     """Archive all resources; show only the chosen display original in the library."""
     if not resource.get('is_primary') or not resource['media_type'].startswith(('image/', 'video/')):
@@ -8427,11 +7709,9 @@ async def library_events(request: FastAPIRequest, user=Depends(get_current_user)
                 snapshot=await asyncio.to_thread(progress)
                 discovery=snapshot.get('discovery') or {}
                 previews=snapshot.get('previews') or {}
-                recognition=snapshot.get('recognition') or {}
                 signature=(discovery.get('registered',0)+discovery.get('unchanged',0),
-                           previews.get('completed',0),recognition.get('completed',0),
-                           recognition.get('batch_completed',0))
-                counts_changed=previous is None or signature[0]!=previous[0] or signature[2:]!=previous[2:]
+                           previews.get('completed',0))
+                counts_changed=previous is None or signature[0]!=previous[0]
                 previews_changed=previous is None or signature[1]!=previous[1]
                 if counts_changed:_endpoint_cache.invalidate('library_counts')
                 if counts_changed or (previews_changed and not (snapshot.get('previews') or {}).get('counts_authoritative')):_endpoint_cache.invalidate('nas_pipeline_counts')

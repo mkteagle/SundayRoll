@@ -37,7 +37,6 @@ services:
       IMAGE_CACHE_PATH: /app/cache/image-transforms.sqlite3
       PHOTO_STORAGE_ROOT: /data/photos/originals
       API_KEY: ${API_KEY:?Set API_KEY in .env}
-      SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://nas.kindredphotos.app}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
@@ -91,7 +90,6 @@ services:
       XDG_CACHE_HOME: /app/cache
       PHOTO_STORAGE_ROOT: /data/photos/originals
       API_KEY: ${API_KEY:?Set API_KEY in .env}
-      SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
       FLICKR_API_KEY: ${FLICKR_API_KEY:-}
       FLICKR_SECRET: ${FLICKR_SECRET:-}
@@ -130,7 +128,6 @@ services:
       IMAGE_CACHE_PATH: /app/cache/image-transforms.sqlite3
       PHOTO_STORAGE_ROOT: /data/photos/originals
       API_KEY: ${API_KEY:?Set API_KEY in .env}
-      SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
       FLICKR_API_KEY: ${FLICKR_API_KEY:-}
       FLICKR_SECRET: ${FLICKR_SECRET:-}

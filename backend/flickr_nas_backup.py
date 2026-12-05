@@ -6,6 +6,7 @@ import argparse
 import asyncio
 from collections import Counter
 from contextlib import closing
+from datetime import datetime, timezone
 import fcntl
 import json
 import os
@@ -38,13 +39,25 @@ def comparison_complete(path):
             and state.get("remote_total", 0) > 0 and state.get("completed") == state["remote_total"])
 
 
-def pending(query, cursor, limit):
-    return query("""
+def pending(query, cursor, limit, new_since=None):
+    # Keep the pre-comparison pass limited to files both added and modified
+    # after its cutoff. The historical archive still needs original matching.
+    if new_since is None:
+        source = ""
+        fresh = ""
+        parameters = (cursor, limit)
+    else:
+        source = "JOIN nas_source_files source ON source.photo_id = n.photo_id"
+        fresh = "AND p.created_at >= %s AND source.mtime_ns >= %s AND n.provider_key LIKE 'library/%%'"
+        parameters = (cursor, new_since, int(new_since.timestamp()) * 1_000_000_000, limit)
+    return query(f"""
         SELECT n.photo_id::text, n.provider_key, n.byte_size, n.updated_at,
                p.media_kind, p.original_filename, p.title, p.description
         FROM photo_copies n JOIN photos p ON p.id=n.photo_id
+        {source}
         WHERE n.provider='nas' AND n.status='available' AND n.photo_id > %s
           AND n.provider_key IS NOT NULL AND n.byte_size > 0 AND p.legacy_photo_id IS NULL
+          {fresh}
           AND NOT EXISTS (
               SELECT 1 FROM photo_copies remote
               WHERE remote.photo_id=n.photo_id AND remote.provider='flickr'
@@ -56,7 +69,7 @@ def pending(query, cursor, limit):
                 AND job.status IN ('pending','running','retry')
           )
         ORDER BY n.photo_id LIMIT %s
-    """, (cursor, limit))
+    """, parameters)
 
 
 def supported(row):
@@ -127,7 +140,7 @@ async def back_up(main, args, checkpoint, cursor, counters, wait_for_indexing):
     if (await main.flickr_api({"method": "flickr.test.login"}, connected))["user"]["id"] != owner:
         raise RuntimeError("The verified Flickr owner changed")
     storage = LocalStorageProvider(os.environ["PHOTO_STORAGE_ROOT"], os.environ["PHOTO_LIBRARY_ROOT"])
-    rows = pending(main.db_query, cursor, args.batch_size)
+    rows = pending(main.db_query, cursor, args.batch_size, args.new_since)
     for row in rows:
         photo_id, stamp = row["photo_id"], row["updated_at"].isoformat()
         previous = checkpoint.execute("""
@@ -167,7 +180,7 @@ async def back_up(main, args, checkpoint, cursor, counters, wait_for_indexing):
 async def run(args):
     import main
 
-    priority = IndexingPriority()
+    priority = IndexingPriority(args.status.parent.parent)
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with args.checkpoint.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -196,7 +209,11 @@ async def run(args):
 
             while True:
                 await priority.wait_async(lambda phase: report(phase, waiting=True))
-                ready = not args.apply or comparison_complete(args.comparison)
+                historical_ready = comparison_complete(args.comparison)
+                if args.new_since and historical_ready:
+                    report('caught_up')
+                    return
+                ready = not args.apply or historical_ready or args.new_since is not None
                 phase = "backing_up" if ready else "waiting_for_flickr_match"
                 if ready:
                     report(phase)
@@ -223,6 +240,8 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint", type=Path, default=Path("/app/flickr-backup/backup.sqlite"))
     parser.add_argument("--status", type=Path, default=Path("/app/data") / STATUS_FILE)
     parser.add_argument("--comparison", type=Path, default=Path("/app/data") / MATCH_STATUS)
+    parser.add_argument("--new-since", type=lambda value: datetime.fromisoformat(value).astimezone(timezone.utc),
+                        help="Back up newly registered NAS files after this ISO 8601 cutoff during original matching")
     options = parser.parse_args()
     if not 1 <= options.batch_size <= 128 or options.item_delay < 0:
         parser.error("Invalid batch size or item delay")

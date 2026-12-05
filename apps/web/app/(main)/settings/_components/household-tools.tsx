@@ -1,6 +1,5 @@
 "use client";
 
-import { ScanMaintenance } from "./scan-maintenance";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -143,7 +142,7 @@ export function HouseholdTools({ section }: { section: "household" | "advanced" 
     const newRole = currentRole === "admin" ? "member" : "admin";
     const msg =
       newRole === "admin"
-        ? "Promote this member to admin? They'll be able to manage the household, run scans, and configure integrations."
+        ? "Promote this member to admin? They'll be able to manage the household and configure integrations."
         : "Demote this admin to member? They'll lose access to admin tools.";
     if (!window.confirm(msg)) return;
     const resp = await fetch(`${BACKEND}/users/${id}`, {
@@ -445,7 +444,6 @@ export function HouseholdTools({ section }: { section: "household" | "advanced" 
       </>}
 
       {section === "advanced" && <>
-              <ScanMaintenance />
       <section className="kx-card">
         <div className="kx-cardhead">
           <h2>API keys</h2>

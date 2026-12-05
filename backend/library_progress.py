@@ -1,4 +1,4 @@
-"""Cheap worker heartbeats, separate from catalog/recognition totals."""
+"""Cheap worker heartbeats, separate from catalog totals."""
 import json
 from datetime import datetime, timezone
 from os import fstat
@@ -23,10 +23,10 @@ def progress(root='/app/data'):
         ('inventory', 'nas-folder-inventory.json'),
         ('discovery', 'nas-discovery-status.json'),
         ('previews', 'nas-preview-status.json'),
-        ('recognition', 'nas-recognition-status.json'),
         ('r2', R2_STATUS_FILE),
         ('flickr_match', 'worker-status/flickr-match-status.json'),
         ('flickr_backup', 'worker-status/flickr-nas-backup-status.json'),
+        ('flickr_recent_backup', 'worker-status/flickr-recent-backup-status.json'),
     ):
         try:
             path = root / filename
@@ -42,7 +42,7 @@ def progress(root='/app/data'):
                        'failed', 'waiting', 'batches', 'batch_completed', 'updated_at', 'elapsed_seconds', 'thumbnail_total',
                        'stage', 'workers', 'in_flight', 'rate_per_minute', 'commit_batch_size', 'counts_authoritative', 'decode_seconds', 'metadata_seconds', 'commit_seconds',
                        'remote_total', 'matched', 'unmatched', 'skipped',
-                       'checked_discovery_version', 'split_stages', 'faces_enabled')
+                       'checked_discovery_version')
             clean = {field: value[field] for field in allowed if field in value}
             if key == 'discovery':
                 clean['version'] = stat.st_mtime_ns

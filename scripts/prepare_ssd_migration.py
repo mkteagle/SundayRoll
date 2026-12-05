@@ -20,7 +20,7 @@ try:
         destination=ROOT/('before-ssd-'+name)
         if not destination.exists():shutil.copy2(BASE/'deployments/configs'/name,destination)
         destination.chmod(0o600)
-    for name in ['kindred-api-1','kindred-database-1','kindred-nas-previews','kindred-nas-recognition']:
+    for name in ['kindred-api-1','kindred-database-1','kindred-nas-previews']:
         data=json.loads(subprocess.check_output(['/usr/bin/docker','inspect',name]))[0]
         manifest={'name':name,'image':data['Config']['Image'],'mounts':data['Mounts'],'started_at':data['State']['StartedAt']}
         manifest_path=ROOT/(name+'-mounts.json')

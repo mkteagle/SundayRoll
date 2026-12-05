@@ -33,7 +33,6 @@ services:
       XDG_CACHE_HOME: /app/cache
       PHOTO_STORAGE_ROOT: /data/photos/originals
       API_KEY: ${API_KEY:?Set API_KEY in .env}
-      SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://nas.kindredphotos.app}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
@@ -55,7 +54,6 @@ services:
       - ../../backend/staged_import.py:/app/staged_import.py:ro
       - ../../backend/resume_nas_library.py:/app/resume_nas_library.py:ro
       - ../../backend/library_status.py:/app/library_status.py:ro
-      - ../../backend/index_nas_library.py:/app/index_nas_library.py:ro
       - ./data/backend:/app/data
       - ./data/photos:/data/photos
       - ./data/model-cache:/app/cache
@@ -91,7 +89,6 @@ services:
       XDG_CACHE_HOME: /app/cache
       PHOTO_STORAGE_ROOT: /data/photos/originals
       API_KEY: ${API_KEY:?Set API_KEY in .env}
-      SCAN_SECRET: ${SCAN_SECRET:?Set SCAN_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
       FLICKR_API_KEY: ${FLICKR_API_KEY:-}
       FLICKR_SECRET: ${FLICKR_SECRET:-}
@@ -109,7 +106,6 @@ services:
       - ../../backend/nas_library_worker.py:/app/data/nas_library_worker.py:ro
       - ../../backend/resume_nas_library.py:/app/data/resume_nas_library.py:ro
       - ../../backend/staged_import.py:/app/data/staged_import.py:ro
-      - ../../backend/index_nas_library.py:/app/data/index_nas_library.py:ro
       - ../../backend/main.py:/app/main.py:ro
       - ./data/backend:/app/data
       - ./data/photos:/data/photos

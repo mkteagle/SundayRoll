@@ -79,7 +79,7 @@ class BuildTests(unittest.TestCase):
 
     def test_retired_imports_are_never_reported_even_with_stale_disk_counts(self):
         result = build(self.rows(), {'takeout_files': 1000, 'icloud_files': 300}, self.workers())
-        self.assertEqual([p['key'] for p in result], ['discovery', 'previews', 'index'])
+        self.assertEqual([p['key'] for p in result], ['discovery', 'previews'])
 
     def test_absent_workers_are_not_invented_from_catalog_counts(self):
         self.assertEqual(build(self.rows()), [])
@@ -89,14 +89,13 @@ class BuildTests(unittest.TestCase):
         workers['recognition']['stale'] = True
         workers['previews']['running'] = False
         result = {p['key']: p for p in build(self.rows(), workers=workers)}
-        self.assertFalse(result['index']['running'])
+        self.assertNotIn('index', result)
         self.assertFalse(result['previews']['running'])
         self.assertTrue(result['discovery']['running'])
 
     def test_worker_can_be_running_before_any_count_changes(self):
         result = {p['key']: p for p in build(self.rows(), workers=self.workers())}
-        self.assertTrue(result['index']['running'])
-        self.assertEqual(result['index']['percent'], 40)
+        self.assertTrue(result['previews']['running'])
 
     def test_waiting_worker_does_not_claim_active_work(self):
         workers = self.workers()
@@ -128,26 +127,6 @@ class BuildTests(unittest.TestCase):
         preview = next(row for row in build(rows, workers=workers) if row['key'] == 'previews')
         self.assertFalse(preview['complete'])
         self.assertEqual(preview['phase'], 'checking_completion')
-
-    def test_backup_priority_and_split_recognition_follow_the_running_phase(self):
-        workers = {
-            key: dict(running=True, stale=False)
-            for key in ('recognition', 'r2', 'flickr_match', 'flickr_backup')
-        }
-        workers['recognition'].update(split_stages=True, faces_enabled=True, phase='categories')
-        rows = self.rows(categorized=60, recognition_total=95)
-        result = build(rows, workers=workers)
-        self.assertEqual([row['key'] for row in result],
-                         ['flickr_backup', 'flickr_match', 'r2', 'categorization', 'faces'])
-        self.assertEqual([row['running'] for row in result], [True, True, True, True, False])
-        self.assertEqual((result[-2]['done'], result[-2]['total']), (60, 95))
-        workers['recognition']['phase'] = 'faces'
-        result = build(rows, workers=workers)
-        self.assertEqual([row['key'] for row in result][-2:], ['faces', 'categorization'])
-        self.assertTrue(result[-2]['running'])
-        self.assertEqual(result[-1]['phase'], 'queued')
-        workers['recognition']['faces_enabled'] = False
-        self.assertNotIn('faces', [row['key'] for row in build(rows, workers=workers)])
 
     def test_r2_publication_uses_its_own_inventory_and_sorts_first(self):
         workers = self.workers()

@@ -151,7 +151,6 @@ Required environment variables:
 | `FLICKR_OAUTH_TOKEN` | OAuth token from Flickr auth flow |
 | `FLICKR_OAUTH_SECRET` | OAuth secret from Flickr auth flow |
 | `FLICKR_USER_ID` | Your Flickr user NSID |
-| `SCAN_SECRET` | Secret for triggering automated scans |
 | `CORS_ORIGINS` | Comma-separated allowed origins (optional) |
 
 ### 3. Start the backend
@@ -195,16 +194,7 @@ Set `PUBLIC_API_URL` and `PUBLIC_WEB_URL` to your installation’s HTTPS address
 
 The household owner manages Flickr from the web integration settings. Each installation uses its own database and storage credentials.
 
-### 7. Trigger the first scan
-
-Once the backend is running and Flickr is connected, trigger a scan to import and analyze your photo library:
-
-```bash
-curl -X POST http://your-server/scan/auto \
-  -H "X-API-Key: your-api-key"
-```
-
-The scan runs in the background. Depending on library size, the initial import may take a while -- subsequent syncs are incremental.
+Follow the [in-place NAS library guide](docs/nas-library-indexing.md) to catalog an existing media folder.
 
 ---
 

@@ -21,7 +21,6 @@ import type {
   SearchResult,
   Stats,
   SyncLog,
-  Job,
 } from "@/types";
 import { BACKEND, CATEGORIES, fmt, toBackendCategory } from "@/lib/constants";
 import { useLightbox } from "@/components/photo-lightbox";
@@ -30,7 +29,6 @@ import { useUser } from "@/lib/use-user";
 import { useToastContext } from "@/components/notifications";
 import { photoThumb, faceThumb } from "@/lib/photo-url";
 
-const API = "/api";
 
 /* ── Single unmatched face card ───────────────────────────────────── */
 
@@ -405,10 +403,6 @@ function KindredCategoryPage() {
   const { isAdmin: isEffectiveAdmin } = useUser();
   const { addToast } = useToastContext();
   const [processingIds, setProcessingIds] = useState<Set<string>>(new Set());
-  const [scanning, setScanning] = useState(false);
-  const [scanStatus, setScanStatus] = useState("");
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
   const [activeCategory, setActiveCategory] = useState(categoryParam);
   const [managing, setManaging] = useState(false);
   const backendCat = toBackendCategory(activeCategory);
@@ -584,7 +578,6 @@ function KindredCategoryPage() {
     queryFn: () =>
       fetch(`${BACKEND}/syncs`).then((response) => response.json()),
     enabled: managing,
-    refetchInterval: scanning ? 5000 : false,
   });
 
   const activeInfo =
@@ -594,71 +587,6 @@ function KindredCategoryPage() {
     qc.invalidateQueries({ queryKey: ["clusters-summary"] });
     qc.invalidateQueries({ queryKey: ["stats"] });
     qc.invalidateQueries({ queryKey: ["syncs"] });
-  };
-
-  useEffect(() => {
-    if (!jobId) return undefined;
-    const events = new EventSource(`${BACKEND}/jobs/${jobId}/stream`);
-    events.onmessage = (event) => {
-      try {
-        const nextJob: Job = JSON.parse(event.data);
-        setJob(nextJob);
-        if (nextJob.status === "done" || nextJob.status === "error") {
-          events.close();
-          setScanning(false);
-          invalidate();
-        }
-      } catch {
-        // ignore parse errors
-      }
-    };
-    events.onerror = () => {
-      events.close();
-      setScanning(false);
-      invalidate();
-    };
-    return () => events.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId]);
-
-  const startScan = async () => {
-    setScanning(true);
-    setScanStatus("Looking through your Flickr library...");
-    setJob(null);
-    try {
-      const resp = await fetch(`${API}/flickr/user/me/photos?all=true`);
-      const data = await resp.json();
-      if (data.error) throw new Error(data.error);
-      const photos: unknown[] = data.photos || [];
-      if (!photos.length) {
-        setScanStatus("No photos found.");
-        setScanning(false);
-        addToast({ type: "sync", title: "No photos found", message: "Your library appears empty", autoDismissMs: 4000 });
-        return;
-      }
-      setScanStatus(
-        `Found ${fmt.format(photos.length)} photos. Starting analysis...`
-      );
-      addToast({ type: "sync", title: "Scan started", message: `Analyzing ${fmt.format(photos.length)} photos`, autoDismissMs: 4000 });
-      const analyzeResp = await fetch(`${API}/flickr/analyze`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photos }),
-      });
-      const result: { job_id: string } = await analyzeResp.json();
-      setJobId(result.job_id);
-      setJob({
-        status: "running",
-        progress: 0,
-        total: photos.length,
-        message: "Starting analysis...",
-        counts: { people: 0, pets: 0, vehicles: 0 },
-      });
-    } catch (error) {
-      setScanStatus(`Error: ${(error as Error).message}`);
-      setScanning(false);
-      addToast({ type: "sync", title: "Scan failed", message: (error as Error).message, autoDismissMs: 5000 });
-    }
   };
 
   const labelCluster = async (
@@ -931,58 +859,12 @@ function KindredCategoryPage() {
             )}
           </label>
         </div>
-        {isEffectiveAdmin && scanning && (
-          <section className="scan-card">
-            <div className="scan-top">
-              <Spinner />
-              <strong>
-                {job ? "Analyzing your photos" : scanStatus}
-              </strong>
-            </div>
-            {job ? (
-              <>
-                <div
-                  className="progress"
-                  aria-label="Scan progress"
-                >
-                  <div
-                    style={{
-                      width: `${
-                        job.total
-                          ? Math.round((job.progress / job.total) * 100)
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
-                <div className="scan-meta">
-                  <span>{job.message}</span>
-                  <span>
-                    {fmt.format(job.progress)}/{fmt.format(job.total)}
-                  </span>
-                </div>
-                {job.counts && (
-                  <div className="scan-counts">
-                    <span>{fmt.format(job.counts.people)} faces</span>
-                    <span>{fmt.format(job.counts.pets)} pets</span>
-                    <span>{fmt.format(job.counts.vehicles)} vehicles</span>
-                  </div>
-                )}
-              </>
-            ) : (
-              <p style={{ color: "var(--muted)", margin: 0 }}>
-                {scanStatus}
-              </p>
-            )}
-          </section>
-        )}
-
         {summaryLoading && <KxSkeletonCards count={8} minWidth={250} height={110} />}
         {summaryError && !hasClusters && (
           <KxErrorBanner detail={summaryError.message} onRetry={() => void refetchSummary()} />
         )}
 
-        {!summaryLoading && !summaryError && !scanning && !hasClusters && (
+        {!summaryLoading && !summaryError && !hasClusters && (
           <div className="empty-state">
             <div>
               <h2>
@@ -998,8 +880,8 @@ function KindredCategoryPage() {
                 {search
                   ? "Try a different name or clear the search."
                   : (summary?.noise_count ?? 0) > 0
-                    ? `The scan found ${activeInfo.label.toLowerCase()}, but they are not clustered into ${activeInfo.cards} yet.`
-                    : "Run a scan to analyze the library and create grouped cards here."}
+                    ? `You can review the saved ${activeInfo.label.toLowerCase()} and assign them to groups.`
+                    : "There are no saved groups in this view."}
               </p>
               {!search && (summary?.noise_count ?? 0) > 0 ? (
                 <Button
@@ -1014,15 +896,7 @@ function KindredCategoryPage() {
                   )}
                   {clustering ? "Building groups" : "Build groups"}
                 </Button>
-              ) : (
-                isEffectiveAdmin &&
-                !search && (
-                  <Button variant="primary" onClick={startScan}>
-                    <span className="icon">+</span>
-                    Scan photos
-                  </Button>
-                )
-              )}
+              ) : null}
             </div>
           </div>
         )}

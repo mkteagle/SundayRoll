@@ -2,6 +2,7 @@
 """A restart-safe preview/date queue; never hashes or copies an original."""
 from __future__ import annotations
 import argparse
+import asyncio
 from contextlib import closing
 import json
 import os
@@ -18,6 +19,7 @@ import capture_date
 import image_transforms
 import preview_delivery
 import preview_recovery
+import throttle
 import video_preview
 from storage import LocalStorageProvider
 from discover_nas_library import save_status
@@ -50,6 +52,38 @@ def build_preview(source, photo_id, media_type):
     finally:
         temporary.unlink(missing_ok=True)
     return destination, media_type
+
+
+async def prepare_managed_uploads(days):
+    """Fill missing previews for recent uploads stored outside the shared folders."""
+    provider = LocalStorageProvider(os.environ['PHOTO_STORAGE_ROOT'])
+    with closing(psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=10)) as connection:
+        connection.set_session(readonly=True)
+        with connection, connection.cursor() as cursor:
+            cursor.execute('''SELECT photo.id::text, photo.media_type, nas.provider_key
+                FROM photos photo JOIN photo_copies nas ON nas.photo_id=photo.id
+                WHERE photo.created_at >= now() - make_interval(days => %s)
+                  AND nas.provider='nas' AND nas.status='available'
+                  AND nas.provider_key NOT LIKE 'library/%%'
+                  AND photo.media_kind IN ('photo', 'video')
+                ORDER BY photo.created_at DESC''', (days,))
+            pending = cursor.fetchall()
+    counts = dict(examined=len(pending), rendered=0, failed=0)
+    for photo_id, media_type, key in pending:
+        if preview_delivery.cached_thumbnail([photo_id]):
+            continue
+        source = provider.resolve_local_path(key)
+        if source is None:
+            counts['failed'] += 1
+            continue
+        try:
+            await throttle.wait_for_capacity()
+            build_preview(source, photo_id, media_type)
+        except (ValueError, OSError, video_preview.VideoPreviewError, TimeoutExpired):
+            counts['failed'] += 1
+        else:
+            counts['rendered'] += 1
+    print(json.dumps(counts), flush=True)
 
 
 def commit_results(connection, ready, failed):
@@ -240,4 +274,9 @@ if __name__=='__main__':
     parser.add_argument('--status',default='/app/data/nas-preview-status.json')
     parser.add_argument('--once',action='store_true')
     parser.add_argument('--workers',type=int)
-    run(parser.parse_args())
+    parser.add_argument('--managed-days', type=int, choices=range(1, 91), metavar='DAYS')
+    args = parser.parse_args()
+    if args.managed_days:
+        asyncio.run(prepare_managed_uploads(args.managed_days))
+    else:
+        run(args)

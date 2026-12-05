@@ -22,6 +22,7 @@ CATALOG_ROUTES = {
     "/ugreen/categories", "/ugreen/categories/photos", "/ugreen/people", "/ugreen/people/{album_id}/photos",
 }
 READ_ONLY = {"GET", "HEAD"}
+RETIRED_RECOGNITION_ROUTES = {"/analyze", "/process-photo", "/scan/auto", "/backfill-clip"}
 NAS_ORIGIN = os.environ.get("KINDRED_NAS_API_URL", "").rstrip("/")
 REQUEST_HEADERS = {
     "accept", "authorization", "content-length", "content-type", "if-modified-since",
@@ -55,6 +56,8 @@ app.router.routes.extend(catalog_routes)
 @app.middleware("http")
 async def route_catalog_or_nas(request: Request, call_next):
     path, params = request.url.path, request.query_params
+    if request.method == "POST" and path.rstrip("/") in RETIRED_RECOGNITION_ROUTES:
+        return JSONResponse({"detail": "Kindred photo recognition jobs have been retired"}, status_code=410)
     photo_image = path.startswith("/photos/") and path.endswith("/image")
     photo_local = path.startswith("/photos/") and path.endswith("/local")
     thumbnail = request.method == "GET" and (

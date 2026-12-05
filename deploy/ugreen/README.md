@@ -54,18 +54,16 @@ owner with `docker compose exec api python bootstrap_owner.py USERNAME --claim-e
 An installation can have multiple owners. Transferring ownership moves the
 signed-in owner's grant to the chosen member.
 
-## Checkpoint import and indexing worker
+## Checkpoint import worker
 
 The `library-worker` service runs independently from the API using the
-same commit-tagged API image. The importer and indexer run concurrently, with
-a final indexing pass after import finishes. API recreation no longer terminates the
+same commit-tagged API image. It mirrors media to the configured storage providers. API recreation no longer terminates the
 import job. Both importer entry points share a nonblocking checkpoint lock;
 checkpoint writes use unique temporary files and atomic replacement.
 
 The worker reads only the staged media at `/data/photos/imports/AllPhotos`.
 It does not download or extract Google Takeout exports. Original HEIC files
-remain on the NAS; Flickr receives JPEG conversions, and local indexing uses
-temporary decoded JPEGs. Failed Flickr mirrors do not prevent local indexing.
+remain on the NAS. Flickr receives JPEG conversions for HEIC files.
 
 Persistent operational files under `data/backend/`:
 
@@ -161,7 +159,7 @@ if port 22 starts refusing connections again.
 
 ### Background processing and browsing responsiveness
 
-The importer (including receipt reconciliation), indexer, and video queue check
+The importer (including receipt reconciliation) and video queue check
 host pressure before starting each item. If I/O `some avg10` reaches 40% or
 memory `full avg10` reaches 5%, they wait and recheck every two seconds until
 I/O is at most 15% and memory at most 1%. In-flight items finish normally.

@@ -5,26 +5,26 @@ Kindred can catalog an existing media tree without copying its originals into ma
 Configure `NAS_LIBRARY_SOURCE`, `KINDRED_DATA_ROOT`, and the release variables in your private environment file. Build the API from the same revision as the source files, then combine the release template with `deploy/ugreen/docker-compose.library.yml`. Start only the intended services:
 
 ```sh
-docker compose -f docker-compose.release.yml -f docker-compose.library.yml up -d database api nas-discovery nas-previews nas-recognition
+docker compose -f docker-compose.release.yml -f docker-compose.library.yml up -d database api nas-discovery nas-previews
 ```
 
 Do not enable the legacy `library-worker` copy importer for an in-place installation. Existing uploads can continue to use managed storage alongside the read-only library.
 
-The workers follow discovery → previews → recognition:
+Discovery registers files, then the preview worker renders thumbnails.
 
-1. Discovery walks the source tree and commits bounded batches of file locations. It reads file metadata and filenames, without copying, hashing, or decoding originals. Resource-pressure thresholds do not pause discovery. Source plus relative path gives a stable identity; rerunning discovery skips unchanged size/mtime pairs. Completed folders are checkpointed and a finished pass exits normally. Later changes require an explicit `--rescan`; restarting a completed pass does not begin discovery again.
+1. Discovery walks the source tree and commits bounded batches of file locations. It reads file metadata and filenames, without copying, hashing, or decoding originals. Resource-pressure thresholds do not pause discovery. Source plus relative path gives a stable identity; rerunning discovery skips unchanged size/mtime pairs. Completed folders are checkpointed and a finished pass exits normally. Run `discover_nas_library.py --incremental <source>` periodically after the first pass to register new files. It checks directory modification times and reads only changed folders. Use `--rescan` when existing originals were edited in place.
 2. Previews start after discovery completes, write persistent 480px JPEGs (video posters use 512px), and extract capture date/location metadata. Four render threads feed one database writer by default. Results are committed in groups of up to 64 using bulk updates; unchanged photo metadata avoids another photo/index rewrite. `KINDRED_PREVIEW_WORKERS` (1–8) and `KINDRED_PREVIEW_COMMIT_SIZE` (16–128) configure these bounds. Restarting retries only uncommitted work; it does not mark a partial batch as complete. Derived files live in the persistent backend data volume, outside the original tree.
-3. Recognition, R2 thumbnail publishing and catalog sync, Flickr matching, and bulk NAS-to-Flickr backup wait until discovery is complete and the preview worker has checked that the thumbnail queue is empty. If discovery runs again or new previews enter the queue, these workers finish their current items and stop taking new ones. They resume from their checkpoints when previews catch up.
+3. R2 thumbnail publishing and catalog sync, Flickr matching, and bulk NAS-to-Flickr backup wait until discovery is complete and the preview worker has checked that the thumbnail queue is empty. If discovery runs again or new previews enter the queue, these workers finish their current items and stop taking new ones. They resume from their checkpoints when previews catch up.
 
-Recognition processes images using the existing face, object, and visual search models. The Compose worker runs two independent inference processes by default. `KINDRED_RECOGNITION_WORKERS` sets the number of processes, and `KINDRED_RECOGNITION_CPUS` sets the CPU limit. The recognition pass skips color extraction. Videos receive posters and date metadata. Clustering is deferred during this pass, so new detections need a subsequent clustering run to appear as grouped people.
+UGREEN supplies the categories and People albums through its separate sync tasks.
 
-The authenticated `/library/discovery` endpoint reads worker heartbeats. `/library/counts` returns catalog totals cached for up to 60 seconds; indexed photos are counted separately. File locations include duplicate content across folders and may overlap existing imported records; this scan does not claim content deduplication or verified off-site backup. Missing/deleted source files are not automatically removed by discovery.
+The authenticated `/library/discovery` endpoint reads worker heartbeats. `/library/counts` returns catalog totals cached for up to 60 seconds. File locations include duplicate content across folders and may overlap existing imported records; this scan does not claim content deduplication or verified off-site backup. Missing/deleted source files are not automatically removed by discovery.
 
 The owner can browse the configured media directory through `/storage`; members retain library access without raw directory browsing. Path traversal and symlink escapes outside the mount are rejected.
 
 NAS preview recovery generates a JPEG up to 480 pixels per side from oversized images, an embedded RAW preview, or a readable video frame. The Docker image includes libvips, ExifTool, and FFmpeg for these paths. Recovery writes to the preview cache and reads originals from the NAS mount.
 
-Failures remain visible in `nas_source_files.preview_error` and `ml_error`. After fixing the underlying file or decoder issue, an administrator can clear the relevant error to retry it. Unsupported files and files without a readable image or video frame stay in the catalog with an error.
+Failures remain visible in `nas_source_files.preview_error`. After fixing the underlying file or decoder issue, an administrator can clear the relevant error to retry it. Unsupported files and files without a readable image or video frame stay in the catalog with an error.
 
 Back up PostgreSQL and persistent backend data. Thumbnails can be regenerated; identities, albums, labels, and account mappings depend on the database. Flickr remains an optional integration and does not make an unverified NAS pointer a backup.
 

@@ -189,14 +189,13 @@ async def _run(args: argparse.Namespace) -> int:
         "SELECT photo_id, provider_key FROM photo_copies WHERE provider='flickr' AND status='available'"
     )}
     mirrored = 0
-    analyzed = 0
     failures = 0
     started = time.monotonic()
     for index, source in enumerate(staged_import.iter_media(source_root), start=1):
         await throttle.wait_for_capacity()
         relative = source.relative_to(source_root).as_posix()
         previous = receipts.get(relative, {})
-        if (args.defer_analysis and relative in verified_receipts
+        if (relative in verified_receipts
                 and relative not in progress["failed"]
                 and previous.get("flickr_photo_id")
                 and available_mirrors.get(previous.get("kindred_photo_id")) == previous["flickr_photo_id"]):
@@ -209,7 +208,7 @@ async def _run(args: argparse.Namespace) -> int:
                 # unsupported remote format must never make a safely stored file
                 # look unimported on the next restart.
                 receipt = await staged_import.import_one(
-                    source, analyze=False, mirror_flickr=False, privacy=args.privacy
+                    source, mirror_flickr=False, privacy=args.privacy
                 )
                 receipts[relative] = receipt
                 staged_import.save_progress(progress_path, progress, relative)
@@ -223,26 +222,6 @@ async def _run(args: argparse.Namespace) -> int:
                 receipt["kindred_photo_id"]
             )
             receipt["flickr_photo_id"] = flickr_id
-            if (
-                not args.defer_analysis
-                and flickr_id
-                and source.suffix.lower() not in staged_import.VIDEO_EXTENSIONS
-            ):
-                already_processed = main.db_query(
-                    "SELECT 1 FROM processed_photos WHERE photo_id = %s LIMIT 1",
-                    (flickr_id,),
-                )
-                if not already_processed:
-                    original = managed_original(receipt["kindred_photo_id"])
-                    await main._process_uploaded_photo(
-                        flickr_id, str(original) if original else None
-                    )
-                    processed = main.db_query(
-                        "SELECT 1 FROM processed_photos WHERE photo_id = %s LIMIT 1",
-                        (flickr_id,),
-                    )
-                    if processed:
-                        analyzed += 1
             progress["failed"].pop(relative, None)
         except Exception as exc:
             failures += 1
@@ -259,7 +238,7 @@ async def _run(args: argparse.Namespace) -> int:
             )
     print(
         f"[resume] done catalog={len(receipts):,} mirrored={mirrored:,} "
-        f"analyzed={analyzed:,} failures={failures:,}",
+        f"failures={failures:,}",
         flush=True,
     )
     staged_import.compact_progress(progress_path, progress)
@@ -276,7 +255,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--defer-analysis", action="store_true",
-        help="Reconcile and mirror now, then run NAS-local ML in a later pass",
+        help=argparse.SUPPRESS,
     )
     return parser.parse_args()
 
