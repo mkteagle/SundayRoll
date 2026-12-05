@@ -77,7 +77,9 @@ async def prepare_managed_uploads(days):
             counts['failed'] += 1
             continue
         try:
-            await throttle.wait_for_capacity()
+            pressure = throttle.read_pressure()
+            if pressure and pressure.hurting:
+                await asyncio.sleep(2)
             build_preview(source, photo_id, media_type)
         except (ValueError, OSError, video_preview.VideoPreviewError, TimeoutExpired):
             counts['failed'] += 1
