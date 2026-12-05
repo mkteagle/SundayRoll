@@ -9,6 +9,19 @@ import os
 import psycopg2
 
 
+def match_exported_photos(cursor, source_key):
+    cursor.execute("ANALYZE ugreen_export")
+    cursor.execute("""
+        CREATE TEMP TABLE ugreen_candidates ON COMMIT DROP AS
+        SELECT u.ugreen_photo_id, k.photo_id,
+               count(*) OVER (PARTITION BY u.ugreen_photo_id) AS source_targets,
+               count(*) OVER (PARTITION BY k.photo_id) AS target_sources
+        FROM (SELECT DISTINCT ugreen_photo_id, relative_path, byte_size FROM ugreen_export) u
+        JOIN nas_source_files k ON k.source_key = %s
+            AND k.relative_path = u.relative_path AND k.byte_size = u.byte_size
+    """, (source_key,))
+
+
 def import_categories(connection, export, source_key, apply=False):
     with connection, connection.cursor() as cursor:
         cursor.execute("SET LOCAL max_parallel_workers_per_gather = 0")
@@ -26,16 +39,7 @@ def import_categories(connection, export, source_key, apply=False):
             ) ON COMMIT DROP
         """)
         cursor.copy_expert("COPY ugreen_export FROM STDIN WITH (FORMAT CSV, HEADER MATCH, ENCODING 'UTF8')", export)
-        cursor.execute("ANALYZE ugreen_export")
-        cursor.execute("""
-            CREATE TEMP TABLE ugreen_candidates ON COMMIT DROP AS
-            SELECT u.ugreen_photo_id, k.photo_id,
-                   count(*) OVER (PARTITION BY u.ugreen_photo_id) AS source_targets,
-                   count(*) OVER (PARTITION BY k.photo_id) AS target_sources
-            FROM (SELECT DISTINCT ugreen_photo_id, relative_path, byte_size FROM ugreen_export) u
-            JOIN nas_source_files k ON k.source_key = %s
-                AND k.relative_path = u.relative_path AND k.byte_size = u.byte_size
-        """, (source_key,))
+        match_exported_photos(cursor, source_key)
         cursor.execute("""
             CREATE TEMP TABLE ugreen_next_categories ON COMMIT DROP AS
             SELECT DISTINCT e.source_label, c.photo_id

@@ -19,7 +19,7 @@ CATALOG_ROUTES = {
     "/photos/{photo_id}/metadata", "/photos/{photo_id}/detections",
     "/photos/{photo_id}/image", "/photos/{photo_id}/local",
     "/clusters/named", "/clusters/{category}/summary", "/search",
-    "/ugreen/categories", "/ugreen/categories/photos",
+    "/ugreen/categories", "/ugreen/categories/photos", "/ugreen/people", "/ugreen/people/{album_id}/photos",
 }
 READ_ONLY = {"GET", "HEAD"}
 NAS_ORIGIN = os.environ.get("KINDRED_NAS_API_URL", "").rstrip("/")

@@ -7,6 +7,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { Button, Spinner } from "@/components/ui";
 import { ClusterCard } from "@/components/cluster-card";
 import { KxClusterBrowse } from "@/components/kx/cluster-browse";
+import { UgreenPeople } from "@/components/ugreen-people";
 import { ChevronDownIcon, CloseIcon, SearchIcon } from "@/components/kx/icons";
 import { KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import Link from "next/link";
@@ -387,6 +388,15 @@ function VirtualizedGrid({
 }
 
 export default function CategoryPage() {
+  const params = useParams();
+  const searchParams = useSearchParams();
+  if (params.category === "people" && searchParams.get("source") !== "kindred") {
+    return <UgreenPeople />;
+  }
+  return <KindredCategoryPage />;
+}
+
+function KindredCategoryPage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();

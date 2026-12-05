@@ -12,15 +12,19 @@ import psycopg2
 from import_ugreen_categories import import_categories
 
 
-SOURCE_COPY = """
+LIBRARY_FOLDERS = """
+    WITH library_folders AS (
+        SELECT id, CASE WHEN rtrim(path, '/') = %(root)s THEN ''
+                       ELSE substr(rtrim(path, '/'), length(%(root)s) + 2) || '/'
+                   END AS prefix
+        FROM public.folder
+        WHERE rtrim(path, '/') = %(root)s OR starts_with(path, %(root)s || '/')
+    )
+"""
+
+SOURCE_COPY = f"""
     COPY (
-        WITH library_folders AS (
-            SELECT id, CASE WHEN rtrim(path, '/') = %(root)s THEN ''
-                           ELSE substr(rtrim(path, '/'), length(%(root)s) + 2) || '/'
-                       END AS prefix
-            FROM public.folder
-            WHERE rtrim(path, '/') = %(root)s OR starts_with(path, %(root)s || '/')
-        )
+        {LIBRARY_FOLDERS}
         SELECT DISTINCT p.id AS ugreen_photo_id, f.prefix || p.file_name AS relative_path,
                         p.size AS byte_size, btrim(c.class) AS source_label
         FROM public.common_class_picture c

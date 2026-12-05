@@ -57,7 +57,7 @@ export function UgreenCategories({ group }: { group: "objects" | "scenes" }) {
           <button className="kx-chip" onClick={() => setActive(null)}>Back to {title.toLowerCase()}</button>
           <span className="kx-cardmeta">{fmt.format(active.photo_count)} {active.photo_count === 1 ? "photo" : "photos"}</span>
         </div>
-        <CategoryGallery key={active.source_label} category={active} />
+        <UgreenPhotoGallery endpoint={`/categories/photos?${new URLSearchParams({ label: active.source_label })}`} />
       </>
     ) : (
       <>
@@ -87,16 +87,17 @@ export function UgreenCategories({ group }: { group: "objects" | "scenes" }) {
   </main>;
 }
 
-function CategoryGallery({ category }: { category: Category }) {
+export function UgreenPhotoGallery({ endpoint }: { endpoint: string }) {
   const { openLightbox } = useLightbox();
   const resultsEnd = useRef<HTMLDivElement>(null);
   const { data, isPending, isFetching, isError, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
-    queryKey: ["ugreen-category", category.source_label],
+    queryKey: ["ugreen-photo-gallery", endpoint],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ label: category.source_label });
-      if (pageParam) params.set("cursor", pageParam);
-      return loadCategories<CategoryPage>(`/photos?${params}`, signal, "Photos could not be loaded.");
+    queryFn: async ({ pageParam, signal }) => {
+      const suffix = pageParam ? `${endpoint.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(pageParam)}` : "";
+      const response = await fetch(`${BACKEND}/ugreen${endpoint}${suffix}`, { signal });
+      if (!response.ok) throw new Error("Photos could not be loaded.");
+      return response.json() as Promise<CategoryPage>;
     },
     getNextPageParam: page => page.next_cursor ?? undefined,
     staleTime: 60_000,
@@ -130,7 +131,7 @@ function CategoryGallery({ category }: { category: Category }) {
       ))}
     </div>
     {isError && <KxErrorBanner detail="Photos could not be loaded." onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())} />}
-    {!isPending && !isError && photos.length === 0 && <p className="kx-cardmeta">No photos in this category.</p>}
+    {!isPending && !isError && photos.length === 0 && <p className="kx-cardmeta">No photos to show.</p>}
     {hasNextPage && <div ref={resultsEnd} aria-hidden="true" style={{ height: 1 }} />}
   </>;
 }
