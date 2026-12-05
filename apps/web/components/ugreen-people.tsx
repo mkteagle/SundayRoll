@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { BACKEND, fmt } from "@/lib/constants";
+import { useUser } from "@/lib/use-user";
 import { SearchIcon } from "@/components/kx/icons";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import { OptimizedPhoto } from "@/components/optimized-photo";
-import { UgreenPhotoGallery } from "@/components/ugreen-categories";
+import { UgreenPhotoGallery, ugreenPhotoGalleryKey, type UgreenPhotoPage } from "@/components/ugreen-categories";
 
 interface Person {
   album_id: string;
@@ -20,6 +21,67 @@ interface Person {
 interface PeoplePage {
   albums: Person[];
   next_offset: number | null;
+}
+
+function PeopleAlbum({ album, onBack }: { album: Person; onBack: () => void }) {
+  const { isAdmin } = useUser();
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<"browse" | "correct" | "removed">("browse");
+  const [count, setCount] = useState(album.photo_count);
+  const [lastRemoved, setLastRemoved] = useState<string | null>(null);
+  const endpoint = `/people/${album.album_id}/photos`;
+  const removedEndpoint = `${endpoint}?removed=true`;
+  const viewingRemoved = isAdmin && mode === "removed";
+  const correction = useMutation({
+    mutationFn: async ({ photoId, remove }: { photoId: string; remove: boolean }): Promise<{ changed: boolean }> => {
+      const response = await fetch(`${BACKEND}/ugreen${endpoint}/${photoId}/mismatch`, {
+        method: remove ? "PUT" : "DELETE",
+      });
+      if (!response.ok) throw new Error("The correction could not be saved.");
+      return response.json();
+    },
+    onSuccess: async ({ changed }, { photoId, remove }) => {
+      const from = ugreenPhotoGalleryKey(remove ? endpoint : removedEndpoint);
+      const to = ugreenPhotoGalleryKey(remove ? removedEndpoint : endpoint);
+      await queryClient.cancelQueries({ queryKey: from, exact: true });
+      queryClient.setQueryData<InfiniteData<UgreenPhotoPage>>(from, data => data && ({
+        ...data,
+        pages: data.pages.map(page => ({ ...page, photos: page.photos.filter(photo => photo.photo_id !== photoId) })),
+      }));
+      if (changed) setCount(current => Math.max(0, current + (remove ? -1 : 1)));
+      setLastRemoved(remove ? photoId : null);
+      void queryClient.invalidateQueries({ queryKey: to, exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
+    },
+  });
+
+  return <>
+    <div className="kx-chiprow">
+      <button className="kx-chip" onClick={onBack}>Back to people</button>
+      <span className="kx-cardmeta">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</span>
+      {isAdmin && <>
+        <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
+          onClick={() => setMode(mode === "correct" ? "browse" : "correct")}>Correct matches</button>
+        <button className={`kx-chip${viewingRemoved ? " is-active" : ""}`} aria-pressed={viewingRemoved}
+          onClick={() => setMode(viewingRemoved ? "browse" : "removed")}>Removed photos</button>
+      </>}
+    </div>
+    {lastRemoved && !viewingRemoved && <div className="kx-chiprow" role="status">
+      <span>Photo removed from this album.</span>
+      <button className="kx-chip" disabled={correction.isPending}
+        onClick={() => correction.mutate({ photoId: lastRemoved, remove: false })}>Undo</button>
+    </div>}
+    {correction.error && <KxErrorBanner detail={correction.error.message}
+      onRetry={() => correction.variables && correction.mutate(correction.variables)} />}
+    <UgreenPhotoGallery endpoint={viewingRemoved ? removedEndpoint : endpoint}
+      photoAction={isAdmin && mode !== "browse" ? photo => (
+        <button className="kx-chip kx-ugreen-correction-action" disabled={correction.isPending}
+          aria-label={`${viewingRemoved ? "Restore" : "Mark wrong person"} – ${photo.photo_title || "photo"}`}
+          onClick={() => correction.mutate({ photoId: photo.photo_id, remove: !viewingRemoved })}>
+          {viewingRemoved ? "Restore" : "Wrong person"}
+        </button>
+      ) : undefined} />
+  </>;
 }
 
 export function UgreenPeople() {
@@ -75,13 +137,7 @@ export function UgreenPeople() {
         <button className="kx-button" onClick={() => router.push("/people?source=kindred")}>Kindred groups</button>
       </div>}
     </div>
-    {album ? <>
-      <div className="kx-chiprow">
-        <button className="kx-chip" onClick={() => setAlbum(null)}>Back to people</button>
-        <span className="kx-cardmeta">{fmt.format(album.photo_count)} photos</span>
-      </div>
-      <UgreenPhotoGallery key={album.album_id} endpoint={`/people/${album.album_id}/photos`} />
-    </> : <>
+    {album ? <PeopleAlbum key={album.album_id} album={album} onBack={() => setAlbum(null)} /> : <>
       <div className="kx-chiprow kx-people-tabs" role="group" aria-label="People by name">
         <button className={`kx-chip${nameState === "named" ? " is-active" : ""}`} aria-pressed={nameState === "named"}
           onClick={() => setNameState("named")}>Named</button>

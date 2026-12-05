@@ -4742,18 +4742,9 @@ def list_ugreen_people(
     offset: int = Query(0, ge=0),
     user=Depends(get_current_user),
 ):
-    name_filter = "IS NOT NULL" if name_state == "named" else "IS NULL"
-    name_search = q.strip()
-    search_filter = "AND strpos(lower(a.display_name), lower(%s)) > 0" if name_search else ""
-    params = (name_search, limit + 1, offset) if name_search else (limit + 1, offset)
-    rows = db_query(f"""
-        SELECT a.album_id::text, a.display_name, a.photo_count, a.cover_photo_id::text,
-               cover.media_kind AS cover_media_kind
-        FROM ugreen_people_albums a LEFT JOIN photos cover ON cover.id = a.cover_photo_id
-        WHERE a.display_name {name_filter} {search_filter}
-        ORDER BY a.photo_count DESC, a.album_id DESC LIMIT %s OFFSET %s
-    """, params)
-    return {"albums": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
+    from ugreen_people import list_people
+
+    return list_people(db_query, name_state, q.strip(), limit, offset)
 
 
 @app.get("/ugreen/people/{album_id}/photos")
@@ -4761,11 +4752,31 @@ def get_ugreen_people_photos(
     album_id: uuid.UUID,
     cursor: uuid.UUID | None = None,
     limit: int = Query(32, ge=1, le=96),
+    removed: bool = False,
     user=Depends(get_current_user),
 ):
-    from ugreen_categories import matched_photo_page
+    from ugreen_people import people_photos
 
-    return matched_photo_page(db_query, "ugreen_people_photos", "album_id", str(album_id), cursor, limit)
+    if removed and user["role"] != "admin":
+        raise HTTPException(403, "Admin access required")
+    return people_photos(db_query, str(album_id), cursor, limit, removed)
+
+
+@app.put("/ugreen/people/{album_id}/photos/{photo_id}/mismatch")
+def mark_ugreen_mismatch(album_id: uuid.UUID, photo_id: uuid.UUID, admin=Depends(require_admin)):
+    from ugreen_people import mark_mismatch
+
+    result = mark_mismatch(db_query, str(album_id), str(photo_id))
+    if not result["found"]:
+        raise HTTPException(404, "This photo is no longer in the album")
+    return {"changed": result["changed"]}
+
+
+@app.delete("/ugreen/people/{album_id}/photos/{photo_id}/mismatch")
+def restore_ugreen_match(album_id: uuid.UUID, photo_id: uuid.UUID, admin=Depends(require_admin)):
+    from ugreen_people import restore_match
+
+    return {"changed": restore_match(db_query, str(album_id), str(photo_id))}
 
 
 _scene_cache: dict[str, tuple[float, dict]] = {}  # key -> (timestamp, data)

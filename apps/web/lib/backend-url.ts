@@ -22,6 +22,7 @@ export function catalogRequest(method: string, path: string, query: URLSearchPar
   if (path.startsWith("auth/")) return true;
   if (method === "GET" && /^users\/me\/avatar\/(?:google|sources)$/.test(path)) return true;
   if (/^photos\/[^/]+\/favorite$/.test(path) && ["PUT", "DELETE"].includes(method)) return true;
+  if (/^ugreen\/people\/[^/]+\/photos\/[^/]+\/mismatch$/.test(path) && ["PUT", "DELETE"].includes(method)) return true;
   if (path === "library/junk-settings" && method === "PATCH") return true;
   if (method === "PUT" && /^photos\/[^/]+\/keep-in-library$/.test(path)) return true;
   if (method !== "GET") return false;

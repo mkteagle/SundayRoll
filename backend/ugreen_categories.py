@@ -41,13 +41,14 @@ def category_photos(query, label, cursor: UUID | None, limit):
     return matched_photo_page(query, "ugreen_category_photos", "source_label", label, cursor, limit)
 
 
-def matched_photo_page(query, membership_table, membership_key, value, cursor, limit):
+def matched_photo_page(query, membership_table, membership_key, value, cursor, limit, *, membership_filter=None):
     cursor_sql = "AND photo_id > %s::uuid" if cursor else ""
     params = (value, str(cursor), limit + 1) if cursor else (value, limit + 1)
+    filter_sql = f"AND {membership_filter}" if membership_filter else ""
     rows = query(f"""
         WITH page AS (
-            SELECT photo_id FROM {membership_table}
-            WHERE {membership_key} = %s {cursor_sql}
+            SELECT photo_id FROM {membership_table} membership
+            WHERE {membership_key} = %s {cursor_sql} {filter_sql}
             ORDER BY photo_id LIMIT %s
         )
         SELECT page.photo_id::text,

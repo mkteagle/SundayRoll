@@ -1,0 +1,69 @@
+"""Read imported People albums and apply Kindred's saved corrections."""
+
+from ugreen_categories import matched_photo_page
+
+
+MISMATCH_EXISTS = """EXISTS (
+    SELECT 1 FROM ugreen_people_mismatches m
+    WHERE m.album_id = membership.album_id AND m.photo_id = membership.photo_id
+)"""
+
+
+def list_people(query, name_state, name_search, limit, offset):
+    name_filter = "IS NOT NULL" if name_state == "named" else "IS NULL"
+    search_filter = "AND strpos(lower(a.display_name), lower(%s)) > 0" if name_search else ""
+    params = (name_search, limit + 1, offset) if name_search else (limit + 1, offset)
+    rows = query(f"""
+        WITH page AS MATERIALIZED (
+            SELECT a.album_id, a.display_name, a.photo_count, a.cover_photo_id
+            FROM ugreen_people_albums a
+            WHERE a.display_name {name_filter} {search_filter}
+            ORDER BY a.photo_count DESC, a.album_id DESC LIMIT %s OFFSET %s
+        ), visible AS (
+            SELECT a.album_id, a.display_name, a.photo_count AS imported_count,
+                   greatest(a.photo_count - corrections.total, 0) AS photo_count,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM ugreen_people_mismatches m
+                       WHERE m.album_id = a.album_id AND m.photo_id = a.cover_photo_id
+                   ) THEN (
+                       SELECT membership.photo_id FROM ugreen_people_photos membership
+                       WHERE membership.album_id = a.album_id AND NOT {MISMATCH_EXISTS}
+                       ORDER BY membership.photo_id LIMIT 1
+                   ) ELSE a.cover_photo_id END AS cover_photo_id
+            FROM page a
+            CROSS JOIN LATERAL (
+                SELECT count(*) AS total FROM ugreen_people_mismatches m
+                JOIN ugreen_people_photos p USING (album_id, photo_id)
+                WHERE m.album_id = a.album_id
+            ) corrections
+        )
+        SELECT a.album_id::text, a.display_name, a.photo_count, a.cover_photo_id::text,
+               cover.media_kind AS cover_media_kind
+        FROM visible a LEFT JOIN photos cover ON cover.id = a.cover_photo_id
+        ORDER BY a.imported_count DESC, a.album_id DESC
+    """, params)
+    return {"albums": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
+
+
+def people_photos(query, album_id, cursor, limit, removed=False):
+    visibility = MISMATCH_EXISTS if removed else f"NOT {MISMATCH_EXISTS}"
+    return matched_photo_page(query, "ugreen_people_photos", "album_id", album_id, cursor, limit,
+                              membership_filter=visibility)
+
+
+def mark_mismatch(query, album_id, photo_id):
+    return query("""
+        WITH membership AS (
+            SELECT album_id, photo_id FROM ugreen_people_photos WHERE album_id = %s AND photo_id = %s
+        ), added AS (
+            INSERT INTO ugreen_people_mismatches (album_id, photo_id) SELECT album_id, photo_id FROM membership
+            ON CONFLICT DO NOTHING RETURNING 1
+        )
+        SELECT EXISTS (SELECT 1 FROM membership) AS found, EXISTS (SELECT 1 FROM added) AS changed
+    """, (album_id, photo_id))[0]
+
+
+def restore_match(query, album_id, photo_id):
+    return bool(query("""
+        DELETE FROM ugreen_people_mismatches WHERE album_id = %s AND photo_id = %s RETURNING 1
+    """, (album_id, photo_id)))

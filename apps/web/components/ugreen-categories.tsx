@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { OptimizedPhoto } from "@/components/optimized-photo";
@@ -23,7 +23,7 @@ interface CategoryPhoto {
   flickr_url: string | null;
 }
 
-interface CategoryPage {
+export interface UgreenPhotoPage {
   photos: CategoryPhoto[];
   next_cursor: string | null;
 }
@@ -87,17 +87,24 @@ export function UgreenCategories({ group }: { group: "objects" | "scenes" }) {
   </main>;
 }
 
-export function UgreenPhotoGallery({ endpoint }: { endpoint: string }) {
+export function ugreenPhotoGalleryKey(endpoint: string) {
+  return ["ugreen-photo-gallery", endpoint] as const;
+}
+
+export function UgreenPhotoGallery({ endpoint, photoAction }: {
+  endpoint: string;
+  photoAction?: (photo: LightboxPhoto) => ReactNode;
+}) {
   const { openLightbox } = useLightbox();
   const resultsEnd = useRef<HTMLDivElement>(null);
   const { data, isPending, isFetching, isError, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
-    queryKey: ["ugreen-photo-gallery", endpoint],
+    queryKey: ugreenPhotoGalleryKey(endpoint),
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam, signal }) => {
       const suffix = pageParam ? `${endpoint.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(pageParam)}` : "";
       const response = await fetch(`${BACKEND}/ugreen${endpoint}${suffix}`, { signal });
       if (!response.ok) throw new Error("Photos could not be loaded.");
-      return response.json() as Promise<CategoryPage>;
+      return response.json() as Promise<UgreenPhotoPage>;
     },
     getNextPageParam: page => page.next_cursor ?? undefined,
     staleTime: 60_000,
@@ -123,12 +130,16 @@ export function UgreenPhotoGallery({ endpoint }: { endpoint: string }) {
   return <>
     {isPending && <KxSkeletonGrid count={12} tile={150} />}
     <div className="kx-daygrid" style={{ ["--tile" as string]: "150px" }}>
-      {photos.map(photo => (
-        <button key={photo.photo_id} className="kx-tile" aria-label={photo.photo_title || "Open photo"}
+      {photos.map(photo => {
+        const tile = <button key={photo.photo_id} className="kx-tile" aria-label={photo.photo_title || "Open photo"}
           onClick={() => openLightbox(photo.photo_id, photos)}>
           <OptimizedPhoto photoId={photo.photo_id} video={photo.media_kind === "video"} />
-        </button>
-      ))}
+        </button>;
+        return photoAction ? <div key={photo.photo_id} className="kx-ugreen-correction-tile">
+          {tile}
+          {photoAction(photo)}
+        </div> : tile;
+      })}
     </div>
     {isError && <KxErrorBanner detail="Photos could not be loaded." onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())} />}
     {!isPending && !isError && photos.length === 0 && <p className="kx-cardmeta">No photos to show.</p>}
