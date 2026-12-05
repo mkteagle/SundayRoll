@@ -13,6 +13,8 @@ interface SearchResponse {
 
 const EMPTY_RESULTS: SearchResult[] = [];
 const SEARCH_TIMEOUT_MS = 12_000;
+const LEGACY_REQUEST_LIMIT = 200;
+const LEGACY_PAGE_PREFIX = "legacy:";
 
 async function fetchSearch(params: string, limit: number, mode: "quick" | "visual", signal: AbortSignal, cursor?: string) {
   const query = new URLSearchParams(params);
@@ -42,9 +44,19 @@ function retryTemporaryError(failures: number, error: Error) {
 function useSearchPages(params: string, limit: number, mode: "quick" | "visual", enabled: boolean) {
   return useInfiniteQuery({
     queryKey: ["kx-search-pages", mode, params, limit],
-    queryFn: ({ pageParam, signal }) => fetchSearch(params, limit, mode, signal, pageParam),
+    queryFn: ({ pageParam, signal }) => pageParam.startsWith(LEGACY_PAGE_PREFIX)
+      ? fetchSearch(params, Number(pageParam.slice(LEGACY_PAGE_PREFIX.length)), mode, signal)
+      : fetchSearch(params, limit, mode, signal, pageParam),
     initialPageParam: "0:0",
-    getNextPageParam: page => page.next_cursor ?? undefined,
+    getNextPageParam: (page, _pages, cursor) => {
+      if (page.next_cursor !== undefined) return page.next_cursor ?? undefined;
+      // NAS installations can upgrade independently of the public frontend.
+      // Older APIs ignore cursors and return a prefix of the ranked results.
+      const requested = cursor.startsWith(LEGACY_PAGE_PREFIX)
+        ? Number(cursor.slice(LEGACY_PAGE_PREFIX.length)) : limit;
+      if (page.results.length < requested || requested >= LEGACY_REQUEST_LIMIT) return undefined;
+      return LEGACY_PAGE_PREFIX + Math.min(LEGACY_REQUEST_LIMIT, requested + limit);
+    },
     enabled,
     staleTime: 60_000,
     retry: retryTemporaryError,
