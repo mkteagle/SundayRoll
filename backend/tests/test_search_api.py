@@ -91,6 +91,16 @@ class EfSearchTests(unittest.TestCase):
 
 
 class QueryShapeTests(unittest.TestCase):
+    def test_visual_pages_keep_the_same_candidate_pool_at_deeper_offsets(self):
+        query = Mock(return_value=[])
+        by_vector(query, [0.1] * 512, Facets(), limit=33, page_offset=0)
+        first_sql, first_params = query.call_args.args
+        by_vector(query, [0.1] * 512, Facets(), limit=33, page_offset=224)
+        next_sql, next_params = query.call_args.args
+        self.assertEqual(first_sql, next_sql)
+        self.assertEqual(first_params[:-1], next_params[:-1])
+        self.assertEqual(next_params[-2:], (33, 224))
+
     def test_vector_search_keeps_the_ann_scan_unfiltered_so_the_index_is_used(self):
         query = Mock(return_value=[])
         by_vector(query, [0.1] * 512, Facets(media="photo"), limit=10)
@@ -198,6 +208,35 @@ class AgainstSqliteTests(unittest.TestCase):
     def test_text_and_media_facet_combine(self):
         rows = by_text(self.query, "beach", Facets(), limit=10)
         self.assertEqual({r["photo_id"] for r in rows}, {"p1", "p2"})
+
+    def test_cursor_pages_past_200_title_matches_without_duplicates(self):
+        rows = [(f"wreath-{i}", "image/jpeg", "Wreath", "wreath.jpg", "2024-01-01", "2024-01-01")
+                for i in range(237)]
+        self.db.executemany(
+            "INSERT INTO photos (id,media_type,title,original_filename,taken_at,created_at) VALUES (?,?,?,?,?,?)",
+            rows,
+        )
+        self.db.executemany("INSERT INTO photo_copies VALUES (?,'nas','available',?,NULL)",
+                            [(row[0], row[0]) for row in rows])
+        source = lambda size, offset: by_text(self.query, "wreath", Facets(), size, offset)
+        cursor = search_api.SearchCursor(0, 0)
+        paged = []
+        while cursor is not None:
+            page, cursor = search_api.read_page([source], cursor, 32)
+            self.assertLessEqual(len(page), 32)
+            paged.extend(row["photo_id"] for row in page)
+        self.assertEqual(len(paged), 237)
+        self.assertEqual(len(set(paged)), 237)
+
+    def test_cursor_keeps_lookahead_at_the_start_of_the_next_ranked_source(self):
+        first = [{"photo_id": "a"}, {"photo_id": "b"}]
+        second = [{"photo_id": "c"}]
+        sources = [lambda size, offset: first[offset:offset + size],
+                   lambda size, offset: second[offset:offset + size]]
+        page, cursor = search_api.read_page(sources, search_api.SearchCursor(0, 0), 2)
+        self.assertEqual(page, first)
+        self.assertEqual(cursor, search_api.SearchCursor(1, 0))
+        self.assertEqual(search_api.read_page(sources, cursor, 2), (second, None))
 
     def test_text_finds_separated_terms_and_ranks_a_phrase_first(self):
         self.db.execute("UPDATE photos SET title='Beach day video' WHERE id='p2'")

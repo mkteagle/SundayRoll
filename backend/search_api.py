@@ -12,6 +12,9 @@ searches take the nearest OVERFETCH x limit candidates from the index and
 filter those, widening the pool when facets are active. With no text at all
 the facets stand alone and the query is a plain indexed range scan.
 """
+from dataclasses import dataclass
+import re
+
 from fastapi import HTTPException
 
 from library_junk import visibility
@@ -59,7 +62,7 @@ class Facets:
 
     def __init__(self, media="all", date_from=None, date_to=None,
                  cluster_id=None, category=None, album_id=None, date_field="taken",
-                 junk="all", viewer_id=None):
+                 junk="all", viewer_id=None, excluded_clusters=()):
         if media not in MEDIA_KINDS:
             raise HTTPException(400, "media must be all, photo, or video")
         if date_field not in DATE_FIELDS:
@@ -76,6 +79,7 @@ class Facets:
         self.album_id = album_id
         self.junk = junk
         self.viewer_id = viewer_id
+        self.excluded_clusters = excluded_clusters
 
     @property
     def active(self):
@@ -95,13 +99,16 @@ class Facets:
             # Callers pass a plain date; make the range inclusive of that day.
             clauses.append(f"{self.date_column} < (%s::date + 1)")
             params.append(self.date_to)
-        if self.cluster_id:
-            clauses.append(f"""EXISTS (
+        cluster_membership = f"""
                 SELECT 1 FROM detections d
                 JOIN detection_clusters dc ON dc.detection_id = d.id
-                WHERE d.photo_id = ANY({PHOTO_REF_IDS})
-                  AND dc.cluster_id = %s AND dc.category = %s)""")
+                WHERE d.photo_id = ANY({PHOTO_REF_IDS})"""
+        if self.cluster_id:
+            clauses.append(f"EXISTS ({cluster_membership} AND dc.cluster_id = %s AND dc.category = %s)")
             params += [self.cluster_id, self.category]
+        for cluster_id, category in self.excluded_clusters:
+            clauses.append(f"NOT EXISTS ({cluster_membership} AND dc.cluster_id = %s AND dc.category = %s)")
+            params += [cluster_id, category]
         if self.album_id:
             clauses.append("EXISTS (SELECT 1 FROM album_photos ap "
                            "WHERE ap.photo_id = p.id AND ap.album_id = %s)")
@@ -113,7 +120,35 @@ class Facets:
         return clauses, params
 
 
-def browse(query, facets, sort="newest", limit=60):
+@dataclass(frozen=True)
+class SearchCursor:
+    source: int
+    offset: int
+
+    @classmethod
+    def parse(cls, value):
+        if not re.fullmatch(r"[0-4]:[0-9]{1,10}", value):
+            raise HTTPException(400, "Invalid search cursor")
+        return cls(*map(int, value.split(":")))
+
+    def encode(self):
+        return f"{self.source}:{self.offset}"
+
+
+def read_page(sources, cursor, limit):
+    """Read disjoint ranked sources, with one row of lookahead per page."""
+    results = []
+    for index in range(cursor.source, len(sources)):
+        offset = cursor.offset if index == cursor.source else 0
+        remaining = limit - len(results)
+        rows = sources[index](remaining + 1, offset)
+        results.extend(rows[:remaining])
+        if len(rows) > remaining:
+            return results, SearchCursor(index, offset + remaining)
+    return results, None
+
+
+def browse(query, facets, sort="newest", limit=60, offset=0):
     """Facets with no free text: an indexed range scan, newest first."""
     if sort not in SORTS:
         raise HTTPException(400, "sort must be newest or oldest")
@@ -121,8 +156,8 @@ def browse(query, facets, sort="newest", limit=60):
     rows = query(
         f"""SELECT {SELECT_COLUMNS} {JOINS} WHERE {' AND '.join(clauses)}
             ORDER BY COALESCE(p.taken_at,p.created_at) {SORTS[sort]}, p.id {SORTS[sort]}
-            LIMIT %s""",
-        tuple(params + [limit]),
+            LIMIT %s OFFSET %s""",
+        tuple(params + [limit, offset]),
     )
     return [dict(row) for row in rows]
 
@@ -143,14 +178,16 @@ def ef_search_for(pool):
     return max(1, min(int(pool), MAX_EF_SEARCH))
 
 
-def by_vector(query, embedding, facets, limit=60):
+def by_vector(query, embedding, facets, limit=60, *, page_offset=None):
     """Rank by CLIP distance, then apply facets to the candidate pool.
 
     The inner query is what touches the ANN index: it must stay a bare
     ORDER BY <-> ... LIMIT over photo_embeddings for the index to be used.
     """
     clauses, params = facets.where()
-    pool = candidate_pool(limit, facets)
+    # Keep the ANN candidate set fixed across pages. The rank window can then
+    # advance without having earlier candidates jump ahead on deeper pages.
+    pool = MAX_EF_SEARCH if page_offset is not None else candidate_pool(limit, facets)
     rows = query(
         f"""SET LOCAL hnsw.ef_search = {ef_search_for(pool)};
             WITH nearest AS (
@@ -178,8 +215,8 @@ def by_vector(query, embedding, facets, limit=60):
             SELECT {SELECT_COLUMNS}, matched.distance {JOINS}
             JOIN matched ON matched.id = p.id
             WHERE {' AND '.join(clauses)}
-            ORDER BY matched.distance ASC, p.id LIMIT %s""",
-        tuple([embedding, embedding, pool] + params + [limit]),
+            ORDER BY matched.distance ASC, p.id LIMIT %s OFFSET %s""",
+        tuple([embedding, embedding, pool] + params + [limit, page_offset or 0]),
     )
     return [dict(row) for row in rows]
 
@@ -188,7 +225,7 @@ def escape_like(text):
     return text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
 
-def by_text(query, text, facets, limit=60):
+def by_text(query, text, facets, limit=60, offset=0):
     """Match title and filename terms, with intact phrases ranked first."""
     clauses, params = facets.where()
     phrase = f"%{escape_like(text)}%"
@@ -211,13 +248,13 @@ def by_text(query, text, facets, limit=60):
         f"""SELECT {SELECT_COLUMNS} {JOINS}
             WHERE {' AND '.join(clauses)}
             ORDER BY {phrase_order}COALESCE(p.taken_at,p.created_at) DESC, p.id DESC
-            LIMIT %s""",
-        tuple(params + [limit]),
+            LIMIT %s OFFSET %s""",
+        tuple(params + [limit, offset]),
     )
     return [dict(row) for row in rows]
 
 
-def by_catalog_context(query, text, facets, limit=60):
+def by_catalog_context(query, text, facets, limit=60, offset=0):
     """Find photos by their captions, NAS paths, or album names before ML indexing."""
     pattern = f"%{escape_like(text)}%"
     clauses, params = facets.where()
@@ -238,8 +275,8 @@ def by_catalog_context(query, text, facets, limit=60):
             JOIN matches ON matches.photo_id = p.id
             WHERE {' AND '.join(clauses)}
             ORDER BY COALESCE(p.taken_at,p.created_at) DESC, p.id DESC
-            LIMIT %s""",
-        tuple([pattern, pattern, pattern, *params, limit]),
+            LIMIT %s OFFSET %s""",
+        tuple([pattern, pattern, pattern, *params, limit, offset]),
     )
     return [dict(row) for row in rows]
 

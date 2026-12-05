@@ -13,7 +13,7 @@ import { KxEmptyResults, KxSkeletonCards } from "@/components/kx/states";
 import { KxDateFacet, type DateField, type DateRange } from "@/components/kx/date-facet";
 import { useNamedPeople } from "@/components/kx/use-people";
 import { photoThumb } from "@/lib/photo-url";
-import { useSearchResults } from "@/lib/use-search-results";
+import { usePagedSearchResults } from "@/lib/use-search-results";
 import { ClearSearchButton } from "@/components/kx/clear-search-button";
 import { useKxSearch } from "@/components/kx/search-state";
 import { useKxUi } from "@/components/kx/ui-state";
@@ -31,7 +31,6 @@ const MEDIA_CHIPS: { value: Media; label: string }[] = [
 /** How many people to offer as chips before the list gets unwieldy. */
 const PEOPLE_CHIPS = 4;
 const FIRST_RESULTS = 32;
-const SEARCH_API_LIMIT = 200;
 const EMPTY_DATE: DateRange = { field: "taken", from: "", to: "" };
 const CLOCK = "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 7v5l3 2";
 const CALENDAR = "M3 6h18v15H3z M3 10h18 M8 3v5m8-5v5";
@@ -68,7 +67,6 @@ function SearchContent() {
   const [recents, setRecents] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [person, setPerson] = useState(searchParams.get("cluster_id") || "");
-  const [searchWindow, setSearchWindow] = useState<{ query: string; limit: number }>();
   const initialCategory = searchParams.get("category");
 
   const trimmed = input.trim();
@@ -146,9 +144,7 @@ function SearchContent() {
   const queryReady = lastUrlQuery.current === urlQuery || urlQuery === input;
   const ready = enabled && !settling && queryReady && !searchOpen;
   const captureBrowse = !textQuery && !person && range.field === "taken" && (media !== "all" || Boolean(range.from || range.to));
-  const searchKey = params.toString();
-  const resultLimit = searchWindow?.query === searchKey ? searchWindow.limit : FIRST_RESULTS;
-  const textResults = useSearchResults(searchKey, resultLimit, ready && !captureBrowse, true);
+  const textResults = usePagedSearchResults(params.toString(), FIRST_RESULTS, ready && !captureBrowse);
   const catalog = useInfiniteQuery<{ photos: LibraryPhoto[]; next_cursor: string | null }>({
     queryKey: ["kx-search-capture", media, range.from, range.to],
     enabled: ready && captureBrowse,
@@ -171,12 +167,11 @@ function SearchContent() {
   })), [catalog.data]);
   const results = captureBrowse ? catalogResults : textResults.results;
   const error = captureBrowse ? catalog.isError : textResults.error;
-  const { fetchNextPage } = catalog;
-  const retry = captureBrowse ? (catalog.isFetchNextPageError ? fetchNextPage : catalog.refetch) : textResults.retry;
+  const fetchNextPage = captureBrowse ? catalog.fetchNextPage : textResults.fetchNextPage;
+  const retry = captureBrowse ? (catalog.isFetchNextPageError ? catalog.fetchNextPage : catalog.refetch) : textResults.retry;
   const searching = enabled && (settling || !queryReady || (captureBrowse ? catalog.isLoading : textResults.loading));
   const showResults = ready && results.length > 0;
-  const hasMoreSearchResults = resultLimit < SEARCH_API_LIMIT && results.length >= resultLimit;
-  const hasMoreResults = captureBrowse ? catalog.hasNextPage : hasMoreSearchResults;
+  const hasMoreResults = captureBrowse ? catalog.hasNextPage : textResults.hasNextPage;
   const canLoadNextPage = showResults && hasMoreResults && !searching && !catalog.isFetching && !error;
   useEffect(() => {
     const target = resultsEnd.current;
@@ -184,12 +179,11 @@ function SearchContent() {
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      if (captureBrowse) void fetchNextPage({ cancelRefetch: false });
-      else setSearchWindow({ query: searchKey, limit: Math.min(resultLimit * 2, SEARCH_API_LIMIT) });
+      void fetchNextPage({ cancelRefetch: false });
     }, { root: target.closest(".kx-content"), rootMargin: "0px 0px 600px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [canLoadNextPage, captureBrowse, fetchNextPage, resultLimit, searchKey]);
+  }, [canLoadNextPage, fetchNextPage]);
   useEffect(() => {
     if (ready && !searching && !error && debouncedQ) {
       rememberSearch(debouncedQ);
@@ -323,7 +317,7 @@ function SearchContent() {
             </button>)}
           </div>
         </section>)}
-        {(captureBrowse ? catalog.isFetchingNextPage : resultLimit > FIRST_RESULTS && textResults.loading) && (
+        {(captureBrowse ? catalog.isFetchingNextPage : textResults.isFetchingNextPage) && (
           <div className="kx-library-loading" role="status">
             <span className="kx-spinner-ring" aria-hidden="true" />
             Loading more results…

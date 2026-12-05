@@ -1,22 +1,24 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { BACKEND } from "@/lib/constants";
 import type { SearchResult } from "@/types";
 
 interface SearchResponse {
   results: SearchResult[];
   visual_pending?: boolean;
+  next_cursor?: string | null;
 }
 
 const EMPTY_RESULTS: SearchResult[] = [];
 const SEARCH_TIMEOUT_MS = 12_000;
 
-async function fetchSearch(params: string, limit: number, mode: "quick" | "visual", signal: AbortSignal) {
+async function fetchSearch(params: string, limit: number, mode: "quick" | "visual", signal: AbortSignal, cursor?: string) {
   const query = new URLSearchParams(params);
   query.set("limit", String(limit));
   query.set("mode", mode);
+  if (cursor !== undefined) query.set("cursor", cursor);
   const controller = new AbortController();
   const cancel = () => controller.abort();
   if (signal.aborted) cancel();
@@ -32,17 +34,66 @@ async function fetchSearch(params: string, limit: number, mode: "quick" | "visua
   }
 }
 
+function retryTemporaryError(failures: number, error: Error) {
+  return failures === 0
+    && (error instanceof TypeError || error.cause === 502 || error.cause === 503 || error.cause === 504);
+}
+
+function useSearchPages(params: string, limit: number, mode: "quick" | "visual", enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ["kx-search-pages", mode, params, limit],
+    queryFn: ({ pageParam, signal }) => fetchSearch(params, limit, mode, signal, pageParam),
+    initialPageParam: "0:0",
+    getNextPageParam: page => page.next_cursor ?? undefined,
+    enabled,
+    staleTime: 60_000,
+    retry: retryTemporaryError,
+    retryDelay: 300,
+  });
+}
+
+export function usePagedSearchResults(params: string, limit: number, enabled: boolean) {
+  const quick = useSearchPages(params, limit, "quick", enabled);
+  const filters = new URLSearchParams(params);
+  const canSearchVisually = (filters.get("q")?.trim().length ?? 0) >= 3 && filters.get("media") !== "video";
+  const runVisual = enabled && canSearchVisually && !quick.hasNextPage;
+  const visual = useSearchPages(params, limit, "visual", runVisual);
+  const nextSource = quick.hasNextPage ? quick : visual;
+  const visualPages = runVisual ? visual.data : undefined;
+  const results = useMemo(() => {
+    const byId = new Map<string, SearchResult>();
+    for (const page of [...(quick.data?.pages ?? []), ...(visualPages?.pages ?? [])]) {
+      for (const row of page.results) {
+        if (!byId.has(row.photo_id)) byId.set(row.photo_id, row);
+      }
+    }
+    return Array.from(byId.values());
+  }, [quick.data, visualPages]);
+  const loading = quick.isFetching || (runVisual && visual.isFetching);
+  const visualError = runVisual && visual.isError;
+  return {
+    results,
+    loading,
+    error: !loading && (quick.isError || visualError),
+    hasNextPage: quick.hasNextPage || (runVisual && visual.hasNextPage),
+    fetchNextPage: nextSource.fetchNextPage,
+    isFetchingNextPage: quick.isFetchingNextPage || (runVisual && visual.isFetchingNextPage),
+    retry: () => Promise.all([
+      quick.isError && (quick.isFetchNextPageError ? quick.fetchNextPage() : quick.refetch()),
+      visualError && (visual.isFetchNextPageError ? visual.fetchNextPage() : visual.refetch()),
+    ]),
+  };
+}
+
 export function useSearchResults(params: string, limit: number, enabled: boolean, expand: boolean) {
   const filters = new URLSearchParams(params);
   const canSearchVisually = (filters.get("q")?.trim().length ?? 0) >= 3 && filters.get("media") !== "video";
-  const retryTemporaryError = (failures: number, error: Error) => expand && failures === 0
-    && (error instanceof TypeError || error.cause === 502 || error.cause === 503 || error.cause === 504);
   const quick = useQuery({
     queryKey: ["kx-search", "quick", params, limit],
     queryFn: ({ signal }) => fetchSearch(params, limit, "quick", signal),
     enabled,
     staleTime: 60_000,
-    retry: retryTemporaryError,
+    retry: expand && retryTemporaryError,
     retryDelay: 300,
     placeholderData: (previous, query) => query?.queryKey[2] === params ? previous : undefined,
   });
@@ -57,7 +108,7 @@ export function useSearchResults(params: string, limit: number, enabled: boolean
     queryFn: ({ signal }) => fetchSearch(params, limit, "visual", signal),
     enabled: runVisual,
     staleTime: 60_000,
-    retry: retryTemporaryError,
+    retry: expand && retryTemporaryError,
     retryDelay: 300,
     placeholderData: (previous, query) => query?.queryKey[2] === params ? previous : undefined,
   });

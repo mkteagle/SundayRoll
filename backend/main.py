@@ -8,7 +8,8 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from anyio.from_thread import run as run_from_worker_thread
 from pydantic import BaseModel, Field
 from typing import Literal, Optional, List
-from functools import lru_cache
+from copy import copy
+from functools import lru_cache, partial
 from contextlib import closing, contextmanager
 import numpy as np
 import json
@@ -4392,6 +4393,7 @@ async def search_photos(
     junk: JunkMode = "default",
     request: FastAPIRequest = None,
     user=Depends(get_current_user),
+    cursor: str | None = None,
 ):
     """Return direct matches first, with optional CLIP visual matches."""
     import search_api
@@ -4418,6 +4420,27 @@ async def search_photos(
         cluster_id=cluster_id, category=category, album_id=album_id,
         junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
     )
+
+    if cursor is not None:
+        if mode == "full":
+            raise HTTPException(400, "Search pagination requires quick or visual mode")
+        position = search_api.SearchCursor.parse(cursor)
+        can_search_visually = len(query) >= 3 and media != "video"
+        if mode == "quick":
+            results, next_page = await asyncio.to_thread(_direct_search_page, query, facets, sort, position, limit)
+        elif can_search_visually and position.source == 0 and position.offset < search_api.MAX_EF_SEARCH:
+            async with _search_inference_slots:
+                try:
+                    results, next_page = await asyncio.to_thread(
+                        _visual_search_page, query, facets, position, limit,
+                    ) if request is None or not await request.is_disconnected() else ([], None)
+                except Exception as exc:
+                    raise HTTPException(503, "Visual search is unavailable") from exc
+        else:
+            results, next_page = [], None
+        return {"results": results, "query": query, "facets": _facet_summary(facets),
+                "inferred": inferred, "visual_pending": mode == "quick" and can_search_visually,
+                "next_cursor": next_page.encode() if next_page else None}
 
     results = []
     if mode != "visual":
@@ -4472,6 +4495,47 @@ def _direct_search_matches(query, facets, sort, limit):
     return search_api.merge(*ranked, limit=limit)
 
 
+def _direct_search_page(query, facets, sort, cursor, limit):
+    import search_api
+
+    if not query:
+        return search_api.read_page([partial(search_api.browse, db_query, facets, sort)], cursor, limit)
+
+    def people_rows(match, selected, size, offset):
+        rows = search_api.browse(db_query, selected, sort, size, offset)
+        for row in rows:
+            row.update(match_type="person", match_name=match["label"],
+                       match_cluster_id=match["cluster_id"], match_category=match["category"], distance=0.0)
+        return rows
+
+    def text_rows(search, selected, size, offset):
+        rows = search(db_query, query, selected, size, offset)
+        for row in rows:
+            row["match_type"] = "text"
+        return rows
+
+    matches = _matching_clusters(query, limit=3) if not facets.cluster_id and facets.media != "video" else []
+    sources, excluded = [], []
+    for match in matches:
+        selected = copy(facets)
+        selected.cluster_id, selected.category = match["cluster_id"], match["category"]
+        selected.excluded_clusters = tuple(excluded)
+        excluded.append((selected.cluster_id, selected.category))
+        sources.append(partial(people_rows, match, selected))
+
+    literal = copy(facets)
+    literal.excluded_clusters = tuple(excluded)
+    sources.append(partial(text_rows, search_api.by_text, literal))
+    if cursor.source < len(sources):
+        results, following = search_api.read_page(sources, cursor, limit)
+        if results or cursor != search_api.SearchCursor(0, 0):
+            return results, following
+        cursor = search_api.SearchCursor(len(sources), 0)
+    # Catalog context is the fallback when neither a person nor literal text matches.
+    sources.append(partial(text_rows, search_api.by_catalog_context, facets))
+    return search_api.read_page(sources, cursor, limit)
+
+
 @lru_cache(maxsize=128)
 def _search_embedding(query):
     return np.asarray(clip_embed_text(query), dtype=np.float32)
@@ -4487,6 +4551,16 @@ def _visual_search_matches(query, facets, limit):
     for row in visual:
         row["match_type"] = "visual"
     return visual
+
+
+def _visual_search_page(query, facets, cursor, limit):
+    import search_api
+
+    rows = search_api.by_vector(db_query, _search_embedding(query), facets, limit + 1, page_offset=cursor.offset)
+    for row in rows:
+        row["match_type"] = "visual"
+    next_page = search_api.SearchCursor(0, cursor.offset + limit) if len(rows) > limit else None
+    return rows[:limit], next_page
 
 
 def _facet_summary(facets) -> dict:
@@ -4520,7 +4594,7 @@ def _matching_clusters(query: str, limit: int = 3) -> list[dict]:
             OR (%s AND similarity(c.label, %s) > 0.25)
         )
         ORDER BY (LOWER(c.label) = LOWER(%s)) DESC, prefix_match DESC,
-                 sim DESC, LENGTH(c.label) ASC
+                 sim DESC, LENGTH(c.label) ASC, c.category, c.id
         LIMIT %s
     """, (query, f"{term}%", f"%{term}%", len(query) >= 4 and len(query.split()) == 1,
           query, query, limit))
