@@ -1,0 +1,59 @@
+"""Read imported UGREEN categories without running a recognition model."""
+
+from uuid import UUID
+
+
+SCENES = {
+    "天空": "Sky", "婚礼": "Wedding", "山脉": "Mountains", "日出日落": "Sunrise and sunset",
+    "森林": "Forest", "沙漠": "Desert", "海边": "Beach", "瀑布": "Waterfall",
+    "聚会": "Party", "草原": "Grassland", "雪景": "Snow",
+}
+
+OBJECTS = {
+    "二维码": "QR codes", "兔": "Rabbits", "公交车": "Buses", "出租车发票": "Taxi receipts",
+    "刺猬": "Hedgehogs", "单据": "Documents", "发票": "Invoices", "学生证": "Student IDs",
+    "小轿车": "Cars", "截图": "Screenshots", "打乒乓球": "Table tennis", "打排球": "Volleyball",
+    "打棒球": "Baseball", "打橄榄球": "Football", "打篮球": "Basketball", "打网球": "Tennis",
+    "打羽毛球": "Badminton", "打高尔夫球": "Golf", "护照": "Passports", "摩托车": "Motorcycles",
+    "支票": "Checks", "收据": "Receipts", "文本": "Text", "条形码": "Barcodes",
+    "汽车票": "Bus tickets", "游泳": "Swimming", "滑雪": "Skiing", "火车": "Trains",
+    "狗": "Dogs", "猪": "Pigs", "猫": "Cats", "猴": "Monkeys", "税单": "Tax forms",
+    "美食": "Food", "自拍": "Selfies", "自行车": "Bicycles", "虾": "Shrimp", "蛇": "Snakes",
+    "蜥蜴": "Lizards", "蟹": "Crabs", "貂": "Minks", "购物小票": "Shopping receipts",
+    "踢足球": "Soccer", "银行卡": "Bank cards", "飞机": "Airplanes", "驾驶证": "Driver’s licenses",
+    "鱼": "Fish", "鸟": "Birds", "鼠": "Rodents", "龟": "Turtles",
+}
+
+
+def list_categories(query, group):
+    rows = query("""
+        SELECT source_label, count(*) AS photo_count, min(photo_id::text) AS cover_photo_id
+        FROM ugreen_category_photos
+        WHERE (source_label = ANY(%s)) = %s
+        GROUP BY source_label
+        ORDER BY photo_count DESC, source_label
+    """, (list(SCENES), group == "scenes"))
+    names = SCENES if group == "scenes" else OBJECTS
+    return [dict(row, name=names.get(row["source_label"], row["source_label"])) for row in rows]
+
+
+def category_photos(query, label, cursor: UUID | None, limit):
+    cursor_sql = "AND photo_id > %s::uuid" if cursor else ""
+    params = (label, str(cursor), limit + 1) if cursor else (label, limit + 1)
+    rows = query(f"""
+        WITH page AS (
+            SELECT photo_id FROM ugreen_category_photos
+            WHERE source_label = %s {cursor_sql}
+            ORDER BY photo_id LIMIT %s
+        )
+        SELECT page.photo_id::text,
+               COALESCE(NULLIF(p.title, ''), p.original_filename, 'Untitled') AS photo_title,
+               p.media_kind, p.duration_seconds,
+               f.remote_url AS flickr_url
+        FROM page
+        JOIN photos p ON p.id = page.photo_id
+        LEFT JOIN photo_copies f ON f.photo_id = page.photo_id
+            AND f.provider = 'flickr' AND f.status = 'available'
+        ORDER BY page.photo_id
+    """, params)
+    return {"photos": rows[:limit], "next_cursor": rows[limit - 1]["photo_id"] if len(rows) > limit else None}

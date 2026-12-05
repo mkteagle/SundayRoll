@@ -4715,6 +4715,25 @@ OBJECT_LABELS = [
     "stroller", "swing", "slide", "trampoline", "pool",
 ]
 
+@app.get("/ugreen/categories")
+def list_ugreen_categories(group: Literal["objects", "scenes"] = "objects", user=Depends(get_current_user)):
+    import ugreen_categories
+
+    return {"categories": ugreen_categories.list_categories(db_query, group)}
+
+
+@app.get("/ugreen/categories/photos")
+def get_ugreen_category_photos(
+    label: str = Query(min_length=1, max_length=255),
+    cursor: uuid.UUID | None = None,
+    limit: int = Query(32, ge=1, le=96),
+    user=Depends(get_current_user),
+):
+    import ugreen_categories
+
+    return ugreen_categories.category_photos(db_query, label, cursor, limit)
+
+
 _scene_cache: dict[str, tuple[float, dict]] = {}  # key -> (timestamp, data)
 _SCENE_TTL = 600  # 10 minutes
 
