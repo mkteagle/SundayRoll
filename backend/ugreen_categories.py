@@ -38,27 +38,34 @@ def list_categories(query, group):
 
 
 def category_photos(query, label, cursor: UUID | None, limit):
-    return matched_photo_page(query, "ugreen_category_photos", "source_label", label, cursor, limit)
+    return matched_photo_page(query, "SELECT photo_id FROM ugreen_category_photos WHERE source_label = %s",
+                              (label,), cursor, limit)
 
 
-def matched_photo_page(query, membership_table, membership_key, value, cursor, limit, *, membership_filter=None):
-    cursor_sql = "AND photo_id > %s::uuid" if cursor else ""
-    params = (value, str(cursor), limit + 1) if cursor else (value, limit + 1)
-    filter_sql = f"AND {membership_filter}" if membership_filter else ""
+def matched_photo_page(query, membership_sql, membership_params, cursor, limit, *, include_count=False):
+    cursor_sql = "WHERE photo_id > %s::uuid" if cursor else ""
+    params = (*membership_params, str(cursor), limit + 1) if cursor else (*membership_params, limit + 1)
+    count_sql = ", count(*) OVER () AS total_matches" if include_count else ""
+    count_column = ", page.total_matches" if include_count else ""
     rows = query(f"""
         WITH page AS (
-            SELECT photo_id FROM {membership_table} membership
-            WHERE {membership_key} = %s {cursor_sql} {filter_sql}
+            SELECT photo_id {count_sql} FROM ({membership_sql}) matched
+            {cursor_sql}
             ORDER BY photo_id LIMIT %s
         )
         SELECT page.photo_id::text,
                COALESCE(NULLIF(p.title, ''), p.original_filename, 'Untitled') AS photo_title,
                p.media_kind, p.duration_seconds,
-               f.remote_url AS flickr_url
+               f.remote_url AS flickr_url {count_column}
         FROM page
         JOIN photos p ON p.id = page.photo_id
         LEFT JOIN photo_copies f ON f.photo_id = page.photo_id
             AND f.provider = 'flickr' AND f.status = 'available'
         ORDER BY page.photo_id
     """, params)
-    return {"photos": rows[:limit], "next_cursor": rows[limit - 1]["photo_id"] if len(rows) > limit else None}
+    page = {"photos": rows[:limit], "next_cursor": rows[limit - 1]["photo_id"] if len(rows) > limit else None}
+    if include_count:
+        page["count"] = rows[0]["total_matches"] if rows else 0
+        for photo in page["photos"]:
+            del photo["total_matches"]
+    return page

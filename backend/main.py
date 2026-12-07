@@ -4349,6 +4349,18 @@ def get_ugreen_people_photos(
     return people_photos(db_query, str(album_id), cursor, limit, removed)
 
 
+@app.get("/ugreen/together")
+def get_ugreen_together(
+    album_id: list[uuid.UUID] = Query(min_length=1, max_length=96),
+    cursor: uuid.UUID | None = None,
+    limit: int = Query(32, ge=1, le=96),
+    user=Depends(get_current_user),
+):
+    from ugreen_people import people_together
+
+    return people_together(db_query, list(dict.fromkeys(map(str, album_id))), cursor, limit)
+
+
 @app.put("/ugreen/people/{album_id}/photos/{photo_id}/mismatch")
 def mark_ugreen_mismatch(album_id: uuid.UUID, photo_id: uuid.UUID, admin=Depends(require_admin)):
     from ugreen_people import mark_mismatch

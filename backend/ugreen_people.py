@@ -47,8 +47,35 @@ def list_people(query, name_state, name_search, limit, offset):
 
 def people_photos(query, album_id, cursor, limit, removed=False):
     visibility = MISMATCH_EXISTS if removed else f"NOT {MISMATCH_EXISTS}"
-    return matched_photo_page(query, "ugreen_people_photos", "album_id", album_id, cursor, limit,
-                              membership_filter=visibility)
+    return matched_photo_page(query, f"""
+        SELECT photo_id FROM ugreen_people_photos membership
+        WHERE album_id = %s AND {visibility}
+    """, (album_id,), cursor, limit)
+
+
+def people_together(query, album_ids, cursor, limit):
+    # Start from the smallest album so the other albums are checked by their primary keys.
+    return matched_photo_page(query, f"""
+        SELECT membership.photo_id FROM ugreen_people_photos membership
+        WHERE membership.album_id = (
+            SELECT album_id FROM ugreen_people_albums
+            WHERE album_id = ANY(%s::uuid[])
+            ORDER BY photo_count, album_id LIMIT 1
+        ) AND NOT {MISMATCH_EXISTS}
+        AND NOT EXISTS (
+            SELECT 1 FROM unnest(%s::uuid[]) AS selected(album_id)
+            WHERE selected.album_id <> membership.album_id
+              AND (
+                NOT EXISTS (
+                    SELECT 1 FROM ugreen_people_photos p
+                    WHERE p.album_id = selected.album_id AND p.photo_id = membership.photo_id
+                ) OR EXISTS (
+                    SELECT 1 FROM ugreen_people_mismatches m
+                    WHERE m.album_id = selected.album_id AND m.photo_id = membership.photo_id
+                )
+            )
+        )
+    """, (album_ids, album_ids), cursor, limit, include_count=cursor is None)
 
 
 def mark_mismatch(query, album_id, photo_id):
