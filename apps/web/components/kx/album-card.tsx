@@ -30,7 +30,7 @@ export const albumsQuery = {
 const concertDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 export function isPerformanceAlbum(name: string) {
-  return /\brecital\b|^(?:madison\s+)?singers\b/i.test(name);
+  return /\b(?:recital|stand[- ]up comedy)\b|^(?:madison\s+)?singers\b/i.test(name);
 }
 
 export function concertDetails(concert: Concert) {
