@@ -9,7 +9,7 @@ import { useUser } from "@/lib/use-user";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import { photoThumb } from "@/lib/photo-url";
-import { ConcertsBrowser } from "@/components/kx/concerts-browser";
+import { MusicalEventsBrowser } from "@/components/kx/concerts-browser";
 
 interface EventPhoto {
   photo_id: string;
@@ -204,7 +204,7 @@ export default function EventsPage() {
   return (
     <main className="kx-page">
       <h1 className="kx-title">Events</h1>
-      <ConcertsBrowser />
+      <MusicalEventsBrowser />
 
       {(events.length > 0 || isPending || error) && <h2>Other events</h2>}
       {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}

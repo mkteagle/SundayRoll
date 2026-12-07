@@ -1,0 +1,19 @@
+{
+  "date": "2011-09-10",
+  "venue": "Hard Rock Live, Las Vegas, Nevada",
+  "performances": [
+    {
+      "artist": "Collective Soul",
+      "partial": true,
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Why, Pt. 2"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

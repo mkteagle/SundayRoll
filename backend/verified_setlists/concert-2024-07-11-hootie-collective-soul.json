@@ -1,0 +1,112 @@
+{
+  "date": "2024-07-11",
+  "venue": "Utah First Credit Union Amphitheatre, West Valley City, Utah",
+  "performances": [
+    {
+      "artist": "Edwin McCain",
+      "source_url": "https://www.setlist.fm/setlist/edwin-mccain/2024/utah-first-credit-union-amphitheatre-west-valley-city-ut-1354e949.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Gramercy Park Hotel"
+            },
+            {
+              "name": "I Could Not Ask for More"
+            },
+            {
+              "name": "Promise of You"
+            },
+            {
+              "name": "When It Does"
+            },
+            {
+              "name": "I'll Be"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "Hootie & the Blowfish",
+      "source_url": "https://www.setlist.fm/setlist/hootie-and-the-blowfish/2024/utah-first-credit-union-amphitheatre-west-valley-city-ut-354e92f.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "I Go Blind"
+            },
+            {
+              "name": "Wishing"
+            },
+            {
+              "name": "I Will Wait"
+            },
+            {
+              "name": "Time"
+            },
+            {
+              "name": "Running From an Angel"
+            },
+            {
+              "name": "For What It's Worth"
+            },
+            {
+              "name": "Hannah Jane"
+            },
+            {
+              "name": "Not Even the Trees"
+            },
+            {
+              "name": "Will the Circle Be Unbroken? / Desert Mountain Showdown"
+            },
+            {
+              "name": "I Hope That I Don't Fall in Love With You"
+            },
+            {
+              "name": "Wagon Wheel"
+            },
+            {
+              "name": "Miss California"
+            },
+            {
+              "name": "Hey, Hey, What Can I Do"
+            },
+            {
+              "name": "Solitude"
+            },
+            {
+              "name": "Old Man & Me (When I Get to Heaven)"
+            },
+            {
+              "name": "Let Her Cry"
+            },
+            {
+              "name": "Losing My Religion"
+            },
+            {
+              "name": "Alright"
+            },
+            {
+              "name": "Hold My Hand"
+            }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            {
+              "name": "Go and Tell Him (Soup Song)"
+            },
+            {
+              "name": "Interstate Love Song"
+            },
+            {
+              "name": "Only Wanna Be With You"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

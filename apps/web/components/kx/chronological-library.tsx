@@ -14,7 +14,7 @@ import { KxEmpty, KxEmptyLibrary, KxErrorBanner, KxSkeletonGrid } from "@/compon
 import { KxSelectBar } from "@/components/kx/select-bar";
 import { useLibraryDayLabels } from "@/components/kx/day-labels";
 import { formatDuration, groupByDay, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
-import type { Album } from "@/components/kx/album-card";
+import { isPerformanceAlbum, type Album } from "@/components/kx/album-card";
 import { ConcertDetails } from "@/components/kx/concert-details";
 
 type Page = { photos: LibraryPhoto[]; next_cursor: string | null; thumbnailScope?: string };
@@ -337,13 +337,17 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
     },
   });
   const concert = album.data?.concert;
+  const performance = Boolean(concert && album.data && isPerformanceAlbum(album.data.name));
+  const albumBack = performance ? { href: "/events#performances", label: "Performances" }
+    : concert ? { href: "/events#concerts", label: "Concerts" }
+    : { href: "/albums", label: "Albums" };
   const totalItems = albumId ? album.data?.photo_count : media === "photo" ? counts?.photos : media === "video" ? counts?.videos : counts?.total_files;
 
   return (
     <main className="kx-page kx-library-page">
       <div className="kx-pagehead">
         <div className="kx-pagehead-copy">
-          {albumId && <Link href={concert ? "/events#concerts" : "/albums"} className="kx-connection-help">← {concert ? "Concerts" : "Albums"}</Link>}
+          {albumId && <Link href={albumBack.href} className="kx-connection-help">← {albumBack.label}</Link>}
           {junkOnly && <Link href="/gallery" className="kx-connection-help">← Library</Link>}
           <h1 className="kx-title">{albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : "Library"}</h1>
         </div>
