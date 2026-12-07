@@ -1,8 +1,7 @@
 import ImageIO
 import SwiftUI
 
-/// Display and speculative loads share one memory cache and deduplicate URLs.
-/// Speculation is limited to three transfers, 32 waiters, and unmetered access.
+/// Display and speculative loads share memory caches and deduplicate requests.
 @MainActor
 final class PhotoImageDelivery {
     static let shared = PhotoImageDelivery()
@@ -13,65 +12,121 @@ final class PhotoImageDelivery {
         return URLSession(configuration: configuration)
     }()
     private let thumbnails = NSCache<NSString, UIImage>()
+    private let thumbnailData = NSCache<NSString, NSData>()
     private var purgeAfter = ContinuousClock.now + .seconds(30 * 60)
-    private var inFlight: [URL: Task<UIImage?, Never>] = [:]
+
+    private enum RequestKey: Hashable {
+        case thumbnail(String, URL)
+        case image(URL)
+    }
+    private var inFlight: [RequestKey: Task<UIImage?, Never>] = [:]
+    private var generation = UUID()
     private var speculativeActive = 0
     private var speculativeWaiting = 0
 
     init() {
-        thumbnails.countLimit = 200
-        thumbnails.totalCostLimit = 48 * 1024 * 1024
+        thumbnails.totalCostLimit = 64 * 1024 * 1024
+        // Retain compressed bytes for more of the scroll history, including
+        // thumbnails delivered by short-lived signed URLs.
+        thumbnailData.totalCostLimit = 32 * 1024 * 1024
     }
 
     func clear() {
+        generation = UUID()
         for task in inFlight.values { task.cancel() }
         inFlight.removeAll()
+        purgeCaches()
+    }
+
+    private func purgeCaches() {
+        purgeAfter = .now + .seconds(30 * 60)
         thumbnails.removeAllObjects()
+        thumbnailData.removeAllObjects()
         responseCache.removeAllCachedResponses()
     }
 
+    func thumbnailKey(for photoID: String) -> String {
+        "\(APIClient.publicBaseURL):\(APIClient.publicSessionToken ?? ""):\(photoID)"
+    }
+
     func thumbnail(for photoID: String) -> UIImage? {
-        if ContinuousClock.now >= purgeAfter {
-            thumbnails.removeAllObjects()
-            responseCache.removeAllCachedResponses()
-            purgeAfter = .now + .seconds(30 * 60)
-        }
-        return thumbnails.object(forKey: "\(APIClient.publicBaseURL):\(APIClient.publicSessionToken ?? ""):\(photoID)" as NSString)
+        thumbnail(forKey: thumbnailKey(for: photoID))
     }
 
-    func remember(_ image: UIImage, photoID: String) {
-        thumbnails.setObject(image, forKey: "\(APIClient.publicBaseURL):\(APIClient.publicSessionToken ?? ""):\(photoID)" as NSString,
-                             cost: Int(image.size.width * image.size.height * 4))
+    func thumbnail(forKey key: String) -> UIImage? {
+        if ContinuousClock.now >= purgeAfter { purgeCaches() }
+        return thumbnails.object(forKey: key as NSString)
     }
 
-    func image(_ url: URL, speculative: Bool = false) async -> UIImage? {
-        if let task = inFlight[url] { return await task.value }
+    func image(_ url: URL, speculative: Bool = false, thumbnailKey: String? = nil) async -> UIImage? {
+        let key = thumbnailKey.map { RequestKey.thumbnail($0, url) } ?? .image(url)
+        let generation = self.generation
+        if let thumbnailKey, let image = thumbnail(forKey: thumbnailKey) { return image }
+        if let task = inFlight[key] { return await task.value }
         if speculative {
             guard !ProcessInfo.processInfo.isLowPowerModeEnabled, speculativeWaiting < 32 else { return nil }
             speculativeWaiting += 1
-            while speculativeActive >= 3 && !Task.isCancelled {
+            while speculativeActive >= 3 && !Task.isCancelled && generation == self.generation {
                 try? await Task.sleep(for: .milliseconds(100))
             }
             speculativeWaiting -= 1
-            guard !Task.isCancelled else { return nil }
-            if let task = inFlight[url] { return await task.value }
-            speculativeActive += 1
+            guard !Task.isCancelled, generation == self.generation else { return nil }
+            if let thumbnailKey, let image = thumbnail(forKey: thumbnailKey) { return image }
+            if let task = inFlight[key] { return await task.value }
         }
-        defer { if speculative { speculativeActive -= 1 } }
+
+        if speculative { speculativeActive += 1 }
         let task = Task<UIImage?, Never> {
-            var request = URLRequest(url: url)
-            request.allowsConstrainedNetworkAccess = !speculative
-            request.allowsExpensiveNetworkAccess = !speculative
-            request.timeoutInterval = 30
-            guard let (data, response) = try? await session.data(for: request),
-                  let response = response as? HTTPURLResponse, response.statusCode == 200
-            else { return nil }
-            return UIImage(data: data)
+            defer {
+                if speculative { speculativeActive -= 1 }
+                if generation == self.generation { inFlight[key] = nil }
+            }
+            let cachedData = thumbnailKey.flatMap { thumbnailData.object(forKey: $0 as NSString) }
+            let data: Data
+            if let cachedData {
+                data = cachedData as Data
+            } else {
+                var request = URLRequest(url: url)
+                request.allowsConstrainedNetworkAccess = !speculative
+                request.allowsExpensiveNetworkAccess = !speculative
+                request.timeoutInterval = 30
+                guard let (bytes, response) = try? await session.data(for: request),
+                      let response = response as? HTTPURLResponse, response.statusCode == 200
+                else { return nil }
+                data = bytes
+            }
+            guard !Task.isCancelled else { return nil }
+            guard let thumbnailKey else { return UIImage(data: data) }
+
+            let decoded = await Task.detached(priority: speculative ? .utility : .userInitiated) {
+                Self.decodeThumbnail(data)
+            }.value
+            guard !Task.isCancelled, generation == self.generation, let decoded else { return nil }
+            if let image = thumbnail(forKey: thumbnailKey) { return image }
+            let cacheKey = thumbnailKey as NSString
+            if cachedData == nil, data.count <= 2 * 1024 * 1024 {
+                thumbnailData.setObject(data as NSData, forKey: cacheKey, cost: data.count)
+            }
+            let image = UIImage(cgImage: decoded)
+            thumbnails.setObject(image, forKey: cacheKey, cost: decoded.bytesPerRow * decoded.height)
+            return image
         }
-        inFlight[url] = task
-        let image = await task.value
-        inFlight[url] = nil
-        return image
+        inFlight[key] = task
+        return await task.value
+    }
+
+    private nonisolated static func decodeThumbnail(_ data: Data) -> CGImage? {
+        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions as CFDictionary) else {
+            return nil
+        }
+        let thumbnailOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 960,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary)
     }
 }
 
@@ -86,15 +141,26 @@ struct KindredThumbnail: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var loaded: UIImage?
-    @State private var loadedURL: URL?
+    @State private var loadedIdentity: String?
+    @State private var visibility = Visibility.offscreen
+
+    private enum Visibility: Equatable, Sendable {
+        case offscreen, nearby, visible
+    }
+
+    private struct LoadRequest: Equatable {
+        let identity: String?
+        let publishedURL: URL?
+        let visibility: Visibility
+    }
 
     var body: some View {
+        let screen = UIScreen.main.bounds
+        let visibility = visibility
         GeometryReader { geo in
-            let frame = geo.frame(in: .global)
-            let screen = UIScreen.main.bounds
-            let visible = frame.intersects(screen)
-            let near = frame.intersects(screen.insetBy(dx: 0, dy: -screen.height * 1.5))
-            let thumb = PhotoImageDelivery.shared.thumbnail(for: photo.photo_id)
+            let delivery = PhotoImageDelivery.shared
+            let cacheKey = delivery.thumbnailKey(for: photo.photo_id)
+            let thumb = delivery.thumbnail(forKey: cacheKey)
             let aspect = thumb.map { $0.size.width / max(1, $0.size.height) }
             let fittedWidth = variant == .preview && aspect != nil
                 ? min(geo.size.width, geo.size.height * aspect!) : geo.size.width
@@ -104,22 +170,31 @@ struct KindredThumbnail: View {
                 : APIClient.optimizedImageURL(photoID: photo.photo_id, pixels: pixels)
             let publishedURL = variant == .thumb ? photo.thumbnail_url.flatMap { URL(string: $0) } : nil
             let url = publishedURL ?? apiURL
+            let thumbnailKey = variant == .thumb ? cacheKey : nil
+            let demoURL = DemoDataProvider.isDemoURL(photo.thumb_url) ? photo.thumb_url : nil
+            let identity = demoURL ?? thumbnailKey ?? url?.absoluteString
             ZStack {
                 placeholder
-                if let demo = photo.thumb_url, DemoDataProvider.isDemoURL(demo) {
-                    DemoThumbnailView(urlString: demo, cornerRadius: cornerRadius, contentMode: contentMode)
-                } else if let image = (loadedURL == url ? loaded : nil) ?? PhotoImageDelivery.shared.thumbnail(for: photo.photo_id) {
+                if let demoURL {
+                    DemoThumbnailView(urlString: demoURL, cornerRadius: cornerRadius, contentMode: contentMode)
+                } else if let image = (loadedIdentity == identity ? loaded : nil) ?? thumb {
                     Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
                         .clipShape(.rect(cornerRadius: cornerRadius))
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .task(id: "\(url?.absoluteString ?? ""):\(near):\(visible)") {
-                guard near else { return }
-                if DemoDataProvider.isDemoURL(photo.thumb_url) {
-                    if let onAspectRatio, let reference = photo.thumb_url,
-                       let file = DemoThumbnailView.fileURL(for: reference),
+            .task(id: LoadRequest(identity: identity, publishedURL: publishedURL, visibility: visibility)) {
+                guard !Task.isCancelled else { return }
+                guard visibility != .offscreen else {
+                    if variant == .thumb {
+                        loaded = nil
+                        loadedIdentity = nil
+                    }
+                    return
+                }
+                if let demoURL {
+                    if let onAspectRatio, let file = DemoThumbnailView.fileURL(for: demoURL),
                        let source = CGImageSourceCreateWithURL(file as CFURL, nil),
                        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
                        let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
@@ -129,26 +204,38 @@ struct KindredThumbnail: View {
                     }
                     return
                 }
-                guard let url else { return }
-                let delivery = PhotoImageDelivery.shared
-                if variant == .thumb, let image = delivery.thumbnail(for: photo.photo_id) {
+                guard let url, loadedIdentity != identity else { return }
+                if let thumbnailKey, let image = delivery.thumbnail(forKey: thumbnailKey) {
+                    loaded = image
+                    loadedIdentity = identity
                     if image.size.height > 0 { onAspectRatio?(image.size.width / image.size.height) }
                     return
                 }
-                var image = await delivery.image(url, speculative: !visible)
+                let visible = visibility == .visible
+                var image = await delivery.image(url, speculative: !visible, thumbnailKey: thumbnailKey)
                 if image == nil, publishedURL != nil, visible, !Task.isCancelled,
                    let apiURL, apiURL != url {
-                    image = await delivery.image(apiURL)
+                    image = await delivery.image(apiURL, thumbnailKey: thumbnailKey)
                 }
                 if image == nil, visible, !photo.isVideo, !Task.isCancelled,
                    let fallback = APIClient.mediaURL(photoID: photo.photo_id) {
-                    image = await delivery.image(fallback)
+                    image = await delivery.image(fallback, thumbnailKey: thumbnailKey)
                 }
                 guard !Task.isCancelled, let image else { return }
-                withAnimation(reduceMotion ? nil : KindredTheme.ease(0.2)) { loaded = image; loadedURL = url }
-                if variant == .thumb { delivery.remember(image, photoID: photo.photo_id) }
+                withAnimation(reduceMotion ? nil : KindredTheme.ease(0.2)) {
+                    loaded = image
+                    loadedIdentity = identity
+                }
                 if image.size.height > 0 { onAspectRatio?(image.size.width / image.size.height) }
             }
+        }
+        .onGeometryChange(for: Visibility.self) { geo in
+            let frame = geo.frame(in: .global)
+            if frame.intersects(screen) { return .visible }
+            if frame.intersects(screen.insetBy(dx: 0, dy: -screen.height * 1.5)) { return .nearby }
+            return .offscreen
+        } action: { visibility in
+            self.visibility = visibility
         }
         .if(contentMode == .fill) { $0.clipped() }
         .contentShape(Rectangle())
