@@ -20,6 +20,7 @@ CATALOG_ROUTES = {
     "/photos/{photo_id}/image", "/photos/{photo_id}/local",
     "/clusters/named", "/clusters/{category}/summary", "/search",
     "/ugreen/categories", "/ugreen/categories/photos", "/ugreen/people", "/ugreen/people/{album_id}/photos",
+    "/ugreen/together",
 }
 READ_ONLY = {"GET", "HEAD"}
 RETIRED_RECOGNITION_ROUTES = {"/analyze", "/process-photo", "/scan/auto", "/backfill-clip"}
