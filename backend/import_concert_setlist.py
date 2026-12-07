@@ -1,10 +1,11 @@
-"""Fetch a verified concert's setlist as JSON using the official setlist.fm API."""
+"""Import a verified concert setlist from JSON or from the setlist.fm API."""
 
 import argparse
 from contextlib import closing
 from datetime import datetime
 import json
 import os
+from pathlib import Path
 import re
 from urllib.request import Request, urlopen
 
@@ -38,30 +39,50 @@ def fetch_setlist(source_url, key, date, artists):
     }
 
 
+def read_setlists(path, date, venue, artists):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if document["date"] != date.isoformat() or document["venue"] != venue:
+        raise ValueError("The setlist date or venue differs from the concert album")
+    acts = document["performances"]
+    names = {act["artist"].casefold() for act in acts}
+    if not names or len(names) != len(acts) or not names <= {artist.casefold() for artist in artists}:
+        raise ValueError("Setlists must each belong to a different billed artist")
+    for act in acts:
+        if not act["sets"] or any(not group["song"] or any(not song["name"].strip() for song in group["song"])
+                                 for group in act["sets"]):
+            raise ValueError("Each set must include at least one named song")
+    return document
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("album_slug")
+    parser.add_argument("--from-json", type=Path, help="Import a local JSON file with one or more performances")
     parser.add_argument("--apply", action="store_true", help="Save the JSON to the concert album")
     args = parser.parse_args()
     key = os.environ.get("SETLIST_FM_API_KEY")
-    if not key:
+    if not args.from_json and not key:
         parser.error("SETLIST_FM_API_KEY is required")
 
     with closing(psycopg2.connect(os.environ["DATABASE_URL"], connect_timeout=7)) as db:
         with db, db.cursor() as cursor:
-            cursor.execute("""SELECT concert_setlist_url,concert_date,concert_artists FROM albums
+            cursor.execute("""SELECT concert_setlist_url,concert_date,concert_artists,concert_venue FROM albums
                               WHERE slug=%s AND concert_date IS NOT NULL""", (args.album_slug,))
             album = cursor.fetchone()
         if not album:
             parser.error("Concert album not found")
-        source_url, date, artists = album
-        setlist = fetch_setlist(source_url, key, date, artists)
+        source_url, date, artists, venue = album
+        if args.from_json:
+            setlist = read_setlists(args.from_json, date, venue, artists)
+        else:
+            setlist = fetch_setlist(source_url, key, date, artists)
         if args.apply:
             with db, db.cursor() as cursor:
                 cursor.execute("""UPDATE albums SET concert_setlist=%s,updated_at=now()
-                                  WHERE slug=%s AND concert_setlist_url=%s
-                                    AND concert_date=%s AND concert_artists=%s""",
-                               (Json(setlist), args.album_slug, source_url, date, artists))
+                                  WHERE slug=%s AND concert_setlist_url IS NOT DISTINCT FROM %s
+                                    AND concert_date=%s AND concert_artists=%s
+                                    AND concert_venue IS NOT DISTINCT FROM %s""",
+                               (Json(setlist), args.album_slug, source_url, date, artists, venue))
                 if cursor.rowcount != 1:
                     raise RuntimeError("Concert details changed during import. Run the import again.")
     print(json.dumps(setlist, ensure_ascii=False, indent=2))

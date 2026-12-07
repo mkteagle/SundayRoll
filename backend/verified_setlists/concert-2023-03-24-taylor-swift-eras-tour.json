@@ -1,0 +1,207 @@
+{
+  "date": "2023-03-24",
+  "venue": "Allegiant Stadium, Las Vegas, Nevada",
+  "performances": [
+    {
+      "artist": "Taylor Swift",
+      "source_url": "https://www.setlist.fm/setlist/taylor-swift/2023/allegiant-stadium-las-vegas-nv-6bbbea46.html",
+      "sets": [
+        {
+          "name": "Lover",
+          "song": [
+            {
+              "name": "Intro",
+              "tape": true
+            },
+            {
+              "name": "Miss Americana & the Heartbreak Prince"
+            },
+            {
+              "name": "Cruel Summer"
+            },
+            {
+              "name": "The Man"
+            },
+            {
+              "name": "You Need to Calm Down"
+            },
+            {
+              "name": "Lover"
+            },
+            {
+              "name": "The Archer"
+            }
+          ]
+        },
+        {
+          "name": "Fearless",
+          "song": [
+            {
+              "name": "Fearless"
+            },
+            {
+              "name": "You Belong With Me"
+            },
+            {
+              "name": "Love Story"
+            }
+          ]
+        },
+        {
+          "name": "evermore",
+          "song": [
+            {
+              "name": "'tis the damn season"
+            },
+            {
+              "name": "willow"
+            },
+            {
+              "name": "marjorie"
+            },
+            {
+              "name": "champagne problems"
+            },
+            {
+              "name": "tolerate it"
+            }
+          ]
+        },
+        {
+          "name": "reputation",
+          "song": [
+            {
+              "name": "...Ready for It?"
+            },
+            {
+              "name": "Delicate"
+            },
+            {
+              "name": "Don't Blame Me"
+            },
+            {
+              "name": "Look What You Made Me Do"
+            }
+          ]
+        },
+        {
+          "name": "Speak Now",
+          "song": [
+            {
+              "name": "Enchanted"
+            }
+          ]
+        },
+        {
+          "name": "Red",
+          "song": [
+            {
+              "name": "Red Intro",
+              "tape": true
+            },
+            {
+              "name": "22"
+            },
+            {
+              "name": "We Are Never Ever Getting Back Together"
+            },
+            {
+              "name": "I Knew You Were Trouble"
+            },
+            {
+              "name": "All Too Well",
+              "info": "10-minute version"
+            }
+          ]
+        },
+        {
+          "name": "folklore",
+          "song": [
+            {
+              "name": "seven",
+              "tape": true
+            },
+            {
+              "name": "invisible string"
+            },
+            {
+              "name": "betty"
+            },
+            {
+              "name": "the last great american dynasty"
+            },
+            {
+              "name": "august"
+            },
+            {
+              "name": "illicit affairs"
+            },
+            {
+              "name": "my tears ricochet"
+            },
+            {
+              "name": "cardigan"
+            }
+          ]
+        },
+        {
+          "name": "1989",
+          "song": [
+            {
+              "name": "Style"
+            },
+            {
+              "name": "Blank Space"
+            },
+            {
+              "name": "Shake It Off"
+            },
+            {
+              "name": "Wildest Dreams"
+            },
+            {
+              "name": "Bad Blood"
+            }
+          ]
+        },
+        {
+          "name": "Surprise songs",
+          "song": [
+            {
+              "name": "Our Song"
+            },
+            {
+              "name": "Snow on the Beach"
+            }
+          ]
+        },
+        {
+          "name": "Midnights",
+          "song": [
+            {
+              "name": "Lavender Haze"
+            },
+            {
+              "name": "Anti-Hero"
+            },
+            {
+              "name": "Midnight Rain"
+            },
+            {
+              "name": "Vigilante Shit"
+            },
+            {
+              "name": "Bejeweled"
+            },
+            {
+              "name": "Mastermind"
+            },
+            {
+              "name": "Karma"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "date": "2019-08-23",
+  "venue": "Cherry Peak Resort, Richmond, Utah",
+  "performances": [
+    {
+      "artist": "Lifehouse",
+      "source_url": "https://www.setlist.fm/setlist/lifehouse/2019/cherry-peak-resort-richmond-ut-b9f0932.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Wash"
+            },
+            {
+              "name": "Disarray"
+            },
+            {
+              "name": "Halfway Gone"
+            },
+            {
+              "name": "Sick Cycle Carousel"
+            },
+            {
+              "name": "Whatever It Takes"
+            },
+            {
+              "name": "The Joke"
+            },
+            {
+              "name": "Anchor"
+            },
+            {
+              "name": "Wrecking Ball"
+            },
+            {
+              "name": "Come Back Down"
+            },
+            {
+              "name": "Trying"
+            },
+            {
+              "name": "Quasimodo"
+            },
+            {
+              "name": "Everything"
+            },
+            {
+              "name": "First Time"
+            },
+            {
+              "name": "Broken"
+            },
+            {
+              "name": "Spin"
+            }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            {
+              "name": "Learn You Inside Out"
+            },
+            {
+              "name": "You and Me"
+            },
+            {
+              "name": "Hanging by a Moment"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

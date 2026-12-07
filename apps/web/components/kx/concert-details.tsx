@@ -8,12 +8,54 @@ import { useLightbox } from "@/components/photo-lightbox";
 import { concertDetails, type Concert } from "./album-card";
 import { thumbUrl, type LibraryPhoto } from "./photos";
 
-type Setlist = {
-  url: string;
-  sets: { name?: string; encore?: number; song: { name: string; info?: string }[] }[];
+type Performance = {
+  artist: string;
+  partial?: boolean;
+  sets: { name?: string; encore?: number; song: { name: string; info?: string; tape?: boolean }[] }[];
 };
 
-export function ConcertDetails({ albumId, concert }: { albumId: string; concert: Concert }) {
+type Setlist = { performances: Performance[] } | Performance;
+
+function ConcertSetlists({ setlist }: { setlist: Setlist }) {
+  const performances = ("performances" in setlist ? setlist.performances : [setlist])
+    .filter(performance => performance.sets.some(set => set.song.length));
+  if (!performances.length) return null;
+
+  return (
+    <details className="kx-concert-section" open>
+      <summary>{performances.length === 1 ? "Setlist" : "Setlists"}</summary>
+      <div className="kx-concert-setlists">
+        {performances.map(({ artist, partial, sets }) => {
+          let nextSongNumber = 1;
+          return (
+            <section key={artist} className="kx-concert-setlist">
+              <h3>{artist}</h3>
+              {partial && <small>Partial setlist</small>}
+              <div className="kx-concert-sets">
+                {sets.map((set, index) => {
+                  const start = nextSongNumber;
+                  nextSongNumber += set.song.length;
+                  return (
+                    <div key={index}>
+                      {(set.name || set.encore) && <h4>{set.name || (set.encore === 1 ? "Encore" : `Encore ${set.encore}`)}</h4>}
+                      <ol start={start}>
+                        {set.song.map((song, position) => (
+                          <li key={position}>{song.name}{song.tape && <small> · Recorded</small>}{song.info && <small> · {song.info}</small>}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+export function ConcertDetails({ albumId, concert, description }: { albumId: string; concert: Concert; description?: string }) {
   const { openLightbox } = useLightbox();
   const { data, isPending, isError } = useQuery<{ setlist: Setlist | null; related: LibraryPhoto[] }>({
     queryKey: ["concert-details", albumId],
@@ -24,8 +66,6 @@ export function ConcertDetails({ albumId, concert }: { albumId: string; concert:
     },
   });
   const setlist = data?.setlist;
-  const source = setlist?.url ?? concert.setlist_url;
-  const setlistUrl = source && /^https:\/\/www\.setlist\.fm\/setlist\//.test(source) ? source : null;
   const related = data?.related ?? [];
   const youtubeQuery = [concert.artists.join(" "), concert.venue, concert.date, "live concert"].filter(Boolean).join(" ");
   const youtubeUrl = `https://www.youtube.com/results?${new URLSearchParams({ search_query: youtubeQuery })}`;
@@ -36,21 +76,11 @@ export function ConcertDetails({ albumId, concert }: { albumId: string; concert:
       <div className="kx-library-filters">
         <span className="kx-library-total">{concertDetails(concert)}</span>
         <div className="kx-chiprow">
-          {setlistUrl && <a className="kx-chip" href={setlistUrl} target="_blank" rel="noopener">Setlist on setlist.fm ↗</a>}
           {concert.artists.length > 0 && <a className="kx-chip" href={youtubeUrl} target="_blank" rel="noreferrer">Find videos on YouTube ↗</a>}
         </div>
       </div>
-      {setlist && setlist.sets.some(set => set.song.length) && (
-        <details className="kx-concert-section">
-          <summary>Setlist</summary>
-          {setlist.sets.map((set, index) => (
-            <section key={index}>
-              {(set.name || set.encore) && <h3>{set.name || `Encore ${set.encore}`}</h3>}
-              <ol>{set.song.map((song, position) => <li key={position}>{song.name}{song.info && <small> · {song.info}</small>}</li>)}</ol>
-            </section>
-          ))}
-        </details>
-      )}
+      {description && <p className="kx-concert-description">{description}</p>}
+      {setlist && <ConcertSetlists setlist={setlist} />}
       <details className="kx-concert-section">
         <summary>More from this date</summary>
         {isPending && <p role="status">Finding photos and videos…</p>}

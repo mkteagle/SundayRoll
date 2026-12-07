@@ -1,0 +1,148 @@
+{
+  "date": "2025-07-13",
+  "venue": "Utah First Credit Union Amphitheatre, West Valley City, Utah",
+  "performances": [
+    {
+      "artist": "Our Lady Peace",
+      "source_url": "https://www.setlist.fm/setlist/our-lady-peace/2025/utah-first-credit-union-amphitheatre-west-valley-city-ut-7b58e20c.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Sound the Alarm"
+            },
+            {
+              "name": "Superman's Dead"
+            },
+            {
+              "name": "Clumsy"
+            },
+            {
+              "name": "Whatever"
+            },
+            {
+              "name": "Somewhere Out There"
+            },
+            {
+              "name": "Starseed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "Live",
+      "source_url": "https://www.setlist.fm/setlist/live/2025/utah-first-credit-union-amphitheatre-west-valley-city-ut-6358e20f.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Pain Lies on the Riverside"
+            },
+            {
+              "name": "Selling the Drama"
+            },
+            {
+              "name": "All Over You"
+            },
+            {
+              "name": "Iris"
+            },
+            {
+              "name": "Lady Bhang (She Got Me Rollin')"
+            },
+            {
+              "name": "T.B.D."
+            },
+            {
+              "name": "Shit Towne"
+            },
+            {
+              "name": "The Dolphin's Cry"
+            },
+            {
+              "name": "Leave the Radio On"
+            },
+            {
+              "name": "Rattlesnake"
+            },
+            {
+              "name": "Lakini's Juice"
+            }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            {
+              "name": "Turn My Head Intro",
+              "tape": true
+            },
+            {
+              "name": "Turn My Head"
+            },
+            {
+              "name": "I Alone"
+            },
+            {
+              "name": "Lightning Crashes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "Collective Soul",
+      "source_url": "https://www.setlist.fm/setlist/collective-soul/2025/utah-first-credit-union-amphitheatre-west-valley-city-ut-7358e20d.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Let the Day Begin",
+              "tape": true
+            },
+            {
+              "name": "Mother's Love"
+            },
+            {
+              "name": "Heavy"
+            },
+            {
+              "name": "Right as Rain"
+            },
+            {
+              "name": "Shine"
+            },
+            {
+              "name": "Precious Declaration"
+            },
+            {
+              "name": "Keep It on Track"
+            },
+            {
+              "name": "She Said"
+            },
+            {
+              "name": "The World I Know"
+            },
+            {
+              "name": "December"
+            },
+            {
+              "name": "Tremble for My Beloved"
+            },
+            {
+              "name": "Gel"
+            },
+            {
+              "name": "Where the River Flows"
+            },
+            {
+              "name": "Run"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

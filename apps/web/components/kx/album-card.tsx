@@ -6,7 +6,6 @@ export type Concert = {
   date: string;
   artists: string[];
   venue: string | null;
-  setlist_url: string | null;
 };
 
 export type Album = {

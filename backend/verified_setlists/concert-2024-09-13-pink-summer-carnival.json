@@ -1,0 +1,173 @@
+{
+  "date": "2024-09-13",
+  "venue": "Allegiant Stadium, Las Vegas, Nevada",
+  "performances": [
+    {
+      "artist": "P!nk",
+      "source_url": "https://www.setlist.fm/setlist/pnk/2024/allegiant-stadium-las-vegas-nv-7bab6ac0.html",
+      "sets": [
+        {
+          "name": "Act I",
+          "song": [
+            {
+              "name": "Intro Montage",
+              "tape": true
+            },
+            {
+              "name": "Get the Party Started"
+            },
+            {
+              "name": "Raise Your Glass"
+            },
+            {
+              "name": "Who Knew"
+            },
+            {
+              "name": "Just Like a Pill"
+            },
+            {
+              "name": "What About Us"
+            }
+          ]
+        },
+        {
+          "name": "Act II",
+          "song": [
+            {
+              "name": "Heartbeat",
+              "tape": true
+            },
+            {
+              "name": "Turbulence"
+            },
+            {
+              "name": "I Don't Believe You",
+              "info": "Excerpt"
+            },
+            {
+              "name": "Make You Feel My Love"
+            },
+            {
+              "name": "Just Give Me a Reason"
+            },
+            {
+              "name": "F**kin' Perfect"
+            },
+            {
+              "name": "Just Like Fire / Heartbreaker"
+            }
+          ]
+        },
+        {
+          "name": "Act III",
+          "song": [
+            {
+              "name": "Please Don't Leave Me"
+            },
+            {
+              "name": "Don't Let Me Get Me"
+            },
+            {
+              "name": "When I Get There"
+            },
+            {
+              "name": "I Am Here"
+            },
+            {
+              "name": "What's Up?"
+            }
+          ]
+        },
+        {
+          "name": "Act IV",
+          "song": [
+            {
+              "name": "Try"
+            },
+            {
+              "name": "Are You Gonna Fall?",
+              "tape": true
+            },
+            {
+              "name": "TRUSTFALL"
+            },
+            {
+              "name": "Blow Me (One Last Kiss)"
+            }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            {
+              "name": "So What"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "Sheryl Crow",
+      "source_url": "https://www.setlist.fm/setlist/sheryl-crow/2024/allegiant-stadium-las-vegas-nv-353a1d7.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Steve McQueen"
+            },
+            {
+              "name": "A Change Would Do You Good"
+            },
+            {
+              "name": "If It Makes You Happy"
+            },
+            {
+              "name": "Real Gone"
+            },
+            {
+              "name": "My Favorite Mistake"
+            },
+            {
+              "name": "Leaving Las Vegas"
+            },
+            {
+              "name": "Strong Enough"
+            },
+            {
+              "name": "The First Cut Is the Deepest"
+            },
+            {
+              "name": "All I Wanna Do"
+            },
+            {
+              "name": "Soak Up the Sun"
+            },
+            {
+              "name": "Everyday Is a Winding Road"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "The Script",
+      "source_url": "https://www.setlist.fm/setlist/the-script/2024/allegiant-stadium-las-vegas-nv-1353a1d5.html",
+      "partial": true,
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Breakeven"
+            },
+            {
+              "name": "The Man Who Can't Be Moved"
+            },
+            {
+              "name": "Hall of Fame"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

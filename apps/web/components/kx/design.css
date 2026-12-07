@@ -248,6 +248,15 @@ body:has(.kx-shell) { overflow:hidden; }
 .kx-concert-section { margin-block:12px; }
 .kx-concert-section > summary { cursor:pointer; width:fit-content; }
 .kx-concert-section > a { display:inline-block; margin-block:8px; }
+.kx-concert-description { white-space:pre-line; line-height:1.6; max-width:72ch; }
+.kx-concert-setlists { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:12px; margin-top:12px; }
+.kx-concert-setlist { border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+.kx-concert-setlist h3 { margin:0 0 8px; }
+.kx-concert-setlist h4 { margin:12px 0 4px; }
+.kx-concert-setlist:only-child .kx-concert-sets { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:0 20px; }
+.kx-concert-setlist ol { margin:0; padding-inline-start:1.65em; }
+.kx-concert-setlist li { padding-block:2px; }
+.kx-concert-setlist li::marker, .kx-concert-setlist small { color:var(--ink-3); }
 .kx-concert-related { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; margin-top:10px; }
 .kx-concert-related > button { display:block; aspect-ratio:1; padding:0; overflow:hidden; cursor:pointer; border:0; border-radius:8px; background:var(--surface); }
 .kx-concert-related img { width:100%; height:100%; object-fit:cover; }

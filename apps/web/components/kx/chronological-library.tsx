@@ -362,7 +362,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
           </button>}
         </div>
       </div>
-      {albumId && concert && <ConcertDetails albumId={albumId} concert={concert} />}
+      {albumId && concert && <ConcertDetails albumId={albumId} concert={concert} description={album.data?.description} />}
       {junkOnly && <p className="kx-setting-description">Automatically marked photos. A household owner can keep individual photos from the photo viewer.</p>}
       <div className="kx-library-filters">
         <div className="kx-chiprow" role="group" aria-label="Library filters">

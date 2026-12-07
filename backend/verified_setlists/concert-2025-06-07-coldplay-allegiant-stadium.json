@@ -1,0 +1,132 @@
+{
+  "date": "2025-06-07",
+  "venue": "Allegiant Stadium, Las Vegas, Nevada",
+  "performances": [
+    {
+      "artist": "Coldplay",
+      "source_url": "https://www.setlist.fm/setlist/coldplay/2025/allegiant-stadium-las-vegas-nv-1b506944.html",
+      "sets": [
+        {
+          "name": "Opening",
+          "song": [
+            {
+              "name": "Light Through the Veins",
+              "tape": true
+            },
+            {
+              "name": "Flying Theme",
+              "tape": true
+            }
+          ]
+        },
+        {
+          "name": "Planets",
+          "song": [
+            {
+              "name": "Music of the Spheres",
+              "tape": true
+            },
+            {
+              "name": "Higher Power"
+            },
+            {
+              "name": "Adventure of a Lifetime"
+            },
+            {
+              "name": "Paradise"
+            },
+            {
+              "name": "The Scientist"
+            }
+          ]
+        },
+        {
+          "name": "Moons",
+          "song": [
+            {
+              "name": "Viva la Vida"
+            },
+            {
+              "name": "Hymn for the Weekend"
+            },
+            {
+              "name": "Everglow"
+            },
+            {
+              "name": "Charlie Brown"
+            },
+            {
+              "name": "Yellow"
+            },
+            {
+              "name": "ALL MY LOVE"
+            }
+          ]
+        },
+        {
+          "name": "Stars",
+          "song": [
+            {
+              "name": "Human Heart",
+              "tape": true
+            },
+            {
+              "name": "People of the Pride"
+            },
+            {
+              "name": "Clocks"
+            },
+            {
+              "name": "WE PRAY",
+              "info": "With Elyanna, Willow and Drago"
+            },
+            {
+              "name": "Infinity Sign"
+            },
+            {
+              "name": "Something Just Like This"
+            },
+            {
+              "name": "My Universe"
+            },
+            {
+              "name": "A Sky Full of Stars"
+            }
+          ]
+        },
+        {
+          "name": "Home",
+          "song": [
+            {
+              "name": "Sunrise",
+              "tape": true
+            },
+            {
+              "name": "Sparks"
+            },
+            {
+              "name": "Don't Panic"
+            },
+            {
+              "name": "The Jumbotron Song"
+            },
+            {
+              "name": "Fix You"
+            },
+            {
+              "name": "GOOD FEELiNGS",
+              "info": "With Elyanna and Willow"
+            },
+            {
+              "name": "feelslikeimfallinginlove"
+            },
+            {
+              "name": "A Wave",
+              "tape": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
