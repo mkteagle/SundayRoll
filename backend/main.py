@@ -4340,13 +4340,14 @@ def get_ugreen_people_photos(
     cursor: uuid.UUID | None = None,
     limit: int = Query(32, ge=1, le=96),
     removed: bool = False,
+    media: Literal["photo", "video"] | None = None,
     user=Depends(get_current_user),
 ):
     from ugreen_people import people_photos
 
     if removed and user["role"] != "admin":
         raise HTTPException(403, "Admin access required")
-    return people_photos(db_query, str(album_id), cursor, limit, removed)
+    return people_photos(db_query, str(album_id), cursor, limit, removed, media=media)
 
 
 @app.get("/ugreen/together")

@@ -3,10 +3,12 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { CloseIcon, UploadIcon } from "@/components/kx/icons";
+import { useUgreenNamedPeople, type NamedPerson } from "@/components/kx/use-people";
+import { OptimizedPhoto } from "@/components/optimized-photo";
 import { avatarCrop, CENTERED_AVATAR, moveAvatar, type AvatarPosition } from "@/lib/avatar-crop";
 import { BACKEND } from "@/lib/constants";
 import { photoImageUrl } from "@/lib/image-delivery";
-import { useSearchResults } from "@/lib/use-search-results";
+import { usePagedSearchResults } from "@/lib/use-search-results";
 
 interface AvatarEditorProps {
   currentAvatarUrl: string | null;
@@ -16,7 +18,7 @@ interface AvatarEditorProps {
   onClose: () => void;
 }
 
-type Photo = { photo_id: string; photo_title?: string | null; taken_at?: string | null };
+type Photo = { photo_id: string; photo_title?: string | null; taken_at?: string | null; media_kind?: "photo" | "video" };
 type PhotoPage = { photos: Photo[]; next_cursor: string | null };
 type PhotoSource = { label: string; url: string } | { label: string; file: File };
 type GoogleSource = "available" | "linked" | "unlinked";
@@ -160,7 +162,7 @@ export function AvatarEditor({ currentAvatarUrl, displayName, userId, onSaved, o
               <a className="kx-button" href={GOOGLE_REFRESH}>Refresh Google photo</a>}
           </div>
           {error && <p className="avatar-editor-error" role="alert">{error}</p>}
-          <AvatarLibrary disabled={saving} onChoose={(photo) => choosePhoto({
+          <AvatarLibrary displayName={displayName} disabled={saving} onChoose={(photo) => choosePhoto({
             url: photoImageUrl(photo.photo_id, 1280, "jpeg"), label: photo.photo_title || "Library photo",
           })} />
         </div>
@@ -169,61 +171,99 @@ export function AvatarEditor({ currentAvatarUrl, displayName, userId, onSaved, o
   </dialog>;
 }
 
-function AvatarLibrary({ disabled, onChoose }: { disabled: boolean; onChoose: (photo: Photo) => void }) {
+function exactPerson(people: NamedPerson[], name: string) {
+  const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  const expected = normalize(name);
+  const matches = people.filter(person => normalize(person.label) === expected);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function AvatarLibrary({ displayName, disabled, onChoose }: {
+  displayName: string; disabled: boolean; onChoose: (photo: Photo) => void;
+}) {
   const [query, setQuery] = useState("");
   const [searchText, setSearchText] = useState("");
+  const [browseAll, setBrowseAll] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  const people = useUgreenNamedPeople(true);
   const trimmed = query.trim();
   const searching = trimmed.length >= 2;
+  const settled = !searching || searchText === trimmed;
   useEffect(() => {
     const timer = setTimeout(() => setSearchText(trimmed), 250);
     return () => clearTimeout(timer);
   }, [trimmed]);
 
-  const recent = useInfiniteQuery({
-    queryKey: ["avatar-library"],
-    enabled: !searching,
+  const profilePerson = exactPerson(people.data ?? [], displayName);
+  const person = searching ? exactPerson(people.data ?? [], searchText) : browseAll ? undefined : profilePerson;
+  const textSearch = searching && !person;
+  const ready = settled && !people.isPending;
+  const library = useInfiniteQuery({
+    queryKey: ["avatar-library", person?.id ?? null],
+    enabled: ready && !textSearch,
     initialPageParam: "",
     queryFn: async ({ pageParam, signal }): Promise<PhotoPage> => {
-      const params = new URLSearchParams({ media: "photo", sort: "newest", limit: "30" });
+      const params = new URLSearchParams({ media: "photo", limit: "30" });
       if (pageParam) params.set("cursor", pageParam);
-      const response = await fetch(BACKEND + "/library/photos?" + params, { signal });
+      if (!person) params.set("sort", "newest");
+      const path = person ? `/ugreen/people/${encodeURIComponent(person.id)}/photos` : "/library/photos";
+      const response = await fetch(`${BACKEND}${path}?${params}`, { signal });
       return (await requireOk(response, "Couldn’t open your library.")).json();
     },
     getNextPageParam: (page) => page.next_cursor || undefined,
+    staleTime: 60_000,
     retry: false,
   });
 
-  const settled = searchText === trimmed;
-  const search = useSearchResults(new URLSearchParams({ q: searchText, media: "photo" }).toString(), 48, searching && settled, false);
-  const photos: Photo[] = searching ? (settled ? search.results : []) : recent.data?.pages.flatMap((page) => page.photos) ?? [];
-  const loading = searching ? !settled || search.loading : recent.isPending;
-  const failed = searching ? settled && search.error : recent.isError;
+  const search = usePagedSearchResults(new URLSearchParams({ q: searchText, media: "photo" }).toString(), 30, ready && textSearch);
+  const photos: Photo[] = !ready ? [] : textSearch ? search.results
+    : library.data?.pages.flatMap(page => page.photos.filter(photo => photo.media_kind !== "video")) ?? [];
+  const hasNextPage = ready && (textSearch ? search.hasNextPage : library.hasNextPage);
+  const isFetchingNextPage = textSearch ? search.isFetchingNextPage : library.isFetchingNextPage;
+  const fetchNextPage = textSearch ? search.fetchNextPage : library.fetchNextPage;
+  const loading = !ready || (textSearch ? search.loading : library.isPending || isFetchingNextPage);
+  const failed = ready && (textSearch ? search.error : library.isError);
+
+  useEffect(() => {
+    const target = end.current;
+    if (!target || disabled || loading || failed || !hasNextPage) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      void fetchNextPage({ cancelRefetch: false });
+    }, { root: target.closest(".avatar-editor-body"), rootMargin: "0px 0px 240px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [disabled, failed, fetchNextPage, hasNextPage, loading, photos.length]);
 
   return <section className="avatar-editor-library" aria-labelledby="avatar-library-heading">
     <div className="avatar-editor-library-heading">
-      <h3 id="avatar-library-heading">From your library</h3>
+      <h3 id="avatar-library-heading">{ready && person ? `Photos of ${person.label}` : "From your library"}</h3>
       <input type="search" aria-label="Search library photos" placeholder="Search photos" value={query}
         disabled={disabled} onChange={(event) => setQuery(event.target.value)} />
     </div>
+    {!searching && profilePerson && <button type="button" className="kx-button avatar-editor-more"
+      disabled={disabled} onClick={() => setBrowseAll(current => !current)}>
+      {browseAll ? `Photos of ${profilePerson.label}` : "All library photos"}
+    </button>}
     {loading && <p role="status">Loading photos…</p>}
     {failed && <div className="avatar-editor-retry">
       <p role="alert">Couldn’t load photos.</p>
-      <button className="kx-button" type="button" disabled={disabled || recent.isFetchingNextPage}
-        onClick={() => void (searching ? search.retry() : recent.isFetchNextPageError ? recent.fetchNextPage() : recent.refetch())}>Retry</button>
+      <button className="kx-button" type="button" disabled={disabled || isFetchingNextPage}
+        onClick={() => void (textSearch ? search.retry() : library.isFetchNextPageError ? library.fetchNextPage() : library.refetch())}>Retry</button>
     </div>}
-    {!failed && !loading && !photos.length && <p>{searching ? "No matching photos." : "No photos in your library yet."}</p>}
+    {!failed && !loading && !photos.length && !hasNextPage && <p>
+      {searching || person ? "No matching photos." : "No photos in your library yet."}
+    </p>}
     {!!photos.length && <div className="avatar-editor-grid">
       {photos.map((photo) => (
         <button key={photo.photo_id} type="button" disabled={disabled} onClick={() => onChoose(photo)}
           aria-label={photo.photo_title || (photo.taken_at ? "Photo taken " + photo.taken_at.slice(0, 10) : "Library photo")}>
-          <img src={photoImageUrl(photo.photo_id, 160)} alt="" loading="lazy" />
+          <OptimizedPhoto photoId={photo.photo_id} />
         </button>
       ))}
     </div>}
-    {!searching && recent.hasNextPage && !failed && <button type="button" className="kx-button avatar-editor-more"
-      disabled={disabled || recent.isFetchingNextPage} onClick={() => void recent.fetchNextPage()}>
-      {recent.isFetchingNextPage ? "Loading photos…" : "Load more photos"}
-    </button>}
+    {hasNextPage && <div ref={end} aria-hidden="true" style={{ height: 1 }} />}
   </section>;
 }
 

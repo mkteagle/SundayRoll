@@ -45,12 +45,16 @@ def list_people(query, name_state, name_search, limit, offset):
     return {"albums": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
 
 
-def people_photos(query, album_id, cursor, limit, removed=False):
+def people_photos(query, album_id, cursor, limit, removed=False, *, media=None):
     visibility = MISMATCH_EXISTS if removed else f"NOT {MISMATCH_EXISTS}"
+    media_filter = """AND EXISTS (
+        SELECT 1 FROM photos p WHERE p.id = membership.photo_id AND p.media_kind = %s
+    )""" if media else ""
+    params = (album_id, media) if media else (album_id,)
     return matched_photo_page(query, f"""
         SELECT photo_id FROM ugreen_people_photos membership
-        WHERE album_id = %s AND {visibility}
-    """, (album_id,), cursor, limit)
+        WHERE album_id = %s AND {visibility} {media_filter}
+    """, params, cursor, limit)
 
 
 def people_together(query, album_ids, cursor, limit):

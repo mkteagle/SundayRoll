@@ -52,6 +52,7 @@ function PeopleAlbum({ album, onBack }: { album: Person; onBack: () => void }) {
       setLastRemoved(remove ? photoId : null);
       void queryClient.invalidateQueries({ queryKey: to, exact: true });
       void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
+      void queryClient.invalidateQueries({ queryKey: ["avatar-library", album.album_id], exact: true });
       void queryClient.invalidateQueries({
         queryKey: ["ugreen-photo-gallery"],
         predicate: ({ queryKey }) => typeof queryKey[1] === "string" && queryKey[1].startsWith("/together?"),
