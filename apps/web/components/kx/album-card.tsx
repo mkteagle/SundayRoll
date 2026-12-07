@@ -9,6 +9,7 @@ export type Concert = {
 };
 
 export type Album = {
+  slug?: string | null;
   id: string;
   name: string;
   photo_count: number;
@@ -30,7 +31,14 @@ export const albumsQuery = {
 const concertDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 export function isPerformanceAlbum(name: string) {
-  return /\b(?:recital|stand[- ]up comedy)\b|^(?:madison\s+)?singers\b/i.test(name);
+  return /\brecital\b|^(?:madison\s+)?singers\b/i.test(name);
+}
+
+export function eventSection({ name, slug }: Album) {
+  if (/\bstand[- ]up comedy\b/i.test(name)) return { id: "comedy-shows", label: "Comedy Shows" };
+  if (slug?.startsWith("theater-")) return { id: "plays-and-musicals", label: "Plays & Musicals" };
+  if (isPerformanceAlbum(name)) return { id: "performances", label: "Performances" };
+  return { id: "concerts", label: "Concerts" };
 }
 
 export function concertDetails(concert: Concert) {

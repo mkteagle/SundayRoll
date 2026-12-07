@@ -14,7 +14,7 @@ import { KxEmpty, KxEmptyLibrary, KxErrorBanner, KxSkeletonGrid } from "@/compon
 import { KxSelectBar } from "@/components/kx/select-bar";
 import { useLibraryDayLabels } from "@/components/kx/day-labels";
 import { formatDuration, groupByDay, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
-import { isPerformanceAlbum, type Album } from "@/components/kx/album-card";
+import { eventSection, type Album } from "@/components/kx/album-card";
 import { ConcertDetails } from "@/components/kx/concert-details";
 
 type Page = { photos: LibraryPhoto[]; next_cursor: string | null; thumbnailScope?: string };
@@ -337,10 +337,8 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
     },
   });
   const concert = album.data?.concert;
-  const performance = Boolean(concert && album.data && isPerformanceAlbum(album.data.name));
-  const albumBack = performance ? { href: "/events#performances", label: "Performances" }
-    : concert ? { href: "/events#concerts", label: "Concerts" }
-    : { href: "/albums", label: "Albums" };
+  const section = concert && album.data ? eventSection(album.data) : null;
+  const albumBack = section ? { href: `/events#${section.id}`, label: section.label } : { href: "/albums", label: "Albums" };
   const totalItems = albumId ? album.data?.photo_count : media === "photo" ? counts?.photos : media === "video" ? counts?.videos : counts?.total_files;
 
   return (
