@@ -78,7 +78,11 @@ def main():
             setlist = fetch_setlist(source_url, key, date, artists)
         if args.apply:
             with db, db.cursor() as cursor:
-                cursor.execute("""UPDATE albums SET concert_setlist=%s,updated_at=now()
+                cursor.execute("""UPDATE albums SET concert_setlist=
+                                      CASE WHEN concert_setlist ? 'clips'
+                                          THEN jsonb_build_object('clips', concert_setlist->'clips')
+                                          ELSE '{}'::jsonb
+                                      END || %s::jsonb,updated_at=now()
                                   WHERE slug=%s AND concert_setlist_url IS NOT DISTINCT FROM %s
                                     AND concert_date=%s AND concert_artists=%s
                                     AND concert_venue IS NOT DISTINCT FROM %s""",

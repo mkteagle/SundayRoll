@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BACKEND } from "@/lib/constants";
 import { OptimizedPhoto } from "@/components/optimized-photo";
@@ -14,7 +15,69 @@ type Performance = {
   sets: { name?: string; encore?: number; song: { name: string; info?: string; tape?: boolean }[] }[];
 };
 
-type Setlist = { performances: Performance[] } | Performance;
+type ConcertClip = {
+  title: string;
+  photoId: string;
+  youtubeId?: string;
+};
+
+type Setlist = ({ performances: Performance[] } | Performance) & { clips?: ConcertClip[] };
+
+function ConcertClips({ clips }: { clips: ConcertClip[] }) {
+  const [playing, setPlaying] = useState<{ photoId: string; source: "youtube" | "library" } | null>(null);
+
+  return (
+    <section className="kx-concert-section" aria-label="Concert clips">
+      <h2>Concert clips</h2>
+      <div className="kx-concert-clips">
+        {clips.map(({ photoId, title, youtubeId }) => {
+          const active = playing?.photoId === photoId ? playing.source : null;
+          return (
+            <figure className="kx-concert-clip" key={photoId}>
+              <div className="kx-concert-player">
+                {active === "youtube" && youtubeId ? (
+                  <iframe
+                    title={title}
+                    src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeId)}?autoplay=1&playsinline=1&rel=0`}
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                  />
+                ) : active === "library" ? (
+                  <video
+                    aria-label={title}
+                    src={`${BACKEND}/photos/${encodeURIComponent(photoId)}/local?variant=original`}
+                    autoPlay
+                    controls
+                    playsInline
+                    preload="none"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Play ${title}`}
+                    onClick={() => setPlaying({ photoId, source: youtubeId ? "youtube" : "library" })}
+                  >
+                    <OptimizedPhoto photoId={photoId} video />
+                    <span aria-hidden="true">▶</span>
+                  </button>
+                )}
+              </div>
+              <figcaption>
+                <strong>{title}</strong>
+                {active === "youtube" && (
+                  <button className="kx-button compact" type="button" onClick={() => setPlaying({ photoId, source: "library" })}>
+                    Play library copy
+                  </button>
+                )}
+              </figcaption>
+            </figure>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function ConcertSetlists({ setlist }: { setlist: Setlist }) {
   const performances = ("performances" in setlist ? setlist.performances : [setlist])
@@ -80,6 +143,7 @@ export function ConcertDetails({ albumId, concert, description }: { albumId: str
         </div>
       </div>
       {description && <p className="kx-concert-description">{description}</p>}
+      {setlist?.clips?.length ? <ConcertClips key={albumId} clips={setlist.clips} /> : null}
       {setlist && <ConcertSetlists setlist={setlist} />}
       <details className="kx-concert-section">
         <summary>More from this date</summary>
