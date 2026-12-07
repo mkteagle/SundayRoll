@@ -1,0 +1,92 @@
+{
+  "date": "2015-10-31",
+  "venue": "The Grand at The Complex, Salt Lake City, Utah",
+  "performances": [
+    {
+      "artist": "Collective Soul",
+      "source_url": "https://www.setlist.fm/setlist/collective-soul/2015/the-complex-the-grand-salt-lake-city-ut-3f5dd5b.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "December"
+            },
+            {
+              "name": "Precious Declaration"
+            },
+            {
+              "name": "Heavy"
+            },
+            {
+              "name": "Hurricane"
+            },
+            {
+              "name": "This"
+            },
+            {
+              "name": "AYTA (Are You the Answer)"
+            },
+            {
+              "name": "Why, Pt. 2"
+            },
+            {
+              "name": "Goodnight Good Guy"
+            },
+            {
+              "name": "Contagious"
+            },
+            {
+              "name": "Just Looking Around"
+            },
+            {
+              "name": "Better Now"
+            },
+            {
+              "name": "Pretty Donna"
+            },
+            {
+              "name": "She Said"
+            },
+            {
+              "name": "Memoirs of 2005"
+            },
+            {
+              "name": "Needs"
+            },
+            {
+              "name": "Good Morning After All"
+            },
+            {
+              "name": "The World I Know"
+            },
+            {
+              "name": "Confession"
+            },
+            {
+              "name": "Exposed"
+            },
+            {
+              "name": "Counting the Days"
+            },
+            {
+              "name": "Gel"
+            },
+            {
+              "name": "Where the River Flows"
+            },
+            {
+              "name": "Shine"
+            },
+            {
+              "name": "Feel Like Makin' Love",
+              "info": "Partial Bad Company cover"
+            },
+            {
+              "name": "Run"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

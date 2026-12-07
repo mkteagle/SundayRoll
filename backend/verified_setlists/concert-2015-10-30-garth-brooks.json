@@ -1,0 +1,115 @@
+{
+  "date": "2015-10-30",
+  "venue": "Vivint Smart Home Arena, Salt Lake City, Utah",
+  "performances": [
+    {
+      "artist": "Garth Brooks",
+      "source_url": "https://www.setlist.fm/setlist/garth-brooks-with-trisha-yearwood/2015/vivint-smart-home-arena-salt-lake-city-ut-23f5c047.html",
+      "sets": [
+        {
+          "name": "Opening set",
+          "song": [
+            {
+              "name": "Man Against Machine"
+            },
+            {
+              "name": "Rodeo"
+            },
+            {
+              "name": "Two of a Kind, Workin' on a Full House"
+            },
+            {
+              "name": "The Beaches of Cheyenne"
+            },
+            {
+              "name": "The River"
+            },
+            {
+              "name": "Two Piña Coladas"
+            },
+            {
+              "name": "Papa Loved Mama"
+            },
+            {
+              "name": "Ain't Goin' Down ('Til the Sun Comes Up)"
+            },
+            {
+              "name": "Unanswered Prayers"
+            },
+            {
+              "name": "That Summer"
+            },
+            {
+              "name": "The Thunder Rolls"
+            },
+            {
+              "name": "In Another's Eyes",
+              "info": "Duet with Trisha Yearwood"
+            }
+          ]
+        },
+        {
+          "name": "After Trisha Yearwood’s set",
+          "song": [
+            {
+              "name": "Shameless"
+            },
+            {
+              "name": "Callin' Baton Rouge"
+            },
+            {
+              "name": "Friends in Low Places"
+            },
+            {
+              "name": "The Dance"
+            }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            {
+              "name": "Fever"
+            }
+          ]
+        },
+        {
+          "encore": 2,
+          "song": [
+            {
+              "name": "Mom"
+            },
+            {
+              "name": "Much Too Young (to Feel This Damn Old)"
+            },
+            {
+              "name": "Standing Outside the Fire"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "Trisha Yearwood",
+      "source_url": "https://www.setlist.fm/setlist/garth-brooks-with-trisha-yearwood/2015/vivint-smart-home-arena-salt-lake-city-ut-23f5c047.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "XXX's and OOO's (An American Girl)"
+            },
+            {
+              "name": "How Do I Live"
+            },
+            {
+              "name": "PrizeFighter"
+            },
+            {
+              "name": "She's in Love With the Boy"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
