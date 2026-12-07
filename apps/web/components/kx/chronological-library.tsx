@@ -343,7 +343,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
     <main className="kx-page kx-library-page">
       <div className="kx-pagehead">
         <div className="kx-pagehead-copy">
-          {albumId && <Link href={concert ? "/albums/concerts" : "/albums"} className="kx-connection-help">← {concert ? "Concerts" : "Albums"}</Link>}
+          {albumId && <Link href={concert ? "/events#concerts" : "/albums"} className="kx-connection-help">← {concert ? "Concerts" : "Albums"}</Link>}
           {junkOnly && <Link href="/gallery" className="kx-connection-help">← Library</Link>}
           <h1 className="kx-title">{albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : "Library"}</h1>
         </div>

@@ -37,7 +37,7 @@ export default function AlbumsPage() {
       <div className="kx-pagehead">
         <h1 className="kx-title">Albums</h1>
         <div className="kx-pagehead-pills" style={{ marginLeft: "auto" }}>
-          <Link href="/albums/concerts" className="kx-button">Concerts</Link>
+          <Link href="/events#concerts" className="kx-button">Concerts</Link>
           {isAdmin && (
             <button className="kx-button" disabled={flickrImport.isPending} onClick={() => flickrImport.mutate()}>
               {flickrImport.isPending ? "Importing…" : "Import Flickr albums"}

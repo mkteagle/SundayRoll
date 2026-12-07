@@ -9,6 +9,7 @@ import { useUser } from "@/lib/use-user";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import { photoThumb } from "@/lib/photo-url";
+import { ConcertsBrowser } from "@/components/kx/concerts-browser";
 
 interface EventPhoto {
   photo_id: string;
@@ -203,16 +204,14 @@ export default function EventsPage() {
   return (
     <main className="kx-page">
       <h1 className="kx-title">Events</h1>
-      <p className="kx-lede">
-        Photos taken close together in time and place, grouped without anyone naming them. Name one
-        and it becomes the day&rsquo;s title.
-      </p>
+      <ConcertsBrowser />
 
+      {(events.length > 0 || isPending || error) && <h2>Other events</h2>}
       {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}
       {!error && isPending && <KxSkeletonCards count={6} minWidth={320} height={260} />}
       {!error && !isPending && events.length === 0 && (
         <KxEmpty
-          title="Nothing here yet."
+          title="No other events yet."
           body="Days group themselves once photos carry the time they were taken. The next sync will fill this in."
           action={{ label: "Browse the library", href: "/gallery", primary: true }}
         />
