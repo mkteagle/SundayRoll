@@ -1,0 +1,146 @@
+{
+  "date": "2024-09-06",
+  "venue": "Utah First Credit Union Amphitheatre, West Valley City, Utah",
+  "performances": [
+    {
+      "artist": "Finger Eleven",
+      "source_url": "https://www.setlist.fm/setlist/finger-eleven/2024/utah-first-credit-union-amphitheatre-west-valley-city-ut-63abc28b.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Above"
+            },
+            {
+              "name": "First Time"
+            },
+            {
+              "name": "Quicksand"
+            },
+            {
+              "name": "Together Right"
+            },
+            {
+              "name": "Adrenaline"
+            },
+            {
+              "name": "One Thing"
+            },
+            {
+              "name": "Paralyzer"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "3 Doors Down",
+      "source_url": "https://www.concertarchives.org/concerts/creed-3-doors-down-finger-eleven-4584a5e9-c690-4ed3-bd5c-2f5b09a18eb3",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Train"
+            },
+            {
+              "name": "It's Not My Time"
+            },
+            {
+              "name": "Loser"
+            },
+            {
+              "name": "Duck and Run"
+            },
+            {
+              "name": "Here Without You"
+            },
+            {
+              "name": "Time of My Life"
+            },
+            {
+              "name": "Away From the Sun"
+            },
+            {
+              "name": "The Road I'm On"
+            },
+            {
+              "name": "Never Look Down"
+            },
+            {
+              "name": "Let Me Go"
+            },
+            {
+              "name": "Landing in London"
+            },
+            {
+              "name": "Kryptonite"
+            },
+            {
+              "name": "When I'm Gone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "Creed",
+      "source_url": "https://www.concertarchives.org/concerts/creed-3-doors-down-finger-eleven-4584a5e9-c690-4ed3-bd5c-2f5b09a18eb3",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Bullets"
+            },
+            {
+              "name": "Torn"
+            },
+            {
+              "name": "Are You Ready?"
+            },
+            {
+              "name": "Never Die"
+            },
+            {
+              "name": "My Own Prison"
+            },
+            {
+              "name": "Weathered"
+            },
+            {
+              "name": "What If"
+            },
+            {
+              "name": "Say I"
+            },
+            {
+              "name": "Faceless Man"
+            },
+            {
+              "name": "One"
+            },
+            {
+              "name": "What's This Life For"
+            },
+            {
+              "name": "With Arms Wide Open"
+            },
+            {
+              "name": "Higher"
+            }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            {
+              "name": "One Last Breath"
+            },
+            {
+              "name": "My Sacrifice"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

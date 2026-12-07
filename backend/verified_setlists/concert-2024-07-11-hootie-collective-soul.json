@@ -28,6 +28,44 @@
       ]
     },
     {
+      "artist": "Collective Soul",
+      "source_url": "https://www.concertarchives.org/concerts/hootie-the-blowfish-collective-soul-edwin-mccain-3657b2b8-91cb-46c9-9abf-30252ed948ee",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Mother's Love"
+            },
+            {
+              "name": "Bluer Than So Blue"
+            },
+            {
+              "name": "Heavy"
+            },
+            {
+              "name": "Shine"
+            },
+            {
+              "name": "The World I Know"
+            },
+            {
+              "name": "Dirty Deeds Done Dirt Cheap",
+              "info": "AC/DC cover"
+            },
+            {
+              "name": "Where the River Flows"
+            },
+            {
+              "name": "December"
+            },
+            {
+              "name": "Run"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "artist": "Hootie & the Blowfish",
       "source_url": "https://www.setlist.fm/setlist/hootie-and-the-blowfish/2024/utah-first-credit-union-amphitheatre-west-valley-city-ut-354e92f.html",
       "sets": [
