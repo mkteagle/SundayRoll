@@ -1,0 +1,127 @@
+{
+  "date": "2022-08-15",
+  "venue": "Sandy Amphitheater, Sandy, Utah",
+  "performances": [
+    {
+      "artist": "Jade Jackson",
+      "source_url": "https://brutalplanetmag.com/collective-soul-switchfoot-8-15-22-sandy-amphitheater-in-sandy-utah/",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Dancing in the Dark"
+            }
+          ]
+        }
+      ],
+      "partial": true
+    },
+    {
+      "artist": "Switchfoot",
+      "source_url": "https://brutalplanetmag.com/collective-soul-switchfoot-8-15-22-sandy-amphitheater-in-sandy-utah/",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Take My Fire"
+            },
+            {
+              "name": "Stars"
+            },
+            {
+              "name": "Sabotage"
+            },
+            {
+              "name": "Bull in a China Shop"
+            },
+            {
+              "name": "If I Were You"
+            },
+            {
+              "name": "Where the Light Shines Through"
+            },
+            {
+              "name": "Dark Horses"
+            },
+            {
+              "name": "Hello Hurricane"
+            },
+            {
+              "name": "Float"
+            },
+            {
+              "name": "Fluorescent"
+            },
+            {
+              "name": "I Won’t Let You Go",
+              "info": "With Jade Jackson"
+            },
+            {
+              "name": "Dare You to Move"
+            },
+            {
+              "name": "Where I Belong"
+            },
+            {
+              "name": "Meant to Live"
+            }
+          ]
+        }
+      ],
+      "partial": true
+    },
+    {
+      "artist": "Collective Soul",
+      "source_url": "https://brutalplanetmag.com/collective-soul-switchfoot-8-15-22-sandy-amphitheater-in-sandy-utah/",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Precious Declaration"
+            },
+            {
+              "name": "All Our Pieces"
+            },
+            {
+              "name": "Heavy"
+            },
+            {
+              "name": "Shine"
+            },
+            {
+              "name": "Undone"
+            },
+            {
+              "name": "Better Now"
+            },
+            {
+              "name": "Bob Dylan (Where Are You Today)"
+            },
+            {
+              "name": "December"
+            },
+            {
+              "name": "The One I Love"
+            },
+            {
+              "name": "The World I Know"
+            },
+            {
+              "name": "Right as Rain"
+            },
+            {
+              "name": "Gel"
+            },
+            {
+              "name": "Where the River Flows"
+            },
+            {
+              "name": "Run"
+            }
+          ]
+        }
+      ],
+      "partial": true
+    }
+  ]
+}
