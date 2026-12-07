@@ -6,17 +6,8 @@ import { useState } from "react";
 import { BACKEND, fmt } from "@/lib/constants";
 import { KxErrorBanner } from "@/components/kx/states";
 import { useKxUi } from "@/components/kx/ui-state";
-import { OptimizedPhoto } from "@/components/optimized-photo";
+import { AlbumCard, albumsQuery } from "@/components/kx/album-card";
 import { useUser } from "@/lib/use-user";
-
-type Album = {
-  id: string;
-  name: string;
-  photo_count: number;
-  description: string;
-  cover_photo_id?: string | null;
-  cover_media_kind?: "photo" | "video" | null;
-};
 
 type FlickrImport = { albums: number; matched_items: number; unmatched_items: number; skipped_small_albums?: number };
 
@@ -25,14 +16,7 @@ export default function AlbumsPage() {
   const { setUploadOpen } = useKxUi();
   const { isAdmin } = useUser();
   const queryClient = useQueryClient();
-  const query = useQuery<{ albums: Album[] }>({
-    queryKey: ["kx-albums"],
-    queryFn: async ({ signal }) => {
-      const response = await fetch(`${BACKEND}/albums`, { signal });
-      if (!response.ok) throw new Error("Albums could not be loaded.");
-      return response.json();
-    },
-  });
+  const query = useQuery(albumsQuery);
   const flickrImport = useMutation({
     mutationFn: async (): Promise<FlickrImport> => {
       const response = await fetch(`${BACKEND}/albums/import-flickr`, { method: "POST" });
@@ -53,6 +37,7 @@ export default function AlbumsPage() {
       <div className="kx-pagehead">
         <h1 className="kx-title">Albums</h1>
         <div className="kx-pagehead-pills" style={{ marginLeft: "auto" }}>
+          <Link href="/albums/concerts" className="kx-button">Concerts</Link>
           {isAdmin && (
             <button className="kx-button" disabled={flickrImport.isPending} onClick={() => flickrImport.mutate()}>
               {flickrImport.isPending ? "Importing…" : "Import Flickr albums"}
@@ -79,16 +64,7 @@ export default function AlbumsPage() {
         <p className="kx-lede">{filter ? "No albums match that name." : "Your albums will appear here. Add photos to create your first one."}</p>
       )}
       <div className="kx-album-cards">
-        {albums.map(album => (
-          <Link key={album.id} href={`/albums/${album.id}`} className="kx-album-card">
-            <span className="kx-album-cover" aria-hidden="true">
-              {album.cover_photo_id && <OptimizedPhoto photoId={album.cover_photo_id} video={album.cover_media_kind === "video"} />}
-            </span>
-            <strong>{album.name}</strong>
-            <small>{fmt.format(album.photo_count)} {album.photo_count === 1 ? "item" : "items"}</small>
-            {album.description && <p>{album.description}</p>}
-          </Link>
-        ))}
+        {albums.map(album => <AlbumCard key={album.id} album={album} />)}
       </div>
     </main>
   );

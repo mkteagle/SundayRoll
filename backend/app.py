@@ -12,7 +12,7 @@ import main
 
 
 CATALOG_ROUTES = {
-    "/health", "/app-config", "/stats", "/locations", "/albums", "/albums/{reference}",
+    "/health", "/app-config", "/stats", "/locations", "/albums", "/albums/{reference}", "/albums/{reference}/concert",
     "/favorites", "/favorites/count", "/photos/{photo_id}/favorite",
     "/library/photos", "/library/years", "/library/counts", "/library/day-labels",
     "/library/junk-settings",

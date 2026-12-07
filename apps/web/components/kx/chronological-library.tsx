@@ -14,6 +14,8 @@ import { KxEmpty, KxEmptyLibrary, KxErrorBanner, KxSkeletonGrid } from "@/compon
 import { KxSelectBar } from "@/components/kx/select-bar";
 import { useLibraryDayLabels } from "@/components/kx/day-labels";
 import { formatDuration, groupByDay, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
+import type { Album } from "@/components/kx/album-card";
+import { ConcertDetails } from "@/components/kx/concert-details";
 
 type Page = { photos: LibraryPhoto[]; next_cursor: string | null; thumbnailScope?: string };
 
@@ -326,7 +328,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
     else tileNodes.current.delete(id);
   }, []);
 
-  const album = useQuery<{ name: string; photo_count: number }>({
+  const album = useQuery<Album>({
     queryKey: ["album", albumId], enabled: !!albumId,
     queryFn: async ({ signal }) => {
       const response = await fetch(`${BACKEND}/albums/${encodeURIComponent(albumId!)}`, { signal });
@@ -334,13 +336,14 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
       return response.json();
     },
   });
+  const concert = album.data?.concert;
   const totalItems = albumId ? album.data?.photo_count : media === "photo" ? counts?.photos : media === "video" ? counts?.videos : counts?.total_files;
 
   return (
     <main className="kx-page kx-library-page">
       <div className="kx-pagehead">
         <div className="kx-pagehead-copy">
-          {albumId && <Link href="/albums" className="kx-connection-help">← Albums</Link>}
+          {albumId && <Link href={concert ? "/albums/concerts" : "/albums"} className="kx-connection-help">← {concert ? "Concerts" : "Albums"}</Link>}
           {junkOnly && <Link href="/gallery" className="kx-connection-help">← Library</Link>}
           <h1 className="kx-title">{albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : "Library"}</h1>
         </div>
@@ -359,6 +362,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
           </button>}
         </div>
       </div>
+      {albumId && concert && <ConcertDetails albumId={albumId} concert={concert} />}
       {junkOnly && <p className="kx-setting-description">Automatically marked photos. A household owner can keep individual photos from the photo viewer.</p>}
       <div className="kx-library-filters">
         <div className="kx-chiprow" role="group" aria-label="Library filters">

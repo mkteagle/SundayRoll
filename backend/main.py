@@ -5268,6 +5268,7 @@ async def _add_photo_to_album_everywhere(
 
 
 def _album_response(row: dict, photo_count: int | None = None) -> dict:
+    concert_date = row.get("concert_date")
     return {
         "id": str(row["id"]),
         "name": row["name"],
@@ -5279,6 +5280,12 @@ def _album_response(row: dict, photo_count: int | None = None) -> dict:
         "photo_count": photo_count if photo_count is not None else row.get("photo_count", 0),
         "nas_path": f"albums/{row['slug']}" if PHOTO_STORAGE_ROOT else None,
         "source": "kindred",
+        "concert": {
+            "date": concert_date.isoformat(),
+            "artists": row.get("concert_artists") or [],
+            "venue": row.get("concert_venue"),
+            "setlist_url": row.get("concert_setlist_url"),
+        } if concert_date else None,
         "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
     }
 
@@ -5429,6 +5436,44 @@ async def get_album(reference: str, user=Depends(get_current_user)):
         "SELECT COUNT(*) AS n FROM album_photos WHERE album_id = %s", (album["id"],)
     )
     return _album_response(album, int(counts[0]["n"]))
+
+
+@app.get("/albums/{reference}/concert")
+def get_concert_details(reference: uuid.UUID, user=Depends(get_current_user)):
+    album = _album_row(str(reference))
+    if not album or not album.get("concert_date"):
+        raise HTTPException(404, "Concert not found")
+    from library_junk import visibility
+    from search_api import AVAILABLE, JOINS, SELECT_COLUMNS
+
+    junk_sql, junk_params = visibility("default", user.get("user_id"))
+    day = album["concert_date"]
+    related = db_query(
+        f"""
+        WITH bounds AS (
+            SELECT (%s::date::timestamp AT TIME ZONE 'America/Denver') AS start_at,
+                   ((%s::date + 1)::timestamp AT TIME ZONE 'America/Denver') AS end_at
+        ), event AS (
+            SELECT MIN(p.taken_at) AS first_at, MAX(p.taken_at) AS last_at,
+                   AVG(p.latitude) FILTER (WHERE p.longitude IS NOT NULL) AS latitude,
+                   AVG(p.longitude) FILTER (WHERE p.latitude IS NOT NULL) AS longitude
+            FROM album_photos ap JOIN photos p ON p.id = ap.photo_id CROSS JOIN bounds b
+            WHERE ap.album_id = %s AND p.taken_at >= b.start_at AND p.taken_at < b.end_at
+        )
+        SELECT {SELECT_COLUMNS}
+        {JOINS} CROSS JOIN bounds b CROSS JOIN event e
+        WHERE COALESCE(p.taken_at, p.created_at) >= b.start_at
+          AND COALESCE(p.taken_at, p.created_at) < b.end_at AND p.taken_at IS NOT NULL AND {AVAILABLE}
+          AND NOT EXISTS (SELECT 1 FROM album_photos ap WHERE ap.album_id = %s AND ap.photo_id = p.id)
+          AND {junk_sql}
+        ORDER BY COALESCE(abs(p.latitude - e.latitude) < 0.025 AND abs(p.longitude - e.longitude) < 0.03, false) DESC,
+                 GREATEST(e.first_at - p.taken_at, p.taken_at - e.last_at, interval '0'),
+                 p.taken_at, p.id
+        LIMIT 12
+        """,
+        (day, day, str(reference), str(reference), *junk_params),
+    )
+    return {"setlist": album.get("concert_setlist"), "related": related}
 
 
 # ── Share links ──────────────────────────────────────────────────────────────

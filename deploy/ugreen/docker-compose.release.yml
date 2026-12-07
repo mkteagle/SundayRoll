@@ -212,7 +212,7 @@ services:
   # with --auth-only; these services only reuse the resulting cookie. No
   # secret belongs in a compose file, an .env, or a log.
   icloud-michael: &icloud
-    image: boredazfcuk/icloudpd:1.0.1380_06-09-2026
+    image: boredazfcuk/icloudpd:1.0.1385_28-11-2026
     profiles: [icloud]
     entrypoint: /opt/icloudpd/bin/icloudpd
     # The image's healthcheck probes the launcher daemon the entrypoint above
