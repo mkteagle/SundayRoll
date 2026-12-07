@@ -1,12 +1,15 @@
 import json
 import os
 from pathlib import Path
+import struct
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
 from discover_nas_library import source_file, register_batch, save_status
 from library_progress import progress
+from nas_browser import browse, preview
+from PIL import Image
 from storage.local import LocalStorageProvider
 
 
@@ -33,6 +36,21 @@ class DiscoveryTests(unittest.TestCase):
             alias.symlink_to(source)
             self.assertIsNone(source_file(root, source))
             self.assertIsNone(source_file(root, alias))
+
+    def test_photoshop_file_is_discoverable_and_uses_its_composite_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'media'
+            root.mkdir()
+            source = root / 'photo.PSD'
+            # A two-pixel RGB PSD with no layers and an uncompressed composite.
+            header = struct.pack('>4sH6xHIIHH', b'8BPS', 1, 3, 1, 2, 8, 3)
+            sections = struct.pack('>IIIH', 0, 0, 0, 0)
+            source.write_bytes(header + sections + bytes([255, 255, 0, 0, 0, 0]))
+
+            self.assertTrue(source_file(root, source).media_type.startswith('image/'))
+            self.assertEqual(browse(root)['entries'][0]['kind'], 'photo')
+            with Image.open(preview(root, source.name, root.parent / 'cache')) as image:
+                self.assertEqual((image.format, image.size), ('JPEG', (2, 1)))
 
     def test_in_place_original_is_read_only_and_cannot_escape_mount(self):
         with tempfile.TemporaryDirectory() as directory:

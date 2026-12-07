@@ -9,7 +9,7 @@ import threading
 import uuid
 from fastapi import HTTPException
 
-IMAGES = {'.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.heic', '.heif', '.tif', '.tiff', '.bmp', '.avif'}
+IMAGES = {'.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.heic', '.heif', '.tif', '.tiff', '.bmp', '.avif', '.psd'}
 VIDEOS = {'.mp4', '.mov', '.m4v', '.avi', '.wmv', '.mpeg', '.mpg', '.3gp', '.m2ts', '.mkv', '.webm'}
 LOCKS = [threading.Lock() for _ in range(16)]
 VIDEO_RENDERS = threading.BoundedSemaphore(1)
