@@ -1,0 +1,94 @@
+{
+  "date": "2007-05-31",
+  "venue": "The Great Saltair, Magna, Utah",
+  "performances": [
+    {
+      "artist": "The Killers",
+      "source_url": "https://www.setlist.fm/setlist/the-killers/2007/saltair-magna-ut-7bd6a6c4.html",
+      "sets": [
+        {
+          "song": [
+            {
+              "name": "Sam's Town"
+            },
+            {
+              "name": "Enterlude"
+            },
+            {
+              "name": "When You Were Young"
+            },
+            {
+              "name": "Bones"
+            },
+            {
+              "name": "Somebody Told Me"
+            },
+            {
+              "name": "Smile Like You Mean It"
+            },
+            {
+              "name": "Jenny Was a Friend of Mine"
+            },
+            {
+              "name": "Uncle Jonny"
+            },
+            {
+              "name": "This River Is Wild"
+            },
+            {
+              "name": "Read My Mind"
+            },
+            {
+              "name": "On Top"
+            },
+            {
+              "name": "Read My Mind",
+              "info": "Reprise"
+            },
+            {
+              "name": "Bling (Confession of a King)"
+            },
+            {
+              "name": "Mr. Brightside"
+            }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            {
+              "name": "My List",
+              "info": "With Louis XIV"
+            },
+            {
+              "name": "Can't Take My Eyes Off You",
+              "info": "Partial Frankie Valli cover"
+            },
+            {
+              "name": "Shadowplay",
+              "info": "Joy Division cover"
+            },
+            {
+              "name": "For Reasons Unknown"
+            },
+            {
+              "name": "All These Things That I've Done"
+            }
+          ]
+        },
+        {
+          "encore": 2,
+          "song": [
+            {
+              "name": "Exitlude"
+            },
+            {
+              "name": "When You Were Young",
+              "info": "Reprise"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
