@@ -249,7 +249,6 @@ struct AccountManagementView: View {
 
     private func finishDeletion() {
         action = nil
-        PhotoImageDelivery.shared.clear()
         URLCache.shared.removeAllCachedResponses()
         let account = session.currentUser?.id
         session.logout()

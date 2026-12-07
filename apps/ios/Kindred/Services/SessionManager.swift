@@ -318,6 +318,7 @@ final class SessionManager {
     // MARK: - Logout
 
     func logout() {
+        PhotoImageDelivery.shared.clear()
         if isReadOnlyReview { ReviewPhotoStore.shared.removeAll() }
         FlickrUploader.shared.pauseBackup()
         Analytics.stop()
