@@ -5448,30 +5448,49 @@ def get_concert_details(reference: uuid.UUID, user=Depends(get_current_user)):
 
     junk_sql, junk_params = visibility("default", user.get("user_id"))
     day = album["concert_date"]
+    # NAS and Takeout copies can have extra counters or a hash suffix on the original name.
+    original_name = r"regexp_replace(lower(p.original_filename), '(--[0-9a-f]{16}|[[:space:]]*\([0-9]+\))+(?=\.[^.]+$)', '')"
     related = db_query(
         f"""
         WITH bounds AS (
             SELECT (%s::date::timestamp AT TIME ZONE 'America/Denver') AS start_at,
                    ((%s::date + 1)::timestamp AT TIME ZONE 'America/Denver') AS end_at
-        ), event AS (
-            SELECT MIN(p.taken_at) AS first_at, MAX(p.taken_at) AS last_at,
-                   AVG(p.latitude) FILTER (WHERE p.longitude IS NOT NULL) AS latitude,
-                   AVG(p.longitude) FILTER (WHERE p.latitude IS NOT NULL) AS longitude
+        ), album_items AS MATERIALIZED (
+            SELECT p.id, p.taken_at, p.latitude, p.longitude, p.media_kind,
+                   {original_name} AS original_name
             FROM album_photos ap JOIN photos p ON p.id = ap.photo_id CROSS JOIN bounds b
             WHERE ap.album_id = %s AND p.taken_at >= b.start_at AND p.taken_at < b.end_at
+        ), event AS (
+            SELECT MIN(taken_at) AS first_at, MAX(taken_at) AS last_at,
+                   AVG(latitude) FILTER (WHERE longitude IS NOT NULL) AS latitude,
+                   AVG(longitude) FILTER (WHERE latitude IS NOT NULL) AS longitude
+            FROM album_items
+        ), candidates AS (
+            SELECT {SELECT_COLUMNS}, {original_name} AS original_name,
+                   COALESCE(abs(p.latitude - e.latitude) < 0.025 AND abs(p.longitude - e.longitude) < 0.03, false) AS nearby,
+                   GREATEST(e.first_at - p.taken_at, p.taken_at - e.last_at, interval '0') AS time_gap
+            {JOINS} CROSS JOIN bounds b CROSS JOIN event e
+            WHERE COALESCE(p.taken_at, p.created_at) >= b.start_at
+              AND COALESCE(p.taken_at, p.created_at) < b.end_at AND p.taken_at IS NOT NULL AND {AVAILABLE}
+              AND NOT EXISTS (SELECT 1 FROM album_items a WHERE a.id = p.id)
+              AND {junk_sql}
+        ), unique_candidates AS (
+            SELECT DISTINCT ON (media_kind, COALESCE(original_name, photo_id), date_trunc('second', date_taken)) c.*
+            FROM candidates c
+            WHERE NOT EXISTS (
+                SELECT 1 FROM album_items a WHERE a.media_kind = c.media_kind
+                  AND a.original_name = c.original_name
+                  AND date_trunc('second', a.taken_at) = date_trunc('second', c.date_taken)
+            )
+            ORDER BY media_kind, COALESCE(original_name, photo_id), date_trunc('second', date_taken),
+                     nearby DESC, time_gap, photo_id
         )
-        SELECT {SELECT_COLUMNS}
-        {JOINS} CROSS JOIN bounds b CROSS JOIN event e
-        WHERE COALESCE(p.taken_at, p.created_at) >= b.start_at
-          AND COALESCE(p.taken_at, p.created_at) < b.end_at AND p.taken_at IS NOT NULL AND {AVAILABLE}
-          AND NOT EXISTS (SELECT 1 FROM album_photos ap WHERE ap.album_id = %s AND ap.photo_id = p.id)
-          AND {junk_sql}
-        ORDER BY COALESCE(abs(p.latitude - e.latitude) < 0.025 AND abs(p.longitude - e.longitude) < 0.03, false) DESC,
-                 GREATEST(e.first_at - p.taken_at, p.taken_at - e.last_at, interval '0'),
-                 p.taken_at, p.id
+        SELECT photo_id, photo_title, date_taken, media_kind, duration_seconds, flickr_url
+        FROM unique_candidates
+        ORDER BY nearby DESC, time_gap, date_taken, photo_id
         LIMIT 12
         """,
-        (day, day, str(reference), str(reference), *junk_params),
+        (day, day, str(reference), *junk_params),
     )
     return {"setlist": album.get("concert_setlist"), "related": related}
 
