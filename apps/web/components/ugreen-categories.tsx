@@ -26,6 +26,7 @@ interface CategoryPhoto {
 export interface UgreenPhotoPage {
   photos: CategoryPhoto[];
   next_cursor: string | null;
+  count?: number;
 }
 
 async function loadCategories<T>(path: string, signal: AbortSignal, error: string): Promise<T> {
@@ -127,7 +128,11 @@ export function UgreenPhotoGallery({ endpoint, photoAction }: {
     return () => observer.disconnect();
   }, [fetchNextPage, hasNextPage, isError, isFetching]);
 
+  const count = data?.pages[0]?.count;
   return <>
+    {count !== undefined && <p className="kx-cardmeta" role="status">
+      {fmt.format(count)} {count === 1 ? "photo" : "photos"}
+    </p>}
     {isPending && <KxSkeletonGrid count={12} tile={150} />}
     <div className="kx-daygrid" style={{ ["--tile" as string]: "150px" }}>
       {photos.map(photo => {

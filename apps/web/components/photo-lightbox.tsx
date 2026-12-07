@@ -21,6 +21,7 @@ import { BACKEND, fmt } from "@/lib/constants";
 import { useFavorites } from "@/components/kx/favorites";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { loadedThumbnail, prefetchImage, setViewerImagePending, viewerImageUrl } from "@/lib/image-delivery";
+import { constrainPhotoView, FIT_PHOTO_VIEW, stepPhotoZoom, wheelPhotoView, type PhotoFrame } from "@/lib/photo-view";
 import { ChevronLeftIcon, CloseIcon, HeartIcon } from "@/components/kx/icons";
 
 const VideoGifDialog = lazy(() => import("./video-gif-dialog"));
@@ -199,6 +200,19 @@ export function LightboxProvider({ children }: { children: React.ReactNode }) {
 
 /* ── Lightbox Overlay ───────────────────────────────────────────────── */
 
+function measurePhotoFrame(stage: HTMLDivElement): PhotoFrame | null {
+  const photo = stage.querySelector<HTMLImageElement>(".lb-main-image.is-loaded")
+    ?? stage.querySelector<HTMLImageElement>(".lb-placeholder");
+  if (!photo?.naturalWidth || !photo.naturalHeight || !stage.parentElement) return null;
+  const fit = Math.min(stage.clientWidth / photo.naturalWidth, stage.clientHeight / photo.naturalHeight);
+  return {
+    width: stage.parentElement.clientWidth,
+    height: stage.parentElement.clientHeight,
+    photoWidth: photo.naturalWidth * fit,
+    photoHeight: photo.naturalHeight * fit,
+  };
+}
+
 function PhotoLightboxOverlay({
   photoId,
   photos,
@@ -216,10 +230,13 @@ function PhotoLightboxOverlay({
   const { isFavorite, toggle: toggleFavorite } = useFavorites();
   const favorited = isFavorite(photoId);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [photoView, setPhotoView] = useState(FIT_PHOTO_VIEW);
+  const { zoom } = photoView;
+  const zoomed = zoom > 1;
   const [dragging, setDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const photoStageRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ id: number; x: number; y: number; startX: number; startY: number; frame: PhotoFrame | null } | null>(null);
+  const suppressPhotoClick = useRef(false);
   const [mediaResult, setMediaResult] = useState<{ url: string; loaded: boolean }>();
   const [detailResult, setDetailResult] = useState<{ photoId: string; loaded: boolean }>();
   const [retry, setRetry] = useState<{ photoId: string; attempt: number }>();
@@ -310,8 +327,10 @@ function PhotoLightboxOverlay({
 
   // Reset state on photo change
   useEffect(() => {
-    setZoom(1);
-    setPanOffset({ x: 0, y: 0 });
+    setPhotoView(FIT_PHOTO_VIEW);
+    dragRef.current = null;
+    suppressPhotoClick.current = false;
+    setDragging(false);
     setRetry(undefined);
     setDetailResult(undefined);
     setMoreOpen(false);
@@ -342,7 +361,7 @@ function PhotoLightboxOverlay({
   // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (gifEditor) return;
+      if (gifEditor || e.metaKey || e.ctrlKey || e.altKey) return;
       // Don't capture if a popover input is focused
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
@@ -355,18 +374,17 @@ function PhotoLightboxOverlay({
           break;
         case "+":
         case "=":
+          if (isVideo) break;
           e.preventDefault();
-          setZoom((z) => (z >= 4 ? 1 : z * 2));
-          setPanOffset({ x: 0, y: 0 });
+          setPhotoView(view => ({ ...FIT_PHOTO_VIEW, zoom: stepPhotoZoom(view.zoom) }));
           break;
         case "-":
+          if (isVideo) break;
           e.preventDefault();
-          setZoom((z) => (z <= 1 ? 1 : z / 2));
-          setPanOffset({ x: 0, y: 0 });
+          setPhotoView(view => ({ ...FIT_PHOTO_VIEW, zoom: Math.max(1, view.zoom / 2) }));
           break;
         case "0":
-          setZoom(1);
-          setPanOffset({ x: 0, y: 0 });
+          if (!isVideo) setPhotoView(FIT_PHOTO_VIEW);
           break;
         case "i":
           setInfoOpen((v) => !v);
@@ -375,80 +393,67 @@ function PhotoLightboxOverlay({
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [onGoTo, index, hasPrev, hasNext, gifEditor]);
+  }, [onGoTo, index, hasPrev, hasNext, gifEditor, isVideo]);
 
-  // Zoom on click
-  const handleImageClick = useCallback(() => {
-    if (dragging) return;
-    setZoom((z) => {
-      const next = z >= 4 ? 1 : z * 2;
-      if (next === 1) setPanOffset({ x: 0, y: 0 });
-      return next;
-    });
-  }, [dragging]);
+  useEffect(() => {
+    const stage = photoStageRef.current;
+    if (!stage || isVideo) return;
 
-  // Zoom on scroll wheel
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    if (e.deltaY < 0) {
-      setZoom((z) => Math.min(4, z * 1.25));
-    } else {
-      setZoom((z) => {
-        const next = Math.max(1, z / 1.25);
-        if (next <= 1) setPanOffset({ x: 0, y: 0 });
-        return next;
-      });
+    const handleWheel = (event: WheelEvent) => {
+      if ((!event.ctrlKey && !zoomed) || dragRef.current) return;
+      const frame = measurePhotoFrame(stage);
+      if (!frame) return;
+      event.preventDefault();
+      const bounds = stage.getBoundingClientRect();
+      const anchor = {
+        x: event.clientX - (bounds.left + bounds.width / 2),
+        y: event.clientY - (bounds.top + bounds.height / 2),
+      };
+      setPhotoView(view => wheelPhotoView(view, event, frame, anchor));
+    };
+
+    stage.addEventListener("wheel", handleWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", handleWheel);
+  }, [isVideo, zoomed]);
+
+  function handlePhotoClick() {
+    if (suppressPhotoClick.current) {
+      suppressPhotoClick.current = false;
+      return;
     }
-  }, []);
+    setPhotoView(view => ({ ...FIT_PHOTO_VIEW, zoom: stepPhotoZoom(view.zoom) }));
+  }
 
-  // Pan when zoomed
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      if (zoom <= 1) return;
-      e.preventDefault();
-      setDragging(true);
-      setDragStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
-    },
-    [zoom, panOffset]
-  );
+  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressPhotoClick.current = false;
+    dragRef.current = {
+      id: event.pointerId, x: photoView.x, y: photoView.y,
+      startX: event.clientX, startY: event.clientY,
+      frame: zoomed ? measurePhotoFrame(event.currentTarget) : null,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (!dragging) return;
-      setPanOffset({
-        x: e.clientX - dragStart.x,
-        y: e.clientY - dragStart.y,
-      });
-    },
-    [dragging, dragStart]
-  );
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!suppressPhotoClick.current) {
+      if (Math.hypot(dx, dy) < 4) return;
+      suppressPhotoClick.current = true;
+      if (drag.frame) setDragging(true);
+    }
+    const frame = drag.frame;
+    if (frame) setPhotoView(view => constrainPhotoView({ zoom: view.zoom, x: drag.x + dx, y: drag.y + dy }, frame));
+  }
 
-  const handleMouseUp = useCallback(() => {
+  function endPointerDrag(event: React.PointerEvent<HTMLDivElement>) {
+    if (dragRef.current?.id !== event.pointerId) return;
+    dragRef.current = null;
     setDragging(false);
-  }, []);
-
-  // Touch pan support
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent) => {
-      if (zoom <= 1) return;
-      const t = e.touches[0];
-      touchStartRef.current = { x: t.clientX - panOffset.x, y: t.clientY - panOffset.y };
-    },
-    [zoom, panOffset]
-  );
-
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent) => {
-      if (!touchStartRef.current || zoom <= 1) return;
-      e.preventDefault();
-      const t = e.touches[0];
-      setPanOffset({
-        x: t.clientX - touchStartRef.current.x,
-        y: t.clientY - touchStartRef.current.y,
-      });
-    },
-    [zoom]
-  );
+  }
 
   // Download handler
   const handleDownload = useCallback(() => {
@@ -495,8 +500,7 @@ function PhotoLightboxOverlay({
   }, [detections]);
 
   const photoTransform = {
-    transform: `scale(${zoom}) translate(${panOffset.x / zoom}px, ${panOffset.y / zoom}px)`,
-    transition: dragging ? "none" : "transform 0.2s ease",
+    transform: `translate(${photoView.x}px, ${photoView.y}px) scale(${zoom})`,
   };
 
   useEffect(() => {
@@ -527,8 +531,6 @@ function PhotoLightboxOverlay({
         }
         onClose();
       }}
-      onMouseUp={handleMouseUp}
-      onMouseMove={handleMouseMove}
     >
       <header className="lb-topbar">
         <button className="lb-close" onClick={onClose} aria-label="Close" title="Back to library">
@@ -682,14 +684,7 @@ function PhotoLightboxOverlay({
           )}
 
           {/* ── Main image ──────────────────────────────────────── */}
-          <div
-            className="lb-image-area"
-            onWheel={handleWheel}
-            onMouseDown={handleMouseDown}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            style={isVideo ? undefined : { cursor: zoom > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in" }}
-          >
+          <div className="lb-image-area">
             {/* Video: a real player, with zoom and pan deliberately left out —
                 they fight the transport controls and mean nothing for playback. */}
             {isVideo && (
@@ -710,7 +705,17 @@ function PhotoLightboxOverlay({
             )}
 
             {!isVideo && (
-              <div className="lb-photo-stage">
+              <div
+                ref={photoStageRef}
+                className={`lb-photo-stage${zoomed ? " is-zoomed" : ""}`}
+                onClick={handlePhotoClick}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={endPointerDrag}
+                onPointerCancel={endPointerDrag}
+                onLostPointerCapture={endPointerDrag}
+                style={{ cursor: zoomed ? (dragging ? "grabbing" : "grab") : "zoom-in" }}
+              >
                 {!imageLoaded && cachedThumb && (
                   <img src={cachedThumb} alt="" className="lb-placeholder" referrerPolicy="no-referrer" draggable={false} style={photoTransform} />
                 )}
@@ -724,7 +729,6 @@ function PhotoLightboxOverlay({
                     className={`lb-main-image ${imageLoaded && !detailLoaded ? "is-loaded" : ""}`}
                     onLoad={() => setMediaResult({ url: requestUrl, loaded: true })}
                     onError={() => setMediaResult({ url: requestUrl, loaded: false })}
-                    onClick={handleImageClick}
                     draggable={false}
                     style={photoTransform}
                   />
@@ -740,7 +744,6 @@ function PhotoLightboxOverlay({
                     className={`lb-main-image ${detailLoaded ? "is-loaded" : ""}`}
                     onLoad={() => setDetailResult({ photoId, loaded: true })}
                     onError={() => setDetailResult({ photoId, loaded: false })}
-                    onClick={handleImageClick}
                     draggable={false}
                     style={photoTransform}
                   />
@@ -760,10 +763,10 @@ function PhotoLightboxOverlay({
             </div>}
 
             {/* Zoom indicator */}
-            {zoom > 1 && (
-              <div className="lb-zoom-chip">
-                {zoom.toFixed(1)}x &middot; click to reset
-              </div>
+            {zoomed && !isVideo && (
+              <button type="button" className="lb-zoom-chip" onClick={() => setPhotoView(FIT_PHOTO_VIEW)}>
+                {zoom.toFixed(1)}× · Reset zoom
+              </button>
             )}
           </div>
 

@@ -5,7 +5,7 @@ import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from
 import { useRouter } from "next/navigation";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
-import { SearchIcon } from "@/components/kx/icons";
+import { ChevronLeftIcon, SearchIcon } from "@/components/kx/icons";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { UgreenPhotoGallery, ugreenPhotoGalleryKey, type UgreenPhotoPage } from "@/components/ugreen-categories";
@@ -52,20 +52,32 @@ function PeopleAlbum({ album, onBack }: { album: Person; onBack: () => void }) {
       setLastRemoved(remove ? photoId : null);
       void queryClient.invalidateQueries({ queryKey: to, exact: true });
       void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["ugreen-photo-gallery"],
+        predicate: ({ queryKey }) => typeof queryKey[1] === "string" && queryKey[1].startsWith("/together?"),
+      });
     },
   });
 
   return <>
-    <div className="kx-chiprow">
-      <button className="kx-chip" onClick={onBack}>Back to people</button>
-      <span className="kx-cardmeta">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</span>
-      {isAdmin && <>
-        <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
-          onClick={() => setMode(mode === "correct" ? "browse" : "correct")}>Correct matches</button>
-        <button className={`kx-chip${viewingRemoved ? " is-active" : ""}`} aria-pressed={viewingRemoved}
-          onClick={() => setMode(viewingRemoved ? "browse" : "removed")}>Removed photos</button>
-      </>}
-    </div>
+    <header className="kx-people-album-header">
+      <button className="kx-people-album-back" type="button" onClick={onBack}>
+        <ChevronLeftIcon size={16} />
+        Back to people
+      </button>
+      <div className="kx-people-album-heading">
+        <div className="kx-pagehead-copy">
+          <h1 className="kx-title">{album.display_name || "Unnamed person"}</h1>
+          <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>
+        </div>
+        {isAdmin && <div className="kx-people-album-actions" role="group" aria-label="Manage album matches">
+          <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
+            onClick={() => setMode(mode === "correct" ? "browse" : "correct")}>Correct matches</button>
+          <button className={`kx-chip${viewingRemoved ? " is-active" : ""}`} aria-pressed={viewingRemoved}
+            onClick={() => setMode(viewingRemoved ? "browse" : "removed")}>Removed photos</button>
+        </div>}
+      </div>
+    </header>
     {lastRemoved && !viewingRemoved && <div className="kx-chiprow" role="status">
       <span>Photo removed from this album.</span>
       <button className="kx-chip" disabled={correction.isPending}
@@ -126,18 +138,18 @@ export function UgreenPeople() {
   }, [album, fetchNextPage, hasNextPage, isError, isFetching]);
 
   return <main className="kx-page kx-people-page" ref={page}>
-    <div className="kx-pagehead">
-      <h1 className="kx-title">{album ? album.display_name || "Unnamed person" : "People"}</h1>
-      {!album && <div className="kx-pagehead-pills">
-        <label className="kx-people-search">
-          <SearchIcon size={20} />
-          <input aria-label="Find a person" placeholder="Find a person" maxLength={120} value={input}
-            onChange={event => { setInput(event.target.value); setNameState("named"); }} />
-        </label>
-        <button className="kx-button" onClick={() => router.push("/people?source=kindred")}>Kindred groups</button>
-      </div>}
-    </div>
     {album ? <PeopleAlbum key={album.album_id} album={album} onBack={() => setAlbum(null)} /> : <>
+      <div className="kx-pagehead">
+        <h1 className="kx-title">People</h1>
+        <div className="kx-pagehead-pills">
+          <label className="kx-people-search">
+            <SearchIcon size={20} />
+            <input aria-label="Find a person" placeholder="Find a person" maxLength={120} value={input}
+              onChange={event => { setInput(event.target.value); setNameState("named"); }} />
+          </label>
+          <button className="kx-button" onClick={() => router.push("/people?source=kindred")}>Kindred groups</button>
+        </div>
+      </div>
       <div className="kx-chiprow kx-people-tabs" role="group" aria-label="People by name">
         <button className={`kx-chip${nameState === "named" ? " is-active" : ""}`} aria-pressed={nameState === "named"}
           onClick={() => setNameState("named")}>Named</button>

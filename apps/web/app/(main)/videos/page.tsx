@@ -7,6 +7,7 @@ import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { PlayIcon } from "@/components/kx/icons";
 import { useLibraryCounts } from "@/components/kx/use-library";
 import { KxPeoplePicker } from "@/components/kx/people-picker";
+import { useNamedPeople } from "@/components/kx/use-people";
 import { formatDuration, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
 import { KxEmpty, KxEmptyResults, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 
@@ -44,6 +45,7 @@ export default function VideosPage() {
   const sentinel = useRef<HTMLDivElement>(null);
   const { openLightbox } = useLightbox();
   const { data: counts } = useLibraryCounts();
+  const { data: namedPeople } = useNamedPeople();
 
   const personIds = useMemo(() => Array.from(people), [people]);
   const byPerson = personIds.length > 0;
@@ -187,7 +189,7 @@ export default function VideosPage() {
           </button>
         ))}
 
-        <KxPeoplePicker selected={people} onChange={setPeople} />
+        <KxPeoplePicker people={namedPeople ?? []} selected={people} onChange={setPeople} />
 
         {/* Per-member playback tracking is out of scope for this release. The
             dashed, inert chip is how the app already treats a future filter —

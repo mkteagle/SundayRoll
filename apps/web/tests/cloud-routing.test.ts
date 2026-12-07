@@ -5,6 +5,7 @@ import { catalogRequest, isR2ThumbnailRedirect } from "../lib/backend-url";
 test("catalog routing sends account, library, and quick search requests to Vercel", () => {
   assert.equal(catalogRequest("POST", "auth/social/exchange", new URLSearchParams()), true);
   assert.equal(catalogRequest("GET", "library/photos", new URLSearchParams()), true);
+  assert.equal(catalogRequest("GET", "ugreen/together", new URLSearchParams()), true);
   assert.equal(catalogRequest("GET", "library/junk-settings", new URLSearchParams()), true);
   assert.equal(catalogRequest("PATCH", "library/junk-settings", new URLSearchParams()), true);
   assert.equal(catalogRequest("PUT", "photos/321/keep-in-library", new URLSearchParams()), true);

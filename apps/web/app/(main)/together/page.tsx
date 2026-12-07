@@ -2,13 +2,14 @@
 
 import { OptimizedPhoto } from "@/components/optimized-photo";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxPeoplePicker } from "@/components/kx/people-picker";
-import { useNamedPeople } from "@/components/kx/use-people";
+import { useNamedPeople, useUgreenNamedPeople } from "@/components/kx/use-people";
+import { UgreenPhotoGallery } from "@/components/ugreen-categories";
 import { KxEmpty, KxEmptyResults, KxErrorBanner, KxSkeletonGrid } from "@/components/kx/states";
 import { tileSpan } from "@/components/kx/photos";
 import { photoThumb } from "@/lib/photo-url";
@@ -42,33 +43,35 @@ export default function TogetherPage() {
  * is a valid question too — it is the same pile, just larger.
  */
 function TogetherScreen() {
-  const searchParams = useSearchParams();
+  // Existing links from Kindred groups carry detection-cluster IDs.
+  const legacySelection = useSearchParams().get("people");
+  return <TogetherSelection key={legacySelection} legacySelection={legacySelection} />;
+}
+
+function TogetherSelection({ legacySelection }: { legacySelection: string | null }) {
   const { openLightbox } = useLightbox();
-  const { data: people } = useNamedPeople();
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const legacy = Boolean(legacySelection);
+  const kindredPeople = useNamedPeople("people", legacy);
+  const ugreenPeople = useUgreenNamedPeople(!legacy);
+  const peopleQuery = legacy ? kindredPeople : ugreenPeople;
+  const people = peopleQuery.data ?? [];
+  const [selected, setSelected] = useState(() => new Set(legacySelection?.split(",").filter(Boolean)));
 
-  // Arriving from a person's page with them already chosen.
-  useEffect(() => {
-    const param = searchParams.get("people");
-    if (param) setSelected(new Set(param.split(",").filter(Boolean)));
-  }, [searchParams]);
-
-  const ids = useMemo(() => Array.from(selected), [selected]);
-  const chosen = useMemo(
-    () => (people ?? []).filter((person) => selected.has(person.id)),
-    [people, selected],
-  );
+  const ids = useMemo(() => [...selected].sort(), [selected]);
+  const chosen = people.filter((person) => selected.has(person.id));
+  const togetherParams = new URLSearchParams(ids.map(id => ["album_id", id]));
 
   const { data, error, isPending, refetch } = useQuery<TogetherResponse>({
     queryKey: ["kx-together", ids.join(",")],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await fetch(
         `${BACKEND}/photos/together?people=${encodeURIComponent(ids.join(","))}&limit=200`,
+        { signal },
       );
       if (!response.ok) throw new Error("Those photos could not be loaded.");
       return response.json();
     },
-    enabled: ids.length > 0,
+    enabled: legacy && ids.length > 0,
     staleTime: 60 * 1000,
   });
 
@@ -117,34 +120,38 @@ function TogetherScreen() {
           </button>
         ))}
 
-        <KxPeoplePicker selected={selected} onChange={setSelected} label="Add someone" />
+        {peopleQuery.data && <KxPeoplePicker people={people} selected={selected} onChange={setSelected} label="Add someone" />}
 
         {/* TODO: "first in 2019" needs the earliest date in the intersection.
             /photos/together returns no dates on its rows, so only the count is
             stated. A `first_seen` field on the response would complete it. */}
-        {ids.length > 0 && data && (
+        {legacy && ids.length > 0 && data && (
           <span className="kx-cardmeta tail">
             {fmt.format(data.count)} {data.count === 1 ? "photo" : "photos"} together
           </span>
         )}
       </div>
 
-      {ids.length === 0 && (
+      {peopleQuery.isError && <KxErrorBanner detail="People could not be loaded." onRetry={() => void peopleQuery.refetch()} />}
+      {ids.length === 0 && peopleQuery.isPending && <KxSkeletonGrid count={9} />}
+      {ids.length === 0 && peopleQuery.data && (
         <KxEmpty
           title="Nobody picked yet."
           body="Choose one person to see everything they are in, or two to see only where they overlap."
         />
       )}
 
-      {ids.length > 0 && error && (
+      {!legacy && ids.length > 0 && <UgreenPhotoGallery endpoint={`/together?${togetherParams}`} />}
+
+      {legacy && ids.length > 0 && error && (
         <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />
       )}
-      {ids.length > 0 && !error && isPending && <KxSkeletonGrid count={9} />}
-      {ids.length > 0 && !error && !isPending && photos.length === 0 && (
+      {legacy && ids.length > 0 && !error && isPending && <KxSkeletonGrid count={9} />}
+      {legacy && ids.length > 0 && !error && !isPending && photos.length === 0 && (
         <KxEmptyResults onClear={() => setSelected(new Set())} />
       )}
 
-      {photos.length > 0 && (
+      {legacy && photos.length > 0 && (
         <div className="kx-daygrid">
           {photos.map((photo, index) => (
             <button

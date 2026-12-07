@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fmt } from "@/lib/constants";
 import { ChevronDownIcon } from "./icons";
-import { useNamedPeople } from "./use-people";
+import type { NamedPerson } from "./use-people";
 
 /**
  * The "With Junie" chip and its popover. Same facet as search's Who filter,
@@ -14,15 +14,16 @@ import { useNamedPeople } from "./use-people";
  * question /together answers.
  */
 export function KxPeoplePicker({
+  people,
   selected,
   onChange,
   label = "Who is in it",
 }: {
+  people: readonly NamedPerson[];
   selected: ReadonlySet<string>;
   onChange: (next: Set<string>) => void;
   label?: string;
 }) {
-  const { data: people } = useNamedPeople();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
 
@@ -45,7 +46,7 @@ export function KxPeoplePicker({
     };
   }, [open]);
 
-  const chosen = (people ?? []).filter((person) => selected.has(person.id));
+  const chosen = people.filter((person) => selected.has(person.id));
 
   // One name reads as a name; more than one reads as a count.
   const chipLabel =
@@ -82,10 +83,10 @@ export function KxPeoplePicker({
           <span className="kx-field-label" style={{ padding: "8px 10px 6px" }}>
             {label}
           </span>
-          {(people ?? []).length === 0 && (
+          {people.length === 0 && (
             <span className="kx-menu-note">Nobody has a name yet. Name someone on People.</span>
           )}
-          {(people ?? []).map((person) => {
+          {people.map((person) => {
             const on = selected.has(person.id);
             return (
               <button

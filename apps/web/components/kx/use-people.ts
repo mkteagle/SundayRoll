@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { BACKEND } from "@/lib/constants";
+import { thumbUrl } from "./photos";
 
 /** A named cluster, as the people facets want it. */
 export interface NamedPerson {
@@ -28,9 +29,10 @@ interface NamedClusterRow {
  * Everyone with a name, for the facets that offer people as chips. Cheap,
  * cached for the session, and unrelated to whatever query is running.
  */
-export function useNamedPeople(category = "people") {
+export function useNamedPeople(category = "people", enabled = true) {
   return useQuery<NamedPerson[]>({
     queryKey: ["kx-named-people", category],
+    enabled,
     queryFn: async () => {
       const response = await fetch(`${BACKEND}/clusters/named?category=${category}`);
       if (!response.ok) return [];
@@ -46,5 +48,46 @@ export function useNamedPeople(category = "people") {
         .filter((person) => person.id && person.label);
     },
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+interface UgreenNamedPeoplePage {
+  albums: {
+    album_id: string;
+    display_name: string | null;
+    cover_photo_id: string | null;
+    cover_media_kind: "photo" | "video" | null;
+  }[];
+  next_offset: number | null;
+}
+
+export function useUgreenNamedPeople(enabled: boolean) {
+  return useQuery<NamedPerson[]>({
+    queryKey: ["ugreen-people", "picker"],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const people: NamedPerson[] = [];
+      let offset: number | null = 0;
+      while (offset !== null) {
+        const response = await fetch(`${BACKEND}/ugreen/people?name_state=named&limit=96&offset=${offset}`, { signal });
+        if (!response.ok) throw new Error("People could not be loaded.");
+        const page: UgreenNamedPeoplePage = await response.json();
+        for (const album of page.albums) {
+          if (!album.display_name) continue;
+          people.push({
+            id: album.album_id,
+            label: album.display_name,
+            category: "people",
+            avatar: album.cover_photo_id ? thumbUrl({
+              photo_id: album.cover_photo_id,
+              media_kind: album.cover_media_kind ?? "photo",
+            }) : null,
+          });
+        }
+        offset = page.next_offset;
+      }
+      return people;
+    },
+    staleTime: 60_000,
   });
 }

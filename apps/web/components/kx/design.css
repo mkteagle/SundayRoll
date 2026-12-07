@@ -437,6 +437,31 @@ body:has(.kx-shell) { overflow:hidden; }
 
 .kx-people-page .kx-pagehead { align-items:center; margin-bottom:16px; }
 .kx-people-page .kx-pagehead-pills { flex-wrap:nowrap; align-items:center; }
+.kx-people-album-header { margin-bottom:20px; }
+.kx-people-album-back {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  min-height:36px;
+  padding:0;
+  margin-bottom:4px;
+  border:0;
+  background:none;
+  color:var(--ink-2);
+  font:600 13px var(--body);
+  cursor:pointer;
+}
+.kx-people-album-back:hover { color:var(--ink); }
+.kx-people-album-heading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px 24px;
+}
+.kx-people-album-heading .kx-title { margin:0; overflow-wrap:anywhere; }
+.kx-people-album-count { margin:4px 0 0; color:var(--ink-3); font:13px/1.5 var(--body); }
+.kx-people-album-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .kx-people-search {
   display:flex;
   align-items:center;
@@ -888,6 +913,7 @@ body:has(.kx-shell) { overflow:hidden; }
   .kx-people-page .kx-personcard-name { font-size:14px; }
   .kx-people-page .kx-personcard-count { font-size:12px; }
   .kx-people-page .kx-pagehead-pills { margin-left:0; width:100%; }
+  .kx-people-album-back { min-height:44px; }
   .kx-people-search { flex:1; }
   .kx-manage-head { align-items:stretch; flex-direction:column; }
   .kx-manage-head .kx-people-search { flex:none; width:100%; }
