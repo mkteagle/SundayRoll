@@ -2,14 +2,17 @@
 
 import { OptimizedPhoto } from "@/components/optimized-photo";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import { photoThumb } from "@/lib/photo-url";
-import { MusicalEventsBrowser } from "@/components/kx/concerts-browser";
+import { EventAlbumsBrowser } from "@/components/kx/event-albums-browser";
+import { eventCategories, eventCategoryURL, type EventCategory } from "@/components/kx/album-card";
+import { EventPagination, EVENT_PAGE_SIZE } from "@/components/kx/event-pagination";
 
 interface EventPhoto {
   photo_id: string;
@@ -188,42 +191,81 @@ function EventCard({ event }: { event: LibraryEvent }) {
   );
 }
 
-export default function EventsPage() {
+function OtherEvents() {
+  const [filter, setFilter] = useState("");
+  const search = useDeferredValue(filter.trim());
+  const [page, setPage] = useState(0);
   const { data, error, isPending, refetch } = useQuery<EventsResponse>({
-    queryKey: ["kx-events"],
-    queryFn: async () => {
-      const response = await fetch(`${BACKEND}/events`);
+    queryKey: ["kx-events", search, page],
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({ search, limit: String(EVENT_PAGE_SIZE), offset: String(page * EVENT_PAGE_SIZE) });
+      const response = await fetch(`${BACKEND}/events?${params}`, { signal });
       if (!response.ok) throw new Error("Your events could not be loaded.");
       return response.json();
     },
     staleTime: 5 * 60 * 1000,
   });
 
-  const events = data?.events ?? [];
+  const hasFullList = data?.events.length === data?.count;
+  const fullMatches = hasFullList ? data?.events.filter(event =>
+    [event.custom_name, event.name].some(name => name?.toLocaleLowerCase().includes(search.toLocaleLowerCase()))) : undefined;
+  const events = fullMatches?.slice(page * EVENT_PAGE_SIZE, (page + 1) * EVENT_PAGE_SIZE) ?? data?.events ?? [];
+  const count = fullMatches?.length ?? data?.count ?? 0;
 
   return (
-    <main className="kx-page">
-      <h1 className="kx-title">Events</h1>
-      <MusicalEventsBrowser />
-
-      {(events.length > 0 || isPending || error) && <h2>Other events</h2>}
-      {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}
+    <>
+      <div className="kx-date-filter">
+        <label>Find an event<input className="kx-input" type="search" maxLength={160} value={filter}
+          onChange={event => { setFilter(event.target.value); setPage(0); }} /></label>
+      </div>
+      {error && <KxErrorBanner detail={error.message} onRetry={() => void refetch()} />}
       {!error && isPending && <KxSkeletonCards count={6} minWidth={320} height={260} />}
       {!error && !isPending && events.length === 0 && (
         <KxEmpty
-          title="No other events yet."
-          body="Days group themselves once photos carry the time they were taken. The next sync will fill this in."
-          action={{ label: "Browse the library", href: "/gallery", primary: true }}
+          title={search ? "No events match this search." : "No other events on this page."}
+          body={search ? "Try a different name or date." : "Browse a category or open the library to find more photos."}
+          action={page ? undefined : { label: "Browse the library", href: "/gallery", primary: true }}
         />
       )}
-
       {events.length > 0 && (
         <div className="kx-eventgrid">
           {events.map((event, index) => (
-            <EventCard key={`${event.event_key || event.name}-${index}`} event={event} />
+            <EventCard key={event.event_key || `${event.name}-${index}`} event={event} />
           ))}
         </div>
       )}
+      {data && <EventPagination page={page} count={Math.max(count, page * EVENT_PAGE_SIZE + 1)} onChange={setPage} />}
+    </>
+  );
+}
+
+function EventCategories() {
+  const search = useSearchParams();
+  const router = useRouter();
+  const requested = search.get("category");
+  const category = requested && Object.hasOwn(eventCategories, requested) ? requested as EventCategory : "concerts";
+
+  return (
+    <>
+      <div className="kx-date-filter">
+        <label>Categories
+          <select className="kx-input" value={category} onChange={event => router.push(eventCategoryURL(event.target.value))}>
+            {Object.entries(eventCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      {category === "other-events" ? <OtherEvents /> : <EventAlbumsBrowser key={category} category={category} />}
+    </>
+  );
+}
+
+export default function EventsPage() {
+  return (
+    <main className="kx-page">
+      <h1 className="kx-title">Events</h1>
+      <Suspense fallback={<p role="status">Opening events…</p>}>
+        <EventCategories />
+      </Suspense>
     </main>
   );
 }

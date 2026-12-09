@@ -17,10 +17,13 @@ final class GalleryViewModel {
         /// Everything matching one cluster, answered by /search with facets.
         case cluster(id: String, category: String)
         case album(id: String)
+        case category(label: String)
+        case collection([LibraryPhoto])
     }
 
     var source: Source = .library
     var media: MediaFilter = .all
+    var professional = false
     var minDuration: Double?
     var dateFrom: String?
     var dateTo: String?
@@ -89,10 +92,14 @@ final class GalleryViewModel {
         cursor = nil
         hasMore = true
         isLoading = true
+        isLoadingMore = false
+        error = nil
         photos = []
         days = []
-        await fetchPage(replacing: true)
-        isLoading = false
+        let token = UUID()
+        loadToken = token
+        await fetchPage(replacing: true, token: token)
+        if loadToken == token { isLoading = false }
     }
 
     func loadMoreIfNeeded(currentItem: LibraryPhoto) async {
@@ -101,23 +108,23 @@ final class GalleryViewModel {
         guard let index = photos.firstIndex(of: currentItem),
               index >= photos.count - 12 else { return }
         isLoadingMore = true
-        await fetchPage(replacing: false)
-        isLoadingMore = false
-    }
-
-    private func fetchPage(replacing: Bool) async {
         let token = UUID()
         loadToken = token
+        await fetchPage(replacing: false, token: token)
+        if loadToken == token { isLoadingMore = false }
+    }
+
+    private func fetchPage(replacing: Bool, token: UUID) async {
         do {
             let page = try await requestPage()
-            guard loadToken == token else { return }
+            guard loadToken == token, !Task.isCancelled else { return }
             photos = replacing ? page.photos : photos + page.photos
             days = PhotoDay.group(photos)
             cursor = page.next_cursor
             hasMore = page.next_cursor != nil
             error = nil
         } catch {
-            guard loadToken == token else { return }
+            guard loadToken == token, !Task.isCancelled else { return }
             self.error = error.localizedDescription
             hasMore = false
         }
@@ -133,7 +140,9 @@ final class GalleryViewModel {
             case .favorites:
                 return DemoDataProvider.shared.favoritesPage(media: media)
             case .album(let id):
-                return DemoDataProvider.shared.albumPage(id: id, media: media)
+                return DemoDataProvider.shared.albumPage(id: id, media: media, professional: professional)
+            case .collection(let photos):
+                return LibraryPage(photos: photos, next_cursor: nil)
             default:
                 return DemoDataProvider.shared.libraryPage(media: media)
             }
@@ -158,8 +167,12 @@ final class GalleryViewModel {
             return LibraryPage(
                 photos: response.results.map(\.asLibraryPhoto), next_cursor: nil
             )
+        case .collection(let photos):
+            return LibraryPage(photos: photos, next_cursor: nil)
+        case .category(let label):
+            return try await APIClient.shared.libraryCategoryPhotos(label: label, cursor: cursor)
         case .album(let id):
-            return try await APIClient.shared.libraryPhotos(media: media, cursor: cursor, albumID: id)
+            return try await APIClient.shared.libraryPhotos(media: media, cursor: cursor, albumID: id, professional: professional)
         }
     }
 

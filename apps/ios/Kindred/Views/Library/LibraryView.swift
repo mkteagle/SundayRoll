@@ -6,17 +6,32 @@ struct LibraryView: View {
     enum Scope: String, CaseIterable, Identifiable {
         case all = "All"
         case people = "People"
+        case events = "Events"
         case animals = "Pets"
         case videos = "Videos"
+        case professional = "Professional Photos"
+        case vehicles = "Vehicles"
+        case locations = "Locations"
+        case scenes = "Landmarks"
+        case objects = "Objects"
 
         var id: String { rawValue }
+
+        static let primary: [Self] = [.all, .people, .events, .animals, .videos]
+        static let additional = allCases.filter { !primary.contains($0) }
 
         var symbol: String? {
             switch self {
             case .all: nil
             case .people: "person"
             case .animals: "pawprint"
+            case .events: "calendar"
             case .videos: "play"
+            case .professional: "camera"
+            case .vehicles: "car"
+            case .locations: "mappin"
+            case .scenes: "mountain.2"
+            case .objects: "cube"
             }
         }
     }
@@ -48,8 +63,20 @@ struct LibraryView: View {
                         PeopleView { chipHeader }
                     case .animals:
                         ClusterGridView(category: .pets) { chipHeader }
+                    case .events:
+                        LibraryCollectionsView(kind: .events) { chipHeader }
                     case .videos:
                         VideosView { chipHeader }
+                    case .professional:
+                        LibraryCollectionsView(kind: .professional) { chipHeader }
+                    case .vehicles:
+                        ClusterGridView(category: .vehicles) { chipHeader }
+                    case .locations:
+                        LibraryCollectionsView(kind: .locations) { chipHeader }
+                    case .scenes:
+                        LibraryCollectionsView(kind: .categories(.scenes)) { chipHeader }
+                    case .objects:
+                        LibraryCollectionsView(kind: .categories(.objects)) { chipHeader }
                     }
                 }
                 .frame(maxWidth: canvasWidth)
@@ -178,7 +205,7 @@ struct LibraryView: View {
         HStack(spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(Scope.allCases) { item in
+                    ForEach(Scope.primary) { item in
                         Button {
                             scope = item
                         } label: {
@@ -202,6 +229,22 @@ struct LibraryView: View {
                     }
                 }
             }
+            Menu {
+                ForEach(Scope.additional) { item in
+                    Button {
+                        scope = item
+                    } label: {
+                        Label(item.rawValue, systemImage: scope == item ? "checkmark" : (item.symbol ?? "photo"))
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 21))
+                    .foregroundStyle(Scope.additional.contains(scope) ? KindredTheme.accent : KindredTheme.ink)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More categories")
             if expanded, scope == .all, !gallery.photos.isEmpty { selectButton }
         }
         .padding(.horizontal, gutter)

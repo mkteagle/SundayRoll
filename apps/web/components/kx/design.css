@@ -244,7 +244,8 @@ body:has(.kx-shell) { overflow:hidden; }
 .kx-file-dialog label { display:block; font-size:12px; margin:18px 0; }
 .kx-file-dialog code { display:block; font-size:12px; overflow-wrap:anywhere; margin-top:8px; color:var(--ink-3); }
 .kx-album-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:22px; }
-.kx-music-events { margin-block:28px; }
+.kx-event-pagination { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:20px; }
+.kx-event-pagination button:disabled { opacity:.45; cursor:default; }
 .kx-concert-section { margin-block:12px; }
 .kx-concert-section > summary { cursor:pointer; width:fit-content; }
 .kx-concert-section > a { display:inline-block; margin-block:8px; }

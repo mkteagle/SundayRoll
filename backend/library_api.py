@@ -13,6 +13,11 @@ LEFT JOIN photo_copies f ON f.photo_id=p.id AND f.provider='flickr' AND f.status
 """
 AVAILABLE = "(n.photo_id IS NOT NULL OR f.photo_id IS NOT NULL)"
 IMAGE = "p.media_kind = 'photo'"
+PROFESSIONAL_PHOTO = """p.media_kind = 'photo' AND EXISTS (
+    SELECT 1 FROM album_photos professional
+    WHERE professional.photo_id = p.id
+      AND professional.album_id = (SELECT id FROM albums WHERE slug = 'professional-photos')
+)"""
 INDEXED = "EXISTS (SELECT 1 FROM processed_photos x WHERE x.photo_id IN (p.id::text, p.legacy_photo_id, f.provider_key))"
 
 # Each sort names the expression it orders by and the direction. Ordering is
@@ -61,7 +66,7 @@ def facet_clauses(media, date_from=None, date_to=None, min_duration=None, *, cap
     return " AND ".join(clauses), params
 
 
-def years(query, media="all", junk="all"):
+def years(query, media="all", junk="all", professional=False):
     """Every year the library covers, newest first, with a count each.
 
     The year scrubber needs the whole span up front; deriving it from the pages
@@ -70,6 +75,8 @@ def years(query, media="all", junk="all"):
     """
     kind_sql, params = media_clause(media)
     junk_sql, junk_params = visibility(junk)
+    if professional:
+        kind_sql += f" AND {PROFESSIONAL_PHOTO}"
     rows = query(
         f"""/*kindred-catalog-aggregate*/ SELECT EXTRACT(YEAR FROM p.taken_at)::int AS year,
                    count(*) AS count
@@ -146,7 +153,7 @@ def is_favorite(query, photo_id, user_id):
 
 def gallery(query, sort, limit, media="all", cursor=None,
             date_from=None, date_to=None, min_duration=None, favorited_by=None, album_id=None,
-            junk="all", viewer_id=None, thumbnail_bucket=None):
+            junk="all", viewer_id=None, thumbnail_bucket=None, professional=False):
     """One page of the catalog, ordered by `sort` and filtered by `media`.
 
     Pages by keyset rather than OFFSET: the cursor carries the last row's sort
@@ -169,6 +176,9 @@ def gallery(query, sort, limit, media="all", cursor=None,
     if album_id:
         kind_sql += " AND EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = %s)"
         params.append(album_id)
+
+    if professional:
+        kind_sql += f" AND {PROFESSIONAL_PHOTO}"
 
     junk_sql, junk_params = visibility(junk, viewer_id)
     params += junk_params

@@ -48,6 +48,45 @@ final class KindredScreenshots: XCTestCase {
         XCTAssertTrue(app.staticTexts["Easter morning"].waitForExistence(timeout: 5))
     }
 
+    func testLibraryOpensWeddingAndProfessionalPhotoCollections() {
+        continueAfterFailure = false
+        app.terminate()
+        app.launchArguments = ["--ui-test-home"]
+        app.launch()
+        let library = app.buttons["Library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        library.tap()
+
+        let events = app.buttons["Events"]
+        XCTAssertTrue(events.waitForExistence(timeout: 5))
+        events.tap()
+        let wedding = app.buttons["Alex & Sam’s Wedding"]
+        XCTAssertTrue(wedding.waitForExistence(timeout: 5))
+        wedding.tap()
+        XCTAssertTrue(app.navigationBars["Alex & Sam’s Wedding"].waitForExistence(timeout: 5))
+        let professionalPhoto = app.buttons["collection.photo.demo_tp05"]
+        let otherPhoto = app.buttons["collection.photo.demo_tp06"]
+        XCTAssertTrue(professionalPhoto.waitForExistence(timeout: 5))
+        XCTAssertTrue(otherPhoto.exists)
+        let filter = app.buttons["Professional"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.tap()
+        let filtered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in professionalPhoto.exists && !otherPhoto.exists }, object: nil)
+        wait(for: [filtered], timeout: 5)
+        app.navigationBars.buttons.firstMatch.tap()
+
+        let more = app.buttons["More categories"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        app.buttons["Professional Photos"].tap()
+        let collection = app.buttons["library.collection.demo-professional"]
+        XCTAssertTrue(collection.waitForExistence(timeout: 5))
+        collection.tap()
+        XCTAssertTrue(app.navigationBars["Professional Photos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo")).firstMatch
+            .waitForExistence(timeout: 5))
+    }
+
     @MainActor func testAdminSettingsHandsOffToWeb() throws {
         continueAfterFailure = false
         let fixture = try LibraryFixture(isAdmin: true)
@@ -454,7 +493,11 @@ final class KindredScreenshots: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading albums")).firstMatch.exists)
 
         fixture.releaseHomeRequests(.albums)
-        XCTAssertTrue(app.buttons["Fixture album"].waitForExistence(timeout: 5))
+        let album = app.buttons["Fixture album"]
+        XCTAssertTrue(album.waitForExistence(timeout: 5))
+        if !album.isHittable { app.scrollViews["home.scrollView"].swipeUp() }
+        XCTAssertTrue(album.isHittable)
+        XCTAssertEqual(fixture.albumCoverRequests, 0)
 
         fixture.failLibrary()
         let requestCount = fixture.favoriteRequests
@@ -819,6 +862,7 @@ private final class LibraryFixture {
     private var available = false
     private var requestedJPEG = false
     private var favoriteRequestCount = 0
+    private var albumCoverRequestCount = 0
     private var heldHomeRoutes: Set<HomeRoute> = []
     private var queuedHomeReplies: [HomeRoute: [(NWConnection, String)]] = [:]
     private let exerciseDateSearch: Bool
@@ -833,6 +877,7 @@ private final class LibraryFixture {
     var port: UInt16? { listener.port?.rawValue }
     var sawJPEG: Bool { queue.sync { requestedJPEG } }
     var favoriteRequests: Int { queue.sync { favoriteRequestCount } }
+    var albumCoverRequests: Int { queue.sync { albumCoverRequestCount } }
     var requestedNovemberPageTwo: Bool { queue.sync { sawNovemberPageTwo } }
     var requestedNovemberVideos: Bool { queue.sync { sawNovemberVideos } }
     var originalsRequested: Set<String> { queue.sync { originalRequests } }
@@ -893,6 +938,9 @@ private final class LibraryFixture {
             }
             let headers = String(decoding: request[..<end.lowerBound], as: UTF8.self)
             let target = self.requestTarget(in: headers)
+            if target.hasPrefix("/library/photos?"), target.contains("album_id="), target.contains("limit=1&") {
+                self.albumCoverRequestCount += 1
+            }
             let route: HomeRoute?
             if target.hasPrefix("/favorites?") {
                 route = .favorites
@@ -975,7 +1023,7 @@ private final class LibraryFixture {
         if target == "/syncs" { return json("[]") }
         if target == "/integrations/flickr" { return json(#"{"configured":true,"connected":true,"verified":false}"#) }
         if target == "/albums" {
-            return json(#"{"albums":[{"id":"12345678-1234-1234-1234-123456789abc","name":"Fixture album","photo_count":1}]}"#)
+            return json(#"{"albums":[{"id":"12345678-1234-1234-1234-123456789abc","name":"Fixture album","photo_count":1,"cover_photo_id":"fixture-photo","cover_media_kind":"photo"}]}"#)
         }
         if exerciseExport, target.hasPrefix("/library/photos?") {
             return json(#"""

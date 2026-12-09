@@ -115,14 +115,19 @@ struct LocationPhoto: Codable, Identifiable {
     let thumb_url: String?
     let flickr_url: String?
     let photo_title: String?
+
+    var asLibraryPhoto: LibraryPhoto {
+        LibraryPhoto(photo_id: photo_id, photo_title: photo_title, date_taken: nil, media_kind: .photo,
+                     duration_seconds: nil, flickr_url: flickr_url, thumb_url: thumb_url)
+    }
 }
 
 struct LocationGroup: Codable, Identifiable {
     var id: String { name }
     let name: String
     let count: Int
-    let lat: Double
-    let lng: Double
+    let lat: Double?
+    let lng: Double?
     let photos: [LocationPhoto]
 }
 

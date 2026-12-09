@@ -240,8 +240,8 @@ struct HomeView: View {
     private func load() async {
         async let favoriteTask: Void = loadFavorites()
         async let albumTask: Void = loadAlbums()
-        async let inboxTask: Void = inboxVM.loadSyncHistory()
-        _ = await (favoriteTask, albumTask, inboxTask)
+        _ = await (favoriteTask, albumTask)
+        if !Task.isCancelled { await inboxVM.loadSyncHistory() }
     }
 
     private func loadFavorites() async {
@@ -275,46 +275,59 @@ struct HomeView: View {
     }
 }
 
-private struct HomeAlbumTile: View {
+struct HomeAlbumTile: View {
     let album: Album
     let albumID: String
     var expanded = false
     @State private var cover: LibraryPhoto?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: expanded ? 9 : 5) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(KindredTheme.tile)
-                if let cover {
-                    KindredThumbnail(photo: cover, cornerRadius: 12)
+        CollectionTile(title: album.name, photo: album.coverPhoto ?? cover, expanded: expanded)
+            .task(id: album) {
+                guard album.photo_count > 0 else { cover = nil; return }
+                guard album.coverPhoto == nil else { return }
+                if DemoDataProvider.shared.isActive {
+                    cover = DemoDataProvider.shared.albumPage(id: albumID).photos.first
+                } else if cover == nil,
+                          let page = try? await APIClient.shared.libraryPhotos(albumID: albumID, limit: 1),
+                          !Task.isCancelled {
+                    cover = page.photos.first
                 }
             }
-            .aspectRatio(expanded ? 1.85 : 1.2, contentMode: .fit)
-            .clipShape(.rect(cornerRadius: 12))
-            .accessibilityHidden(true)
-
-            Text(album.name)
-                .font(.body(16, weight: .semibold, relativeTo: .body))
-                .foregroundStyle(KindredTheme.ink)
-                .lineLimit(1)
-        }
-        .accessibilityLabel(album.name)
-        .task(id: album.photo_count) {
-            guard album.photo_count > 0 else { cover = nil; return }
-            if DemoDataProvider.shared.isActive {
-                cover = DemoDataProvider.shared.albumPage(id: albumID).photos.first
-            } else if let page = try? await APIClient.shared.libraryPhotos(albumID: albumID, limit: 1),
-                      !Task.isCancelled {
-                cover = page.photos.first
-            }
-        }
     }
 }
 
-private struct HomeGalleryView: View {
+struct CollectionTile: View {
+    let title: String
+    let photo: LibraryPhoto?
+    var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: expanded ? 9 : 5) {
+            Color.clear.aspectRatio(expanded ? 1.85 : 1.2, contentMode: .fit)
+                .background(KindredTheme.tile)
+                .overlay {
+                    if let photo { KindredThumbnail(photo: photo, cornerRadius: 12) }
+                }
+                .clipShape(.rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+
+            Text(title)
+                .font(.body(16, weight: .semibold, relativeTo: .body))
+                .foregroundStyle(KindredTheme.ink)
+                .lineLimit(2)
+        }
+        .accessibilityLabel(title)
+    }
+}
+
+struct HomeGalleryView: View {
     let title: String
     let source: GalleryViewModel.Source
+    var media: MediaFilter = .all
+    var eventAlbumID: String?
+    @State private var professionalOnly = false
+    @State private var professionalCount = 0
     @State private var gallery = GalleryViewModel()
     @State private var viewing: LibraryPhoto?
     @State private var favoritesChanged = false
@@ -353,6 +366,7 @@ private struct HomeGalleryView: View {
                                 .aspectRatio(1, contentMode: .fit)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("collection.photo.\(photo.id)")
                         .task { await gallery.loadMoreIfNeeded(currentItem: photo) }
                     }
                 }
@@ -375,10 +389,37 @@ private struct HomeGalleryView: View {
             favoritesChanged = false
             Task { await gallery.reload() }
         }) { photo in
-            PhotoViewerView(photos: gallery.photos, initial: photo, startsFavorited: source == .favorites)
+            if photo.isVideo {
+                VideoPlayerView(video: photo)
+            } else {
+                PhotoViewerView(photos: gallery.photos, initial: photo, startsFavorited: source == .favorites)
+            }
         }
-        .task {
+        .safeAreaInset(edge: .top) {
+            if professionalCount > 0 {
+                Picker("Photos to show", selection: $professionalOnly) {
+                    Text("All").tag(false)
+                    Text("Professional").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, KindredTheme.gutter)
+                .padding(.vertical, 6)
+                .background(KindredTheme.bg)
+            }
+        }
+        .task(id: eventAlbumID) {
+            guard let eventAlbumID else { return }
+            if DemoDataProvider.shared.isActive {
+                professionalCount = DemoDataProvider.shared.albumPage(id: eventAlbumID, professional: true).photos.count
+            } else if let count = try? await APIClient.shared.professionalPhotoCount(albumID: eventAlbumID),
+                      !Task.isCancelled {
+                professionalCount = count
+            }
+        }
+        .task(id: professionalOnly) {
             gallery.source = source
+            gallery.media = professionalOnly ? .photo : media
+            gallery.professional = professionalOnly
             await gallery.reload()
         }
         .refreshable { await gallery.reload() }

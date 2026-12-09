@@ -59,6 +59,7 @@
 		693A0492E9FC69866FE3A692 /* PhotoViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23489410DB1EBFFEAB8A93F3 /* PhotoViewerView.swift */; };
 		6958522269CA7F65EF126711 /* landscape-mountain.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 7E44FBEA814FE0DC127644C8 /* landscape-mountain.jpg */; };
 		7524D5A271D6F89E7DD3F756 /* family-campfire-3.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 58FB059AF2ACB37C8852AD27 /* family-campfire-3.jpg */; };
+		754F978123527FC4DE814A89 /* LibraryCollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A892D02F0F321D1DE93622A /* LibraryCollectionsView.swift */; };
 		759897029570AF7F9725F69E /* IBMPlexMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E898ECA7F5ED008399694073 /* IBMPlexMono-Regular.ttf */; };
 		7953E01335DE5260B8FE6A5B /* shadow-puppets.jpg in Resources */ = {isa = PBXBuildFile; fileRef = DD3BAFBAB313D7D70640B6C3 /* shadow-puppets.jpg */; };
 		79A5EDA1952D15D212DDAA80 /* family-holiday-2.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 725EAD4D4E0DE71E6EFB8132 /* family-holiday-2.jpg */; };
@@ -265,6 +266,7 @@
 		E3AED3D688806AD49E4FC6CC /* dog-retriever.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "dog-retriever.jpg"; sourceTree = "<group>"; };
 		E3EE85A794F634C1E362B7D5 /* KindredApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KindredApp.swift; sourceTree = "<group>"; };
 		E6AC3A2C82F854AF664C1CFB /* KindredScreenshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KindredScreenshots.swift; sourceTree = "<group>"; };
+		4A892D02F0F321D1DE93622A /* LibraryCollectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCollectionsView.swift; sourceTree = "<group>"; };
 		E75624B60EA72F46C3E8B46D /* LibraryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryModels.swift; sourceTree = "<group>"; };
 		E898ECA7F5ED008399694073 /* IBMPlexMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "IBMPlexMono-Regular.ttf"; sourceTree = "<group>"; };
 		EB9184DD896C0DF8A9ED6BC4 /* landscape-forest.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "landscape-forest.jpg"; sourceTree = "<group>"; };
@@ -383,6 +385,7 @@
 		622C0640A97411E870F4D9BF /* Library */ = {
 			isa = PBXGroup;
 			children = (
+				4A892D02F0F321D1DE93622A /* LibraryCollectionsView.swift */,
 				841FCC6B8C7D15019E642B3C /* LibraryView.swift */,
 				1EFF60471B16CC4613D18CF3 /* ReviewPhotoImportView.swift */,
 				673263B463F828C69EF060EF /* SelectionSheets.swift */,
@@ -780,6 +783,7 @@
 				A99829953F4047F0C7D802BA /* KindredComponents.swift in Sources */,
 				CCD74174E7DB00B764FAC501 /* KindredThumbnail.swift in Sources */,
 				22710726DDC8A22C39ED891A /* LibraryModels.swift in Sources */,
+				754F978123527FC4DE814A89 /* LibraryCollectionsView.swift in Sources */,
 				F7541B30AD1C54AE102F2534 /* LibraryView.swift in Sources */,
 				9735E29BF82861E98A0657FB /* LibraryViewModel.swift in Sources */,
 				3B087E60C190CBE5A9A38048 /* LoginView.swift in Sources */,

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { VirtualPhotoRows } from "./virtual-photo-rows";
 import { ChevronDownIcon, NavIcon, SearchIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
 
@@ -14,10 +15,10 @@ import { KxEmpty, KxEmptyLibrary, KxErrorBanner, KxSkeletonGrid } from "@/compon
 import { KxSelectBar } from "@/components/kx/select-bar";
 import { useLibraryDayLabels } from "@/components/kx/day-labels";
 import { formatDuration, groupByDay, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
-import { eventSection, type Album } from "@/components/kx/album-card";
+import { eventCategories, eventCategoryURL, eventSection, type Album } from "@/components/kx/album-card";
 import { ConcertDetails } from "@/components/kx/concert-details";
 
-type Page = { photos: LibraryPhoto[]; next_cursor: string | null; thumbnailScope?: string };
+type Page = { photos: LibraryPhoto[]; next_cursor: string | null; thumbnailScope?: string; professional?: boolean };
 
 /** Movement in px before a mouse-down turns into a marquee sweep. */
 const DRAG_THRESHOLD = 8;
@@ -47,6 +48,8 @@ interface Marquee {
 export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = false }: { timeline?: boolean; albumId?: string; junkOnly?: boolean }) {
   const { selecting, setSelecting, selected, setSelected, toggleSelected, setUploadOpen, tile, zoomIn, zoomOut } = useKxUi();
   const { openLightbox } = useLightbox();
+  const router = useRouter();
+  const mainLibrary = !albumId && !timeline && !junkOnly;
   const { data: counts } = useLibraryMediaCounts(junkOnly ? "junk" : "library", !albumId);
 
 
@@ -73,7 +76,14 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
    */
   const [seekYear, setSeekYear] = useState<number | null>(null);
   const [visibleYear, setVisibleYear] = useState<number | null>(null);
-  const [media, setMedia] = useState("all");
+  const [mediaChoice, setMediaChoice] = useState("all");
+  const professional = mediaChoice === "professional";
+  const media = professional ? "photo" : mediaChoice;
+  function changeMedia(value: string) {
+    setMediaChoice(value);
+    setVisibleYear(null);
+    scrollToTop();
+  }
   const [grain, setGrain] = useState<"days" | "months" | "years">(timeline ? "months" : "days");
   const [dateTo, setDateTo] = useState("");
   const [dateOpen, setDateOpen] = useState(false);
@@ -83,17 +93,19 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
 
   const { data, error, isPending, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } =
     useInfiniteQuery<Page>({
-      queryKey: ["library-mosaic", media, seekYear, dateTo, albumId, junkOnly],
+      queryKey: ["library-mosaic", media, seekYear, dateTo, albumId, junkOnly, professional],
       initialPageParam: null as string | null,
       queryFn: async ({ pageParam, signal }) => {
         const params = new URLSearchParams({ sort: "newest", media, limit: "96" });
         if (junkOnly) params.set("junk", "only");
         if (pageParam) params.set("cursor", pageParam as string);
         if (albumId) params.set("album_id", albumId);
+        if (professional) params.set("professional", "true");
         if (dateTo || seekYear) params.set("date_to", dateTo || `${seekYear}-12-31`);
         const response = await fetch(`${BACKEND}/library/photos?${params}`, { signal });
         if (!response.ok) throw new Error("The library could not be loaded.");
         const page: Page = await response.json();
+        if (professional && !page.professional) throw new Error("The catalog API needs an update to filter professional photos.");
         return { ...page, thumbnailScope: response.headers.get("X-Kindred-Thumbnail-Scope") ?? undefined };
       },
       getNextPageParam: (page) => page.next_cursor ?? undefined,
@@ -143,9 +155,11 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
   // give a scrubber that grows as you scroll, which is the one thing a
   // scrubber exists to avoid; /library/years answers it in a single group-by.
   const { data: yearRows } = useQuery<{ years: { year: number; count: number }[] }>({
-    queryKey: ["library-years", media, junkOnly, Boolean(albumId)],
-    queryFn: async () => {
-      const response = await fetch(`${BACKEND}/library/years?media=${media}&junk=${junkOnly ? "only" : albumId ? "all" : "default"}`);
+    queryKey: ["library-years", media, junkOnly, Boolean(albumId), professional],
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({ media, junk: junkOnly ? "only" : albumId ? "all" : "default" });
+      if (professional) params.set("professional", "true");
+      const response = await fetch(`${BACKEND}/library/years?${params}`, { signal });
       if (!response.ok) throw new Error("The year list could not be loaded.");
       return response.json();
     },
@@ -331,15 +345,19 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
   const album = useQuery<Album>({
     queryKey: ["album", albumId], enabled: !!albumId,
     queryFn: async ({ signal }) => {
-      const response = await fetch(`${BACKEND}/albums/${encodeURIComponent(albumId!)}`, { signal });
+      const response = await fetch(`${BACKEND}/albums/${encodeURIComponent(albumId!)}?include_professional=true`, { signal });
       if (!response.ok) throw new Error("This album could not be loaded");
       return response.json();
     },
   });
   const concert = album.data?.concert;
-  const section = concert && album.data ? eventSection(album.data) : null;
-  const albumBack = section ? { href: `/events#${section.id}`, label: section.label } : { href: "/albums", label: "Albums" };
-  const totalItems = albumId ? album.data?.photo_count : media === "photo" ? counts?.photos : media === "video" ? counts?.videos : counts?.total_files;
+  const section = album.data ? eventSection(album.data) : null;
+  const albumBack = section ? { href: eventCategoryURL(section.id), label: section.label } : { href: "/albums", label: "Albums" };
+  const professionalCount = album.data?.professional_photo_count;
+  const showProfessionalChip = Boolean(professionalCount) && album.data?.slug !== "professional-photos";
+  const totalItems = professional ? professionalCount
+    : albumId ? album.data?.photo_count
+    : media === "photo" ? counts?.photos : media === "video" ? counts?.videos : counts?.total_files;
 
   return (
     <main className="kx-page kx-library-page">
@@ -364,13 +382,26 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
           </button>}
         </div>
       </div>
-      {albumId && concert && <ConcertDetails albumId={albumId} concert={concert} description={album.data?.description} />}
+      {albumId && concert && section?.id !== "weddings" && section?.id !== "photo-sessions" && <ConcertDetails albumId={albumId} concert={concert} description={album.data?.description} />}
       {junkOnly && <p className="kx-setting-description">Automatically marked photos. A household owner can keep individual photos from the photo viewer.</p>}
       <div className="kx-library-filters">
         <div className="kx-chiprow" role="group" aria-label="Library filters">
-          {!junkOnly && [["all", "All media"], ["photo", "Photos"], ["video", "Videos"]].map(([value, label]) => (
-            <button key={value} className={`kx-chip ${media === value ? "is-active" : ""}`} aria-pressed={media === value} onClick={() => { setMedia(value); scrollToTop(); }}>{label}</button>
+          {!junkOnly && [["all", "All media"], ["photo", "Photos"], ["video", "Videos"],
+            ...(showProfessionalChip ? [["professional", "Professional Photos"]] : [])].map(([value, label]) => (
+            <button key={value} className={`kx-chip ${mediaChoice === value ? "is-active" : ""}`} aria-pressed={mediaChoice === value} onClick={() => changeMedia(value)}>{label}</button>
           ))}
+          {mainLibrary && <select className={`kx-chip ${professional ? "is-active" : ""}`} aria-label="Categories"
+            value={professional ? "professional" : ""} onChange={event => {
+              const category = event.target.value;
+              if (category === "" || category === "professional") changeMedia(category || "all");
+              else router.push(eventCategoryURL(category));
+            }}>
+            <option value="">Categories</option>
+            <option value="professional">Professional Photos</option>
+            <optgroup label="Events">
+              {Object.entries(eventCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </optgroup>
+          </select>}
           <button className={`kx-chip withface ${dateTo || seekYear ? "is-active" : ""}`} aria-expanded={dateOpen} onClick={() => setDateOpen(!dateOpen)}>
             <NavIcon d="M3 6h18v15H3z M3 10h18 M8 3v5m8-5v5" size={16} />
             Date{dateTo || seekYear ? ` · ${dateTo || seekYear}` : ""} <ChevronDownIcon />
@@ -423,7 +454,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
           {isPending && <KxSkeletonGrid count={18} />}
           {!isPending && !error && photos.length === 0 && (junkOnly
             ? <KxEmpty title="No marked photos here" body="Photos that Kindred marks will appear here." />
-            : <KxEmptyLibrary />)}
+            : professional ? <KxEmpty title="No professional photos match these filters" body="Choose another date or select All media." /> : <KxEmptyLibrary />)}
           {error && (
             <KxErrorBanner
               detail={(error as Error).message}

@@ -72,6 +72,7 @@ extension APIClient {
         dateTo: String? = nil,
         minDuration: Double? = nil,
         albumID: String? = nil,
+        professional: Bool = false,
         sort: String = "newest",
         limit: Int = 60
     ) async throws -> LibraryPage {
@@ -85,6 +86,7 @@ extension APIClient {
         if let dateFrom { items.append(URLQueryItem(name: "date_from", value: dateFrom)) }
         if let dateTo { items.append(URLQueryItem(name: "date_to", value: dateTo)) }
         if let albumID { items.append(URLQueryItem(name: "album_id", value: albumID)) }
+        if professional { items.append(URLQueryItem(name: "professional", value: "true")) }
         if let minDuration {
             items.append(URLQueryItem(name: "min_duration", value: String(minDuration)))
         }
@@ -170,6 +172,7 @@ extension APIClient {
         var items = [
             URLQueryItem(name: "media", value: media.rawValue),
             URLQueryItem(name: "limit", value: String(min(limit, 100))),
+            URLQueryItem(name: "signed_thumbnails", value: "true"),
         ]
         if let cursor { items.append(URLQueryItem(name: "cursor", value: cursor)) }
         return try await get(path("/favorites", items))
@@ -213,6 +216,32 @@ extension APIClient {
     func albums() async throws -> [Album] {
         let response: AlbumsResponse = try await get("/albums")
         return response.albums
+    }
+
+    func professionalPhotoCount(albumID: String) async throws -> Int {
+        struct Summary: Decodable { let professional_photo_count: Int? }
+        let summary: Summary = try await get("/albums/\(albumID)?include_professional=true")
+        return summary.professional_photo_count ?? 0
+    }
+
+    func libraryCategories(group: LibraryCategoryGroup) async throws -> [LibraryCategory] {
+        let response: LibraryCategoriesResponse = try await get(
+            path("/ugreen/categories", [URLQueryItem(name: "group", value: group.rawValue)])
+        )
+        return response.categories
+    }
+
+    func libraryCategoryPhotos(label: String, cursor: String?) async throws -> LibraryPage {
+        var items = [URLQueryItem(name: "label", value: label)]
+        if let cursor { items.append(URLQueryItem(name: "cursor", value: cursor)) }
+        return try await get(path("/ugreen/categories/photos", items))
+    }
+
+    func libraryEvents(offset: Int) async throws -> LibraryEventsPage {
+        try await get(path("/events", [
+            URLQueryItem(name: "limit", value: "24"),
+            URLQueryItem(name: "offset", value: String(offset)),
+        ]))
     }
 
     func createAlbum(name: String, description: String = "") async throws -> Album {

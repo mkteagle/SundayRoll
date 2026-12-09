@@ -1,3 +1,4 @@
+import re
 """
 Kindred backend — FastAPI + PostgreSQL/pgvector
 """
@@ -7,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from anyio.from_thread import run as run_from_worker_thread
 from pydantic import BaseModel, Field
-from typing import Literal, Optional, List
+from typing import Annotated, Literal, Optional, List
 from copy import copy
 from functools import lru_cache, partial
 from contextlib import closing, contextmanager
@@ -4544,7 +4545,23 @@ def get_objects(distance_threshold: float = 0.80):
 _event_cache: dict[str, tuple[float, dict]] = {}
 
 @app.get("/events")
-def get_events(time_gap_hours: float = 4.0, visual_threshold: float = 0.90, min_photos: int = 2):
+def get_events(time_gap_hours: float = 4.0, visual_threshold: float = 0.90, min_photos: int = 2,
+               limit: Annotated[int | None, Query(ge=1, le=100)] = None,
+               offset: Annotated[int, Query(ge=0)] = 0,
+               search: Annotated[str, Query(max_length=160)] = ""):
+    result = _detected_events(time_gap_hours, visual_threshold, min_photos)
+    if not search.strip() and limit is None and offset == 0:
+        return result
+    needle = search.strip().casefold()
+    events = result["events"]
+    if needle:
+        events = [event for event in events if any(
+            needle in (event.get(key) or "").casefold() for key in ("custom_name", "name")
+        )]
+    return {"events": events[offset:offset + limit if limit is not None else None], "count": len(events)}
+
+
+def _detected_events(time_gap_hours, visual_threshold, min_photos):
     """Detect events by clustering photos with close timestamps and visual similarity."""
     cache_key = f"events_{time_gap_hours}_{visual_threshold}_{min_photos}"
     now = _time.time()
@@ -4552,8 +4569,6 @@ def get_events(time_gap_hours: float = 4.0, visual_threshold: float = 0.90, min_
         ts, cached = _event_cache[cache_key]
         if now - ts < _SCENE_TTL:
             return cached
-
-    from sklearn.preprocessing import normalize
 
     # Get photos with timestamps — no CLIP requirement, time proximity is enough
     rows = db_query("""
@@ -5269,17 +5284,20 @@ async def _add_photo_to_album_everywhere(
 
 def _album_response(row: dict, photo_count: int | None = None) -> dict:
     concert_date = row.get("concert_date")
+    cover_id = row.get("resolved_cover_photo_id", row.get("cover_photo_id"))
+    session_date = re.match(r"photo-session-(\d{4}-\d{2}-\d{2})-", row["slug"])
     return {
         "id": str(row["id"]),
         "name": row["name"],
         "slug": row["slug"],
         "description": row.get("description") or "",
         "flickr_photoset_id": row.get("flickr_photoset_id"),
-        "cover_photo_id": str(row["cover_photo_id"]) if row.get("cover_photo_id") else None,
+        "cover_photo_id": str(cover_id) if cover_id else None,
         "cover_media_kind": row.get("cover_media_kind"),
         "photo_count": photo_count if photo_count is not None else row.get("photo_count", 0),
         "nas_path": f"albums/{row['slug']}" if PHOTO_STORAGE_ROOT else None,
         "source": "kindred",
+        "event_date": concert_date.isoformat() if concert_date else session_date[1] if session_date else None,
         "concert": {
             "date": concert_date.isoformat(),
             "artists": row.get("concert_artists") or [],
@@ -5303,11 +5321,15 @@ async def list_albums(
 
     rows = db_query(
         """
-        SELECT a.*, cover.media_kind AS cover_media_kind, COUNT(ap.photo_id) AS photo_count
+        SELECT a.*, COALESCE(a.cover_photo_id, fallback.photo_id) AS resolved_cover_photo_id,
+               cover.media_kind AS cover_media_kind, COUNT(ap.photo_id) AS photo_count
         FROM albums a
         LEFT JOIN album_photos ap ON ap.album_id = a.id
-        LEFT JOIN photos cover ON cover.id = a.cover_photo_id
-        GROUP BY a.id, cover.media_kind
+        LEFT JOIN LATERAL (
+            SELECT photo_id FROM album_photos WHERE album_id = a.id ORDER BY photo_id LIMIT 1
+        ) fallback ON a.cover_photo_id IS NULL
+        LEFT JOIN photos cover ON cover.id = COALESCE(a.cover_photo_id, fallback.photo_id)
+        GROUP BY a.id, fallback.photo_id, cover.media_kind
         ORDER BY a.created_at DESC
         """
     )
@@ -5428,14 +5450,22 @@ async def add_photos_to_album(reference: str, body: AlbumAddPhotosRequest,
 
 
 @app.get("/albums/{reference}")
-async def get_album(reference: str, user=Depends(get_current_user)):
+async def get_album(reference: str, include_professional: bool = False, user=Depends(get_current_user)):
     album = _resolve_album(reference)
     if not album:
         raise HTTPException(404, "Album not found")
     counts = db_query(
         "SELECT COUNT(*) AS n FROM album_photos WHERE album_id = %s", (album["id"],)
     )
-    return _album_response(album, int(counts[0]["n"]))
+    result = _album_response(album, int(counts[0]["n"]))
+    if include_professional:
+        from library_api import PROFESSIONAL_PHOTO
+
+        result["professional_photo_count"] = db_query(f"""
+            SELECT count(*) AS n FROM album_photos ap JOIN photos p ON p.id = ap.photo_id
+            WHERE ap.album_id = %s AND {PROFESSIONAL_PHOTO}
+        """, (album["id"],))[0]["n"]
+    return result
 
 
 @app.get("/albums/{reference}/concert")
@@ -6451,7 +6481,7 @@ def get_library_photos(response: Response, sort: str = "newest",
                        date_to: str | None = Query(None, description="ISO date, inclusive"),
                        min_duration: float | None = Query(None, ge=0, description="Seconds; videos only"),
                        album_id: str | None = Query(None), junk: JunkMode = "default",
-                       signed_thumbnails: bool = False,
+                       professional: bool = False, signed_thumbnails: bool = False,
                        limit: int = Query(48, ge=1, le=100), user=Depends(get_current_user)):
     from library_api import gallery
     if album_id:
@@ -6463,7 +6493,9 @@ def get_library_photos(response: Response, sort: str = "newest",
     page = gallery(db_query, sort, limit, media=media, cursor=cursor,
                    date_from=date_from, date_to=date_to, min_duration=min_duration, album_id=album_id,
                    junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
-                   thumbnail_bucket=thumbnail_bucket)
+                   thumbnail_bucket=thumbnail_bucket, professional=professional)
+    if professional:
+        page["professional"] = True
     if thumbnail_bucket:
         from r2_thumbnails import attach_published_urls
 
@@ -6508,9 +6540,9 @@ def keep_library_photo(photo_id: uuid.UUID, user=Depends(require_admin)):
 
 
 @app.get("/favorites")
-def get_favorites(sort: str = "newest",
+def get_favorites(response: Response, sort: str = "newest",
                   media: str = Query("all", description="all, photo, or video"),
-                  cursor: str | None = Query(None),
+                  cursor: str | None = Query(None), signed_thumbnails: bool = False,
                   limit: int = Query(48, ge=1, le=100),
                   user=Depends(get_current_user)):
     """The signed-in member's favourites, paged like the library mosaic."""
@@ -6519,8 +6551,15 @@ def get_favorites(sort: str = "newest",
     user_id = user.get("user_id")
     if not user_id:
         raise HTTPException(403, "A household account is required for favourites")
-    return gallery(db_query, sort, limit, media=media, cursor=cursor,
-                   favorited_by=user_id)
+    thumbnail_bucket = os.environ.get("KINDRED_R2_BUCKET") if signed_thumbnails else None
+    page = gallery(db_query, sort, limit, media=media, cursor=cursor, favorited_by=user_id,
+                   thumbnail_bucket=thumbnail_bucket)
+    if thumbnail_bucket:
+        from r2_thumbnails import attach_published_urls
+
+        attach_published_urls(page["photos"])
+        response.headers["Cache-Control"] = "private, no-store"
+    return page
 
 
 @app.get("/favorites/count")
@@ -6644,7 +6683,7 @@ def remove_favorite(photo_id: str, user=Depends(get_current_user)):
 
 @app.get("/library/years")
 def get_library_years(media: str = Query("all", description="all, photo, or video"),
-                      junk: JunkMode = "default", user=Depends(get_current_user)):
+                      junk: JunkMode = "default", professional: bool = False, user=Depends(get_current_user)):
     """Every year the library covers, for the year scrubber.
 
     Returned whole rather than derived from the pages fetched so far, so the
@@ -6654,10 +6693,10 @@ def get_library_years(media: str = Query("all", description="all, photo, or vide
     from library_junk import preferences
     if junk == "default" and not preferences(db_query, user.get("user_id"))["hide_junk"]:
         junk = "all"
-    key = f"library_years_{media}_{junk}"
+    key = f"library_years_{media}_{junk}_{professional}"
     cached = get_cached(key, ttl_seconds=60)
     if cached is None:
-        cached = {"years": years(db_query, media=media, junk=junk)}
+        cached = {"years": years(db_query, media=media, junk=junk, professional=professional)}
         set_cached(key,cached)
     return cached
 

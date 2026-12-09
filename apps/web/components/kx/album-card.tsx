@@ -13,10 +13,12 @@ export type Album = {
   id: string;
   name: string;
   photo_count: number;
+  professional_photo_count?: number;
   description: string;
   cover_photo_id?: string | null;
   cover_media_kind?: "photo" | "video" | null;
   concert?: Concert | null;
+  event_date?: string | null;
 };
 
 export const albumsQuery = {
@@ -34,11 +36,35 @@ export function isPerformanceAlbum(name: string) {
   return /\brecital\b|^(?:madison\s+)?singers\b/i.test(name);
 }
 
-export function eventSection({ name, slug }: Album) {
-  if (/\bstand[- ]up comedy\b/i.test(name)) return { id: "comedy-shows", label: "Comedy Shows" };
-  if (slug?.startsWith("theater-")) return { id: "plays-and-musicals", label: "Plays & Musicals" };
-  if (isPerformanceAlbum(name)) return { id: "performances", label: "Performances" };
-  return { id: "concerts", label: "Concerts" };
+export const eventCategories = {
+  concerts: "Concerts",
+  weddings: "Weddings",
+  "photo-sessions": "Studio & Portrait Sessions",
+  performances: "Performances",
+  "comedy-shows": "Comedy Shows",
+  "plays-and-musicals": "Plays & Musicals",
+  "other-events": "Other Events",
+} as const;
+
+export type EventCategory = keyof typeof eventCategories;
+
+export function eventCategoryURL(category: string) {
+  return `/events?category=${encodeURIComponent(category)}`;
+}
+
+export function eventSection({ name, slug, concert }: Album) {
+  let id: EventCategory;
+  if (slug?.startsWith("photo-session-")) id = "photo-sessions";
+  else if (slug?.startsWith("wedding-") || (
+    /\bwedding\b/i.test(name)
+    && !/\b(?:anniversary|planning|invitations?|gowns?|dresses|rings?|ideas|inspiration|showers?)\b/i.test(name)
+  )) id = "weddings";
+  else if (!concert) return null;
+  else if (/\bstand[- ]up comedy\b/i.test(name)) id = "comedy-shows";
+  else if (slug?.startsWith("theater-")) id = "plays-and-musicals";
+  else if (isPerformanceAlbum(name)) id = "performances";
+  else id = "concerts";
+  return { id, label: eventCategories[id] };
 }
 
 export function concertDetails(concert: Concert) {
@@ -53,7 +79,8 @@ export function AlbumCard({ album }: { album: Album }) {
       </span>
       <strong>{album.name}</strong>
       <small>{fmt.format(album.photo_count)} {album.photo_count === 1 ? "item" : "items"}</small>
-      {album.concert ? <p>{concertDetails(album.concert)}</p> : album.description && <p>{album.description}</p>}
+      {album.concert ? <p>{concertDetails(album.concert)}</p> : album.event_date
+        ? <p>{concertDate.format(new Date(album.event_date))}</p> : album.description && <p>{album.description}</p>}
     </Link>
   );
 }

@@ -253,8 +253,86 @@ struct Album: Codable, Identifiable, Hashable, Sendable {
     var cover_photo_id: String? = nil
     var cover_media_kind: MediaKind? = nil
 
+    var concert: Concert? = nil
+    var event_date: String? = nil
+
+    var eventDate: String { event_date ?? concert?.date ?? "" }
+
+    struct Concert: Codable, Hashable, Sendable {
+        let date: String
+    }
+
+    var coverPhoto: LibraryPhoto? {
+        cover_photo_id.map {
+            LibraryPhoto(photo_id: $0, photo_title: nil, date_taken: nil, media_kind: cover_media_kind,
+                         duration_seconds: nil, flickr_url: nil, thumb_url: nil)
+        }
+    }
+
+    enum EventSection: String, CaseIterable {
+        case weddings = "Weddings"
+        case photoSessions = "Studio & Portrait Sessions"
+        case concerts = "Concerts"
+        case performances = "Performances"
+        case comedy = "Comedy Shows"
+        case theater = "Plays & Musicals"
+    }
+
+    var eventSection: EventSection? {
+        if slug?.hasPrefix("photo-session-") == true { return .photoSessions }
+        if slug?.hasPrefix("wedding-") == true { return .weddings }
+        if name.range(of: #"\bwedding\b"#, options: [.regularExpression, .caseInsensitive]) != nil,
+           name.range(of: #"\b(?:anniversary|planning|invitations?|gowns?|dresses|rings?|ideas|inspiration|showers?)\b"#,
+                      options: [.regularExpression, .caseInsensitive]) == nil { return .weddings }
+        guard concert != nil else { return nil }
+        if name.range(of: #"\bstand[- ]up comedy\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return .comedy }
+        if slug?.hasPrefix("theater-") == true { return .theater }
+        if name.range(of: #"\brecital\b|^(?:madison\s+)?singers\b"#,
+                      options: [.regularExpression, .caseInsensitive]) != nil { return .performances }
+        return .concerts
+    }
+
+    var isProfessionalCollection: Bool { slug == "professional-photos" }
+
     /// The path segment `/albums/{reference}/photos` accepts: id or slug.
     var reference: String? { id ?? slug }
+}
+
+enum LibraryCategoryGroup: String, Sendable {
+    case scenes
+    case objects
+}
+
+struct LibraryCategory: Decodable, Identifiable {
+    let source_label: String
+    let name: String
+    let cover_photo_id: String
+
+    var id: String { source_label }
+
+    var coverPhoto: LibraryPhoto {
+        LibraryPhoto(photo_id: cover_photo_id, photo_title: nil, date_taken: nil, media_kind: .photo,
+                     duration_seconds: nil, flickr_url: nil, thumb_url: nil)
+    }
+}
+
+struct LibraryCategoriesResponse: Decodable {
+    let categories: [LibraryCategory]
+}
+
+struct LibraryEvent: Decodable, Identifiable {
+    let event_key: String
+    let name: String
+    let custom_name: String?
+    let photos: [LibraryPhoto]
+
+    var id: String { event_key }
+    var title: String { custom_name ?? name }
+}
+
+struct LibraryEventsPage: Decodable {
+    let events: [LibraryEvent]
+    let count: Int
 }
 
 struct AlbumsResponse: Codable, Sendable {

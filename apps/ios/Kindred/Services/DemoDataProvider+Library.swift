@@ -31,7 +31,9 @@ extension DemoDataProvider {
 
     private var demoAlbumPhotos: [String: [String]] {
         ["demo-camping": ["demo_tp01", "demo_tp07", "demo_tp08", "demo_tp11"],
-         "demo-at-home": ["demo_tp03", "demo_tp05", "demo_tp06", "demo_tp10"]]
+         "demo-at-home": ["demo_tp03", "demo_tp05", "demo_tp06", "demo_tp10"],
+         "demo-wedding": ["demo_tp05", "demo_tp06"],
+         "demo-professional": ["demo_tp05", "demo_tp07", "demo_tp08"]]
     }
 
     var homeAlbums: [Album] {
@@ -41,8 +43,18 @@ extension DemoDataProvider {
         }
     }
 
-    func albumPage(id: String, media: MediaFilter = .all) -> LibraryPage {
-        let ids = Set(demoAlbumPhotos[id, default: []])
+    var discoveryAlbums: [Album] {
+        [
+            Album(id: "demo-wedding", name: "Alex & Sam’s Wedding", slug: "wedding-demo",
+                  description: nil, photo_count: 2, source: "demo"),
+            Album(id: "demo-professional", name: "Professional Photos", slug: "professional-photos",
+                  description: nil, photo_count: 3, source: "demo")
+        ]
+    }
+
+    func albumPage(id: String, media: MediaFilter = .all, professional: Bool = false) -> LibraryPage {
+        let albumIDs = Set(demoAlbumPhotos[id, default: []])
+        let ids = professional ? albumIDs.intersection(demoAlbumPhotos["demo-professional", default: []]) : albumIDs
         return LibraryPage(photos: libraryPage(media: media).photos.filter { ids.contains($0.id) }, next_cursor: nil)
     }
 
