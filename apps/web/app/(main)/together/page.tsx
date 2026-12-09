@@ -43,7 +43,7 @@ export default function TogetherPage() {
  * is a valid question too — it is the same pile, just larger.
  */
 function TogetherScreen() {
-  // Existing links from Kindred groups carry detection-cluster IDs.
+  // Older links carry detection-cluster IDs.
   const legacySelection = useSearchParams().get("people");
   return <TogetherSelection key={legacySelection} legacySelection={legacySelection} />;
 }

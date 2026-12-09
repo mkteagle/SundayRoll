@@ -2,28 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
 import { ChevronLeftIcon, SearchIcon } from "@/components/kx/icons";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
+import { fetchUgreenPeople, useSidebarPeople, type UgreenPerson } from "@/components/kx/use-people";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { UgreenPhotoGallery, ugreenPhotoGalleryKey, type UgreenPhotoPage } from "@/components/ugreen-categories";
 
-interface Person {
-  album_id: string;
-  display_name: string | null;
-  photo_count: number;
-  cover_photo_id: string | null;
-  cover_media_kind: "photo" | "video" | null;
-}
-
-interface PeoplePage {
-  albums: Person[];
-  next_offset: number | null;
-}
-
-function PeopleAlbum({ album, onBack }: { album: Person; onBack: () => void }) {
+function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: string; display_name: null; photo_count: null }; onBack: () => void }) {
   const { isAdmin } = useUser();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<"browse" | "correct" | "removed">("browse");
@@ -48,7 +36,7 @@ function PeopleAlbum({ album, onBack }: { album: Person; onBack: () => void }) {
         ...data,
         pages: data.pages.map(page => ({ ...page, photos: page.photos.filter(photo => photo.photo_id !== photoId) })),
       }));
-      if (changed) setCount(current => Math.max(0, current + (remove ? -1 : 1)));
+      if (changed) setCount(current => current === null ? null : Math.max(0, current + (remove ? -1 : 1)));
       setLastRemoved(remove ? photoId : null);
       void queryClient.invalidateQueries({ queryKey: to, exact: true });
       void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
@@ -68,8 +56,8 @@ function PeopleAlbum({ album, onBack }: { album: Person; onBack: () => void }) {
       </button>
       <div className="kx-people-album-heading">
         <div className="kx-pagehead-copy">
-          <h1 className="kx-title">{album.display_name || "Unnamed person"}</h1>
-          <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>
+          <h1 className="kx-title">{album.display_name || (album.photo_count === null ? "Person" : "Unnamed person")}</h1>
+          {count !== null && <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>}
         </div>
         {isAdmin && <div className="kx-people-album-actions" role="group" aria-label="Manage album matches">
           <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
@@ -99,9 +87,15 @@ function PeopleAlbum({ album, onBack }: { album: Person; onBack: () => void }) {
 
 export function UgreenPeople() {
   const router = useRouter();
+  const requestedPerson = useSearchParams().get("person");
+  const personId = requestedPerson && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(requestedPerson)
+    ? requestedPerson : null;
+  const shortcuts = useSidebarPeople(Boolean(personId));
+  const linkedPerson = personId && (shortcuts.data?.albums.find(person => person.album_id === personId)
+    ?? { album_id: personId, display_name: null, photo_count: null });
   const page = useRef<HTMLElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  const [album, setAlbum] = useState<Person | null>(null);
+  const [album, setAlbum] = useState<UgreenPerson | null>(null);
   const [nameState, setNameState] = useState<"named" | "unnamed">("named");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -113,13 +107,12 @@ export function UgreenPeople() {
 
   const { data, isPending, isError, isFetching, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
     queryKey: ["ugreen-people", nameState, query],
+    enabled: !personId,
     initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }): Promise<PeoplePage> => {
+    queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ name_state: nameState, offset: String(pageParam) });
       if (nameState === "named" && query) params.set("q", query);
-      const response = await fetch(`${BACKEND}/ugreen/people?${params}`, { signal });
-      if (!response.ok) throw new Error("People could not be loaded.");
-      return response.json();
+      return fetchUgreenPeople(params, signal);
     },
     getNextPageParam: page => page.next_offset ?? undefined,
     staleTime: 60_000,
@@ -138,8 +131,13 @@ export function UgreenPeople() {
     return () => observer.disconnect();
   }, [album, fetchNextPage, hasNextPage, isError, isFetching]);
 
+  const selectedAlbum = linkedPerson || album;
   return <main className="kx-page kx-people-page" ref={page}>
-    {album ? <PeopleAlbum key={album.album_id} album={album} onBack={() => setAlbum(null)} /> : <>
+    {personId && shortcuts.isPending ? <KxSkeletonCards count={8} minWidth={116} height={148} />
+      : selectedAlbum ? <PeopleAlbum key={selectedAlbum.album_id} album={selectedAlbum} onBack={() => {
+        setAlbum(null);
+        if (personId) router.replace("/people");
+      }} /> : <>
       <div className="kx-pagehead">
         <h1 className="kx-title">People</h1>
         <div className="kx-pagehead-pills">
@@ -148,7 +146,6 @@ export function UgreenPeople() {
             <input aria-label="Find a person" placeholder="Find a person" maxLength={120} value={input}
               onChange={event => { setInput(event.target.value); setNameState("named"); }} />
           </label>
-          <button className="kx-button" onClick={() => router.push("/people?source=kindred")}>Kindred groups</button>
         </div>
       </div>
       <div className="kx-chiprow kx-people-tabs" role="group" aria-label="People by name">

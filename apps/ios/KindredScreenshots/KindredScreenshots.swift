@@ -60,6 +60,9 @@ final class KindredScreenshots: XCTestCase {
         let events = app.buttons["Events"]
         XCTAssertTrue(events.waitForExistence(timeout: 5))
         events.tap()
+        let weddings = app.buttons["library.eventType.Weddings"]
+        XCTAssertTrue(weddings.waitForExistence(timeout: 5))
+        weddings.tap()
         let wedding = app.buttons["Alex & Sam’s Wedding"]
         XCTAssertTrue(wedding.waitForExistence(timeout: 5))
         wedding.tap()
@@ -75,10 +78,10 @@ final class KindredScreenshots: XCTestCase {
         wait(for: [filtered], timeout: 5)
         app.navigationBars.buttons.firstMatch.tap()
 
-        let more = app.buttons["More categories"]
+        let more = app.buttons["Categories"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
-        app.buttons["Professional Photos"].tap()
+        app.buttons["library.category.Professional Photos"].tap()
         let collection = app.buttons["library.collection.demo-professional"]
         XCTAssertTrue(collection.waitForExistence(timeout: 5))
         collection.tap()

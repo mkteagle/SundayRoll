@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { VirtualPhotoRows } from "./virtual-photo-rows";
 import { ChevronDownIcon, NavIcon, SearchIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
 
@@ -15,7 +14,7 @@ import { KxEmpty, KxEmptyLibrary, KxErrorBanner, KxSkeletonGrid } from "@/compon
 import { KxSelectBar } from "@/components/kx/select-bar";
 import { useLibraryDayLabels } from "@/components/kx/day-labels";
 import { formatDuration, groupByDay, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
-import { eventCategories, eventCategoryURL, eventSection, type Album } from "@/components/kx/album-card";
+import { eventCategoryURL, eventSection, type Album } from "@/components/kx/album-card";
 import { ConcertDetails } from "@/components/kx/concert-details";
 
 type Page = { photos: LibraryPhoto[]; next_cursor: string | null; thumbnailScope?: string; professional?: boolean };
@@ -45,12 +44,11 @@ interface Marquee {
   height: number;
 }
 
-export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = false }: { timeline?: boolean; albumId?: string; junkOnly?: boolean }) {
+export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = false, professionalOnly = false }: { timeline?: boolean; albumId?: string; junkOnly?: boolean; professionalOnly?: boolean }) {
   const { selecting, setSelecting, selected, setSelected, toggleSelected, setUploadOpen, tile, zoomIn, zoomOut } = useKxUi();
   const { openLightbox } = useLightbox();
-  const router = useRouter();
-  const mainLibrary = !albumId && !timeline && !junkOnly;
-  const { data: counts } = useLibraryMediaCounts(junkOnly ? "junk" : "library", !albumId);
+  const mainLibrary = !albumId && !timeline && !junkOnly && !professionalOnly;
+  const { data: counts } = useLibraryMediaCounts(junkOnly ? "junk" : "library", !albumId && !professionalOnly);
 
 
 
@@ -77,7 +75,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
   const [seekYear, setSeekYear] = useState<number | null>(null);
   const [visibleYear, setVisibleYear] = useState<number | null>(null);
   const [mediaChoice, setMediaChoice] = useState("all");
-  const professional = mediaChoice === "professional";
+  const professional = professionalOnly || mediaChoice === "professional";
   const media = professional ? "photo" : mediaChoice;
   function changeMedia(value: string) {
     setMediaChoice(value);
@@ -365,9 +363,10 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
         <div className="kx-pagehead-copy">
           {albumId && <Link href={albumBack.href} className="kx-connection-help">← {albumBack.label}</Link>}
           {junkOnly && <Link href="/gallery" className="kx-connection-help">← Library</Link>}
-          <h1 className="kx-title">{albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : "Library"}</h1>
+          {professionalOnly && <Link href="/categories" className="kx-connection-help">← Categories</Link>}
+          <h1 className="kx-title">{albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : professionalOnly ? "Professional Photos" : "Library"}</h1>
         </div>
-        {!albumId && !timeline && !junkOnly && (
+        {mainLibrary && (
           <Link href="/search?focus=1" className="kx-library-search">
             <SearchIcon size={20} />
             Search your library
@@ -386,22 +385,13 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
       {junkOnly && <p className="kx-setting-description">Automatically marked photos. A household owner can keep individual photos from the photo viewer.</p>}
       <div className="kx-library-filters">
         <div className="kx-chiprow" role="group" aria-label="Library filters">
-          {!junkOnly && [["all", mainLibrary ? "All" : "All media"], ["photo", "Photos"], ["video", "Videos"],
+          {!junkOnly && !professionalOnly && [["all", mainLibrary ? "All" : "All media"], ["photo", "Photos"], ["video", "Videos"],
             ...(showProfessionalChip ? [["professional", "Professional Photos"]] : [])].map(([value, label]) => (
             <button key={value} className={`kx-chip ${mediaChoice === value ? "is-active" : ""}`} aria-pressed={mediaChoice === value} onClick={() => changeMedia(value)}>{label}</button>
           ))}
-          {mainLibrary && <select className={`kx-chip ${professional ? "is-active" : ""}`} aria-label="Categories"
-            value={professional ? "professional" : ""} onChange={event => {
-              const category = event.target.value;
-              if (category === "" || category === "professional") changeMedia(category || "all");
-              else router.push(eventCategoryURL(category));
-            }}>
-            <option value="">Categories</option>
-            <option value="professional">Professional Photos</option>
-            <optgroup label="Events">
-              {Object.entries(eventCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </optgroup>
-          </select>}
+          {mainLibrary && <Link className="kx-chip kx-categories-entry" href="/categories" prefetch={false}>
+            Categories <NavIcon d="M9 6l6 6-6 6" size={15} />
+          </Link>}
           <button className={`kx-chip withface ${dateTo || seekYear ? "is-active" : ""}`} aria-expanded={dateOpen} onClick={() => setDateOpen(!dateOpen)}>
             <NavIcon d="M3 6h18v15H3z M3 10h18 M8 3v5m8-5v5" size={16} />
             Date{dateTo || seekYear ? ` · ${dateTo || seekYear}` : ""} <ChevronDownIcon />
@@ -410,7 +400,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
             <NavIcon d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" size={16} />
             <ChevronDownIcon />
           </button>
-          {!albumId && !timeline && !junkOnly && <Link className="kx-chip" href="/gallery/junk">Junk</Link>}
+          {mainLibrary && <Link className="kx-chip" href="/gallery/junk">Junk</Link>}
           {layoutOpen && <div className="kx-tile-size" role="group" aria-label="Adjust tile size">
             <button className="kx-iconbutton" onClick={zoomOut} disabled={tile <= TILE_MIN} aria-label="Smaller tiles"><ZoomOutIcon /></button>
             <button className="kx-iconbutton" onClick={zoomIn} disabled={tile >= TILE_MAX} aria-label="Bigger tiles"><ZoomInIcon /></button>
@@ -454,7 +444,8 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
           {isPending && <KxSkeletonGrid count={18} />}
           {!isPending && !error && photos.length === 0 && (junkOnly
             ? <KxEmpty title="No marked photos here" body="Photos that Kindred marks will appear here." />
-            : professional ? <KxEmpty title="No professional photos match these filters" body="Choose another date or select All media." /> : <KxEmptyLibrary />)}
+            : professional ? <KxEmpty title="No professional photos match these filters" body={professionalOnly ? "Clear the date filter or browse all photos." : "Choose another date or select All media."}
+                action={professionalOnly ? { label: "Browse the library", href: "/gallery" } : undefined} /> : <KxEmptyLibrary />)}
           {error && (
             <KxErrorBanner
               detail={(error as Error).message}

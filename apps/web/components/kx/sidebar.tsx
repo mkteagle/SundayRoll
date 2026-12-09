@@ -7,6 +7,8 @@ import type { KeyboardEvent, Ref } from "react";
 import type { User } from "@/types";
 import { KxUserMenu, displayNameOf } from "./user-menu";
 import { useStorageStatus } from "./use-library";
+import { useSidebarPeople } from "./use-people";
+import { OptimizedPhoto } from "@/components/optimized-photo";
 import { BrandMark, BrandWordmark } from "@/components/brand-mark";
 import { CloseIcon, LIBRARY_ICON_PATHS, NavIcon, SidebarIcon } from "./icons";
 import { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_WIDTH_KEY } from "./sidebar-script";
@@ -14,28 +16,11 @@ import { useKxUi } from "./ui-state";
 
 const LIBRARY_ROWS = [
   { href: "/gallery", label: "Library", icon: LIBRARY_ICON_PATHS.allPhotos },
+  { href: "/categories", label: "Categories", icon: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z" },
   { href: "/search", label: "Search", icon: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" },
   { href: "/people", label: "People", icon: LIBRARY_ICON_PATHS.people },
   { href: "/albums", label: "Albums", icon: "M3 7h7l2 2h9v11H3z M3 7V4h7l2 3" },
-  { href: "/favorites", label: "Favorites", icon: LIBRARY_ICON_PATHS.favorites },
-  { href: "/videos", label: "Videos", icon: LIBRARY_ICON_PATHS.videos },
   { href: "/settings", label: "Settings", icon: "M4 6h16M4 12h16M4 18h16 M9 4v4m6 2v4m-6 2v4" },
-];
-
-const WAYS_IN_ROWS = [
-  { href: "/pipelines", label: "Indexer", icon: "M3 12h4l3-7 4 14 3-7h4" },
-  { href: "/timeline", label: "Timeline", icon: LIBRARY_ICON_PATHS.timeline },
-  { href: "/animals", label: "Animals", icon: LIBRARY_ICON_PATHS.animals },
-  { href: "/vehicles", label: "Vehicles", icon: LIBRARY_ICON_PATHS.vehicles },
-  { href: "/locations", label: "Locations", icon: LIBRARY_ICON_PATHS.locations },
-  { href: "/shares", label: "Shared", icon: LIBRARY_ICON_PATHS.shared },
-  { href: "/activity", label: "Activity", icon: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" },
-  { href: "/events", label: "Events", icon: "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z M4 22v-7" },
-  { href: "/together", label: "Together", icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2 M23 21v-2a4 4 0 00-3-3.87 M16 3.13a4 4 0 010 7.75 M9 7a4 4 0 11-8 0 4 4 0 018 0z" },
-  { href: "/colors", label: "Colors", icon: "M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485" },
-  { href: "/objects", label: "Objects", icon: "M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z M3.27 6.96L12 12.01l8.73-5.05 M12 22.08V12" },
-  { href: "/landmarks", label: "Landmarks", icon: "M3 21l1.65-3.8a9 9 0 1114.7 0L21 21 M12 3v1m0 16v1m8.66-13.5l-.87.5M4.21 7.5l-.87.5m17.32 5l-.87-.5M4.21 12.5l-.87-.5" },
-  { href: "/duplicates", label: "Duplicates", icon: "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" },
 ];
 
 /** Where the rail tooltip should be drawn, in viewport coordinates. */
@@ -44,6 +29,11 @@ interface RailTip {
   top: number;
   left: number;
 }
+
+const CATEGORY_DESTINATIONS = [
+  "/events", "/gallery/professional", "/animals", "/vehicles", "/locations", "/colors", "/objects", "/landmarks",
+  "/favorites", "/videos", "/timeline", "/shares", "/together", "/duplicates", "/activity",
+];
 
 function BrandLockup() {
   return (
@@ -153,7 +143,6 @@ function NavRow({
   label,
   icon,
   active,
-  wide,
   collapsed,
   onNavigate,
   onShowTip,
@@ -163,8 +152,6 @@ function NavRow({
   label: string;
   icon: string;
   active: boolean;
-  /** WAYS IN rows sit a shade lighter than LIBRARY rows, per the handoff. */
-  wide: boolean;
   collapsed: boolean;
   onNavigate: () => void;
   onShowTip: (label: string, el: HTMLElement) => void;
@@ -192,7 +179,7 @@ function NavRow({
       // ahead of the data the page actually needs. Next still prefetches on
       // hover, which is the intent that matters.
       prefetch={false}
-      className={`kx-navrow ${wide ? "with-icon" : ""} ${active ? "is-active" : ""}`}
+      className={`kx-navrow${active ? " is-active" : ""}`}
       aria-current={active ? "page" : undefined}
       aria-label={label}
       onPointerEnter={reveal}
@@ -208,6 +195,45 @@ function NavRow({
       <span className="kx-navlabel">{label}</span>
 
     </Link>
+  );
+}
+
+function PeopleShortcuts({ open, collapsed, enabled, onNavigate }: {
+  open: boolean;
+  collapsed: boolean;
+  enabled: boolean;
+  onNavigate: () => void;
+}) {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(width > 640px)");
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const visible = open || (wide && !collapsed);
+  const { data } = useSidebarPeople(enabled && visible);
+  if (!visible || !data?.albums.length) return null;
+
+  return (
+    <nav className="kx-sidebar-people" aria-label="People shortcuts">
+      <span className="kx-sidebar-people-heading" aria-hidden="true">People</span>
+      <div className="kx-sidebar-avatars">
+        {data.albums.slice(0, 4).map(person => (
+          <Link key={person.album_id} href={`/people?person=${encodeURIComponent(person.album_id)}`}
+            prefetch={false} onClick={onNavigate} className="kx-sidebar-avatar"
+            aria-label={person.display_name ?? "Person"} title={person.display_name ?? undefined}>
+            <span aria-hidden="true">{person.display_name?.trim().slice(0, 1).toLocaleUpperCase() ?? "?"}</span>
+            {person.cover_photo_id && <OptimizedPhoto photoId={person.cover_photo_id} video={person.cover_media_kind === "video"} />}
+          </Link>
+        ))}
+        <Link href="/people" prefetch={false} onClick={onNavigate} className="kx-sidebar-avatar"
+          aria-label="Show all people" title="Show all people">
+          <span aria-hidden="true">…</span>
+        </Link>
+      </div>
+    </nav>
   );
 }
 
@@ -232,12 +258,13 @@ export function KxSidebar({ user, open, closeButtonRef, onClose }: {
   const pathname = usePathname();
   const { railCollapsed } = useKxUi();
   const [tip, setTip] = useState<RailTip | null>(null);
-  const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
-
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`) ||
-    (href === "/settings" && pathname === "/storage");
-  const showMore = moreOpen ?? WAYS_IN_ROWS.some(row => isActive(row.href));
+  const insideCategory = CATEGORY_DESTINATIONS.some(path => pathname === path || pathname.startsWith(`${path}/`));
+  const isActive = (href: string) => {
+    if (href === "/categories" && insideCategory) return true;
+    if (href === "/gallery" && insideCategory) return false;
+    return pathname === href || pathname.startsWith(`${href}/`) ||
+      (href === "/settings" && (pathname === "/storage" || pathname === "/pipelines"));
+  };
 
   const hideTip = useCallback(() => setTip(null), []);
 
@@ -273,64 +300,22 @@ export function KxSidebar({ user, open, closeButtonRef, onClose }: {
       </div>
 
       <div className="kx-sidebar-scroll" onScroll={hideTip}>
-      <nav className="kx-navgroup" aria-label="Library">
-        {LIBRARY_ROWS.map((row) => (
-          <NavRow
-            key={row.href}
-            href={row.href}
-            label={row.label}
-            icon={row.icon}
-            active={isActive(row.href)}
-            wide={false}
-            collapsed={railCollapsed}
-            onNavigate={onClose}
-            onShowTip={showTip}
-            onHideTip={hideTip}
-          />
-        ))}
-      </nav>
-
-      <div className="kx-more-nav" onKeyDown={(event) => {
-        if (event.key === "Escape" && showMore) {
-          event.stopPropagation();
-          setMoreOpen(false);
-          moreButton.current?.focus();
-        }
-      }}>
-        <button
-          ref={moreButton}
-          type="button"
-          className="kx-more-nav-button"
-          aria-label="Explore more"
-          aria-expanded={showMore}
-          aria-controls="kx-more-navigation"
-          onClick={() => setMoreOpen(!showMore)}
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="5" cy="12" r="2.65" />
-            <circle cx="12" cy="12" r="2.65" />
-            <circle cx="19" cy="12" r="2.65" />
-          </svg>
-        </button>
-        <div id="kx-more-navigation" hidden={!showMore}>
-          <nav className="kx-navgroup" aria-label="Explore more">
-            {WAYS_IN_ROWS.map((row) => (
-              <NavRow
-                key={row.href}
-                href={row.href}
-                label={row.label}
-                icon={row.icon}
-                active={isActive(row.href)}
-                wide
-                collapsed={railCollapsed}
-                onNavigate={onClose}
-                onShowTip={showTip}
-                onHideTip={hideTip}
-              />
-            ))}
-          </nav>
-        </div>
-      </div>
+        <nav className="kx-navgroup" aria-label="Library">
+          {LIBRARY_ROWS.map((row) => (
+            <NavRow
+              key={row.href}
+              href={row.href}
+              label={row.label}
+              icon={row.icon}
+              active={isActive(row.href)}
+              collapsed={railCollapsed}
+              onNavigate={onClose}
+              onShowTip={showTip}
+              onHideTip={hideTip}
+            />
+          ))}
+        </nav>
+        <PeopleShortcuts open={open} collapsed={railCollapsed} enabled={Boolean(user)} onNavigate={onClose} />
       </div>
       <div className="kx-sidebar-account">
         <div className="kx-account-row"><KxUserMenu user={user} placement="sidebar" />

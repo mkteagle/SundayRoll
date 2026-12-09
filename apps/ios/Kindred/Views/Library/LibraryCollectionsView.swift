@@ -2,14 +2,14 @@ import SwiftUI
 
 struct LibraryCollectionsView<Header: View>: View {
     enum Kind {
-        case events
+        case events(Album.EventSection)
         case professional
         case locations
         case categories(LibraryCategoryGroup)
 
         var title: String {
             switch self {
-            case .events: "Events"
+            case .events(let section): section.rawValue
             case .professional: "Professional Photos"
             case .locations: "Locations"
             case .categories(.scenes): "Landmarks"
@@ -63,21 +63,10 @@ struct LibraryCollectionsView<Header: View>: View {
     private var collections: some View {
         switch kind {
         case .events:
-            let sections = Dictionary(grouping: albums, by: \.eventSection)
-            ForEach(Album.EventSection.allCases, id: \.self) { section in
-                if let entries = sections[section], !entries.isEmpty {
-                    Text(section.rawValue)
-                        .font(.kindredTitle)
-                        .accessibilityAddTraits(.isHeader)
-                    albumGrid(entries)
-                }
-            }
-            NavigationLink {
-                OtherLibraryEventsView()
-            } label: {
-                Label("Other Events", systemImage: "calendar")
-                    .font(.kindredTitle)
-                    .frame(minHeight: 44)
+            if albums.isEmpty {
+                ContentUnavailableView("No events in this category yet", systemImage: "calendar")
+            } else {
+                albumGrid(albums)
             }
         case .professional:
             if albums.isEmpty {
@@ -145,8 +134,8 @@ struct LibraryCollectionsView<Header: View>: View {
                 let result = demo.isActive ? demo.discoveryAlbums : try await APIClient.shared.albums()
                 guard !Task.isCancelled else { return }
                 switch kind {
-                case .events:
-                    albums = result.filter { $0.id != nil && $0.photo_count > 0 && $0.eventSection != nil }
+                case .events(let section):
+                    albums = result.filter { $0.id != nil && $0.photo_count > 0 && $0.eventSection == section }
                         .sorted { $0.eventDate > $1.eventDate }
                 default:
                     albums = result.filter { $0.id != nil && $0.isProfessionalCollection }
@@ -169,7 +158,7 @@ struct LibraryCollectionsView<Header: View>: View {
     }
 }
 
-private struct OtherLibraryEventsView: View {
+struct OtherLibraryEventsView: View {
     @State private var events: [LibraryEvent] = []
     @State private var count = 0
     @State private var isLoading = false

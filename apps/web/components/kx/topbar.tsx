@@ -39,7 +39,7 @@ export function KxTopbar({
 }) {
   const pathname = usePathname();
   const { setSearchOpen, setUploadOpen } = useKxUi();
-  const pageOwnsHeader = ["/gallery", "/gallery/junk", "/people", "/search", "/timeline", "/settings"].includes(pathname)
+  const pageOwnsHeader = ["/gallery", "/gallery/junk", "/gallery/professional", "/categories", "/people", "/search", "/timeline", "/settings"].includes(pathname)
     || pathname.startsWith("/settings/") || pathname.startsWith("/albums/");
   const { query } = useKxSearch();
   const term = query.trim();

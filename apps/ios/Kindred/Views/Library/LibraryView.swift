@@ -7,6 +7,7 @@ struct LibraryView: View {
         case all = "All"
         case people = "People"
         case events = "Events"
+        case categories = "Categories"
         case animals = "Pets"
         case videos = "Videos"
         case professional = "Professional Photos"
@@ -26,6 +27,7 @@ struct LibraryView: View {
             case .people: "person"
             case .animals: "pawprint"
             case .events: "calendar"
+            case .categories: "square.grid.2x2"
             case .videos: "play"
             case .professional: "camera"
             case .vehicles: "car"
@@ -37,6 +39,7 @@ struct LibraryView: View {
     }
 
     @State private var scope: Scope = .all
+    @State private var eventSection: Album.EventSection?
     @State private var gallery = GalleryViewModel()
     @State private var viewing: LibraryPhoto?
     @State private var showAlbumPicker = false
@@ -50,7 +53,7 @@ struct LibraryView: View {
     private var gutter: CGFloat { expanded ? KindredTabletLayout.gutter : KindredTheme.gutter }
     private var tileGap: CGFloat { expanded ? 7 : 6 }
     private var primaryScopes: [Scope] { expanded ? Scope.tabletPrimary : Scope.primary }
-    private var additionalScopes: [Scope] { Scope.allCases.filter { !primaryScopes.contains($0) } }
+    private var categoryActive: Bool { !primaryScopes.contains(scope) }
 
     var body: some View {
         NavigationStack {
@@ -66,7 +69,24 @@ struct LibraryView: View {
                     case .animals:
                         ClusterGridView(category: .pets) { chipHeader }
                     case .events:
-                        LibraryCollectionsView(kind: .events) { chipHeader }
+                        if let eventSection {
+                            LibraryCollectionsView(kind: .events(eventSection)) {
+                                chipHeader
+                                Button {
+                                    self.eventSection = nil
+                                } label: {
+                                    Label("All event types", systemImage: "chevron.left")
+                                        .font(.kindredBody)
+                                        .frame(minHeight: 44)
+                                }
+                                .padding(.horizontal, gutter)
+                            }
+                            .id(eventSection)
+                        } else {
+                            categoryBrowser(eventsOnly: true)
+                        }
+                    case .categories:
+                        categoryBrowser(eventsOnly: false)
                     case .videos:
                         VideosView { chipHeader }
                     case .professional:
@@ -250,6 +270,7 @@ struct LibraryView: View {
                 HStack(spacing: 8) {
                     ForEach(primaryScopes) { item in
                         Button {
+                            if item == .events { eventSection = nil }
                             scope = item
                         } label: {
                             HStack(spacing: 6) {
@@ -271,47 +292,120 @@ struct LibraryView: View {
                     }
                 }
             }
-            Menu {
-                ForEach(additionalScopes) { item in
-                    Button {
-                        scope = item
-                    } label: {
-                        Label(item.rawValue, systemImage: scope == item ? "checkmark" : (item.symbol ?? "photo"))
-                    }
-                }
+            Button {
+                scope = .categories
             } label: {
                 ViewThatFits(in: .horizontal) {
-                    Label {
+                    HStack(spacing: 5) {
                         Text("Categories")
-                    } icon: {
-                        Image(systemName: "chevron.down")
+                        Image(systemName: "chevron.right")
                             .font(.system(size: 11, weight: .semibold))
                     }
-                    .labelStyle(CategoryMenuLabelStyle())
-                    Image(systemName: "line.3.horizontal.decrease")
+                    .fixedSize()
+                    Image(systemName: "square.grid.2x2")
                 }
                 .font(.body(14, weight: .semibold, relativeTo: .body))
-                .foregroundStyle(additionalScopes.contains(scope) ? KindredTheme.onHighlight : KindredTheme.ink)
+                .foregroundStyle(categoryActive ? KindredTheme.onHighlight : KindredTheme.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 36)
-                .background(additionalScopes.contains(scope) ? KindredTheme.highlight : Color.clear, in: Capsule())
+                .background(categoryActive ? KindredTheme.highlight : Color.clear, in: Capsule())
                 .overlay(Capsule().strokeBorder(KindredTheme.hairlineStrong))
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("More categories")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Categories")
+            .accessibilityAddTraits(categoryActive ? .isSelected : [])
         }
         .padding(.horizontal, gutter)
     }
 
-    private struct CategoryMenuLabelStyle: LabelStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 5) {
-                configuration.title
-                configuration.icon
+    private var categoryColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: 145), spacing: 9)]
+    }
+
+    private func categoryBrowser(eventsOnly: Bool) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(eventsOnly ? "Events" : "Categories")
+                    .font(.display(34, relativeTo: .largeTitle))
+                    .foregroundStyle(KindredTheme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, gutter)
+                chipHeader
+
+                VStack(alignment: .leading, spacing: 12) {
+                    if !eventsOnly { categoryHeading("Events") }
+                    LazyVGrid(columns: categoryColumns, spacing: 9) {
+                        ForEach(Album.EventSection.allCases, id: \.self) { section in
+                            Button {
+                                eventSection = section
+                                scope = .events
+                            } label: {
+                                categoryLabel(section.rawValue)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(section.rawValue)
+                            .accessibilityIdentifier("library.eventType.\(section.rawValue)")
+                        }
+                        NavigationLink {
+                            OtherLibraryEventsView()
+                        } label: {
+                            categoryLabel("Other Events")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if !eventsOnly {
+                        categoryHeading("Photography")
+                        scopeGrid([.professional, .videos])
+                        categoryHeading("Subjects and places")
+                        scopeGrid([.people, .animals, .locations, .scenes, .vehicles, .objects])
+                    }
+                }
+                .padding(.horizontal, gutter)
             }
-            .fixedSize()
+            .padding(.vertical, 8)
         }
+    }
+
+    private func categoryHeading(_ title: String) -> some View {
+        Text(title)
+            .font(.kindredH2)
+            .foregroundStyle(KindredTheme.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func scopeGrid(_ scopes: [Scope]) -> some View {
+        LazyVGrid(columns: categoryColumns, spacing: 9) {
+            ForEach(scopes) { item in
+                Button {
+                    scope = item
+                } label: {
+                    categoryLabel(item.rawValue)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.rawValue)
+                .accessibilityIdentifier("library.category.\(item.rawValue)")
+            }
+        }
+    }
+
+    private func categoryLabel(_ title: String) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.body(14, weight: .semibold, relativeTo: .body))
+            Spacer(minLength: 2)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(KindredTheme.ink)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(minHeight: 48)
+        .background(KindredTheme.sheet, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(KindredTheme.hairline))
+        .contentShape(Rectangle())
     }
 
     private struct JournalSection: Identifiable {

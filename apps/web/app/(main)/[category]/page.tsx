@@ -387,8 +387,7 @@ function VirtualizedGrid({
 
 export default function CategoryPage() {
   const params = useParams();
-  const searchParams = useSearchParams();
-  if (params.category === "people" && searchParams.get("source") !== "kindred") {
+  if (params.category === "people") {
     return <UgreenPeople />;
   }
   return <KindredCategoryPage />;

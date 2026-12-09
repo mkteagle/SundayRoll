@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 
 import { Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
@@ -265,19 +266,22 @@ function OtherEventResults({ search }: { search: string }) {
 
 function EventCategories() {
   const search = useSearchParams();
-  const router = useRouter();
   const requested = search.get("category");
   const category = requested && Object.hasOwn(eventCategories, requested) ? requested as EventCategory : "concerts";
 
   return (
     <>
-      <div className="kx-date-filter">
-        <label>Categories
-          <select className="kx-input" value={category} onChange={event => router.push(eventCategoryURL(event.target.value))}>
-            {Object.entries(eventCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>
-      </div>
+      <Link href="/categories" className="kx-category-back">← Categories</Link>
+      <h1 className="kx-title">{eventCategories[category]}</h1>
+      <nav className="kx-event-types" aria-label="Event categories">
+        {Object.entries(eventCategories).map(([id, label]) => (
+          <Link key={id} href={eventCategoryURL(id)} prefetch={false}
+            className={`kx-chip${category === id ? " is-active" : ""}`}
+            aria-current={category === id ? "page" : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
       {category === "other-events" ? <OtherEvents /> : <EventAlbumsBrowser key={category} category={category} />}
     </>
   );
@@ -286,8 +290,7 @@ function EventCategories() {
 export default function EventsPage() {
   return (
     <main className="kx-page">
-      <h1 className="kx-title">Events</h1>
-      <Suspense fallback={<p role="status">Opening events…</p>}>
+      <Suspense fallback={<><h1 className="kx-title">Events</h1><p role="status">Opening events…</p></>}>
         <EventCategories />
       </Suspense>
     </main>

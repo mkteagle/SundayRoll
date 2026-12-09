@@ -51,14 +51,32 @@ export function useNamedPeople(category = "people", enabled = true) {
   });
 }
 
-interface UgreenNamedPeoplePage {
-  albums: {
-    album_id: string;
-    display_name: string | null;
-    cover_photo_id: string | null;
-    cover_media_kind: "photo" | "video" | null;
-  }[];
+export interface UgreenPerson {
+  album_id: string;
+  display_name: string | null;
+  photo_count: number;
+  cover_photo_id: string | null;
+  cover_media_kind: "photo" | "video" | null;
+}
+
+export interface UgreenPeoplePage {
+  albums: UgreenPerson[];
   next_offset: number | null;
+}
+
+export async function fetchUgreenPeople(params: URLSearchParams, signal: AbortSignal): Promise<UgreenPeoplePage> {
+  const response = await fetch(`${BACKEND}/ugreen/people?${params}`, { signal });
+  if (!response.ok) throw new Error("People could not be loaded.");
+  return response.json();
+}
+
+export function useSidebarPeople(enabled: boolean) {
+  return useQuery({
+    queryKey: ["ugreen-people", "sidebar"],
+    enabled,
+    queryFn: ({ signal }) => fetchUgreenPeople(new URLSearchParams({ name_state: "named", limit: "4" }), signal),
+    staleTime: 60_000,
+  });
 }
 
 export function useUgreenNamedPeople(enabled: boolean) {
@@ -69,9 +87,9 @@ export function useUgreenNamedPeople(enabled: boolean) {
       const people: NamedPerson[] = [];
       let offset: number | null = 0;
       while (offset !== null) {
-        const response = await fetch(`${BACKEND}/ugreen/people?name_state=named&limit=96&offset=${offset}`, { signal });
-        if (!response.ok) throw new Error("People could not be loaded.");
-        const page: UgreenNamedPeoplePage = await response.json();
+        const page = await fetchUgreenPeople(new URLSearchParams({
+          name_state: "named", limit: "96", offset: String(offset),
+        }), signal);
         for (const album of page.albums) {
           if (!album.display_name) continue;
           people.push({

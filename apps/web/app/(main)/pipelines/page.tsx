@@ -99,7 +99,8 @@ export default function PipelinesPage() {
 
   return (
     <main className="kx-page" style={{ maxWidth: 900 }}>
-      <h1 className="kx-title">Library pipelines</h1>
+      <Link href="/settings/backup" className="kx-category-back">← Backup &amp; Sync</Link>
+      <h1 className="kx-title">Indexing progress</h1>
       <p className="kx-lede">
         Live progress for NAS discovery, thumbnails, R2 uploads, and Flickr backup.
       </p>
