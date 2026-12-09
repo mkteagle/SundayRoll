@@ -4,7 +4,7 @@ import { OptimizedPhoto } from "@/components/optimized-photo";
 
 import { Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
@@ -12,7 +12,9 @@ import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states"
 import { photoThumb } from "@/lib/photo-url";
 import { EventAlbumsBrowser } from "@/components/kx/event-albums-browser";
 import { eventCategories, eventCategoryURL, type EventCategory } from "@/components/kx/album-card";
-import { EventPagination, EVENT_PAGE_SIZE } from "@/components/kx/event-pagination";
+import { ScrollLoad } from "@/components/kx/scroll-load";
+
+const EVENT_BATCH_SIZE = 12;
 
 interface EventPhoto {
   photo_id: string;
@@ -194,47 +196,69 @@ function EventCard({ event }: { event: LibraryEvent }) {
 function OtherEvents() {
   const [filter, setFilter] = useState("");
   const search = useDeferredValue(filter.trim());
-  const [page, setPage] = useState(0);
-  const { data, error, isPending, refetch } = useQuery<EventsResponse>({
-    queryKey: ["kx-events", search, page],
-    queryFn: async ({ signal }) => {
-      const params = new URLSearchParams({ search, limit: String(EVENT_PAGE_SIZE), offset: String(page * EVENT_PAGE_SIZE) });
-      const response = await fetch(`${BACKEND}/events?${params}`, { signal });
-      if (!response.ok) throw new Error("Your events could not be loaded.");
-      return response.json();
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const hasFullList = data?.events.length === data?.count;
-  const fullMatches = hasFullList ? data?.events.filter(event =>
-    [event.custom_name, event.name].some(name => name?.toLocaleLowerCase().includes(search.toLocaleLowerCase()))) : undefined;
-  const events = fullMatches?.slice(page * EVENT_PAGE_SIZE, (page + 1) * EVENT_PAGE_SIZE) ?? data?.events ?? [];
-  const count = fullMatches?.length ?? data?.count ?? 0;
-
   return (
     <>
       <div className="kx-date-filter">
         <label>Find an event<input className="kx-input" type="search" maxLength={160} value={filter}
-          onChange={event => { setFilter(event.target.value); setPage(0); }} /></label>
+          onChange={event => setFilter(event.target.value)} /></label>
       </div>
-      {error && <KxErrorBanner detail={error.message} onRetry={() => void refetch()} />}
-      {!error && isPending && <KxSkeletonCards count={6} minWidth={320} height={260} />}
-      {!error && !isPending && events.length === 0 && (
+      <OtherEventResults key={search} search={search} />
+    </>
+  );
+}
+
+function OtherEventResults({ search }: { search: string }) {
+  const [visible, setVisible] = useState(EVENT_BATCH_SIZE);
+  const query = useInfiniteQuery({
+    queryKey: ["kx-events", search],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }): Promise<EventsResponse> => {
+      const params = new URLSearchParams({ search, limit: String(EVENT_BATCH_SIZE), offset: String(pageParam) });
+      const response = await fetch(`${BACKEND}/events?${params}`, { signal });
+      if (!response.ok) throw new Error("Your events could not be loaded.");
+      return response.json();
+    },
+    getNextPageParam: (page, _, offset) => {
+      const nextOffset = offset + page.events.length;
+      return page.events.length && nextOffset < page.count ? nextOffset : undefined;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const first = query.data?.pages[0];
+  // Older servers return the full list with no paging or search. Keep the same
+  // interaction by revealing local matches in batches.
+  const fullMatches = first?.events.length === first?.count
+    ? first?.events.filter(event => [event.custom_name, event.name].some(
+      name => name?.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    ))
+    : undefined;
+  const events = fullMatches?.slice(0, visible) ?? query.data?.pages.flatMap(page => page.events) ?? [];
+  const canReveal = visible < (fullMatches?.length ?? 0);
+  const canFetch = query.hasNextPage && !query.isFetching && !query.error;
+
+  return (
+    <>
+      {query.error && <KxErrorBanner detail={query.error.message}
+        onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
+      {query.isPending && <KxSkeletonCards count={6} minWidth={320} height={260} />}
+      {query.isSuccess && !events.length && (
         <KxEmpty
-          title={search ? "No events match this search." : "No other events on this page."}
+          title={search ? "No events match this search." : "No other events yet."}
           body={search ? "Try a different name or date." : "Browse a category or open the library to find more photos."}
-          action={page ? undefined : { label: "Browse the library", href: "/gallery", primary: true }}
+          action={{ label: "Browse the library", href: "/gallery", primary: true }}
         />
       )}
       {events.length > 0 && (
         <div className="kx-eventgrid">
           {events.map((event, index) => (
-            <EventCard key={event.event_key || `${event.name}-${index}`} event={event} />
+            <EventCard key={`${event.event_key || event.name}-${index}`} event={event} />
           ))}
         </div>
       )}
-      {data && <EventPagination page={page} count={Math.max(count, page * EVENT_PAGE_SIZE + 1)} onChange={setPage} />}
+      {query.isFetchingNextPage && <p role="status">Loading more events…</p>}
+      {canReveal && <ScrollLoad onReach={() => setVisible(value => value + EVENT_BATCH_SIZE)} />}
+      {canFetch && <ScrollLoad onReach={() => void query.fetchNextPage({ cancelRefetch: false })} />}
     </>
   );
 }

@@ -6,13 +6,17 @@ import { useState } from "react";
 import { BACKEND, fmt } from "@/lib/constants";
 import { KxErrorBanner } from "@/components/kx/states";
 import { useKxUi } from "@/components/kx/ui-state";
-import { AlbumCard, albumsQuery } from "@/components/kx/album-card";
+import { AlbumCard, albumsQuery, eventCategoryURL } from "@/components/kx/album-card";
 import { useUser } from "@/lib/use-user";
+import { ScrollLoad } from "@/components/kx/scroll-load";
+
+const ALBUM_BATCH_SIZE = 24;
 
 type FlickrImport = { albums: number; matched_items: number; unmatched_items: number; skipped_small_albums?: number };
 
 export default function AlbumsPage() {
   const [filter, setFilter] = useState("");
+  const [visible, setVisible] = useState(ALBUM_BATCH_SIZE);
   const { setUploadOpen } = useKxUi();
   const { isAdmin } = useUser();
   const queryClient = useQueryClient();
@@ -37,7 +41,7 @@ export default function AlbumsPage() {
       <div className="kx-pagehead">
         <h1 className="kx-title">Albums</h1>
         <div className="kx-pagehead-pills" style={{ marginLeft: "auto" }}>
-          <Link href="/events#concerts" className="kx-button">Concerts</Link>
+          <Link href={eventCategoryURL("concerts")} className="kx-button">Concerts</Link>
           {isAdmin && (
             <button className="kx-button" disabled={flickrImport.isPending} onClick={() => flickrImport.mutate()}>
               {flickrImport.isPending ? "Importing…" : "Import Flickr albums"}
@@ -57,15 +61,16 @@ export default function AlbumsPage() {
         </p>
       )}
       <input className="kx-input" aria-label="Find an album" placeholder="Find an album…" value={filter}
-        onChange={event => setFilter(event.target.value)} style={{ maxWidth: 360, marginBottom: 24 }} />
+        onChange={event => { setFilter(event.target.value); setVisible(ALBUM_BATCH_SIZE); }} style={{ maxWidth: 360, marginBottom: 24 }} />
       {query.error && <KxErrorBanner detail={query.error.message} onRetry={() => void query.refetch()} />}
       {query.isPending && <p role="status">Opening your albums…</p>}
       {!query.isPending && !query.error && !albums.length && (
         <p className="kx-lede">{filter ? "No albums match that name." : "Your albums will appear here. Add photos to create your first one."}</p>
       )}
       <div className="kx-album-cards">
-        {albums.map(album => <AlbumCard key={album.id} album={album} />)}
+        {albums.slice(0, visible).map(album => <AlbumCard key={album.id} album={album} />)}
       </div>
+      {visible < albums.length && <ScrollLoad onReach={() => setVisible(value => value + ALBUM_BATCH_SIZE)} />}
     </main>
   );
 }
