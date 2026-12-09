@@ -19,7 +19,7 @@ function renderHandoff() {
     }
     link.href = "kindred://pair?" + new URLSearchParams({ server: server.href, code });
     link.hidden = false;
-    message.textContent = "Open Kindred to approve this household connection.";
+    message.textContent = "Open Sunday Roll to approve this household connection.";
   } catch {
     link.removeAttribute("href");
     link.hidden = true;
@@ -36,7 +36,7 @@ export function GET() {
 <html lang="en"><head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pair a device · Kindred Photos</title>
+  <title>Pair a device · Sunday Roll</title>
   <style>
     :root { color-scheme: light dark; font: 1rem system-ui, sans-serif; }
     body { margin:0; min-height:100svh; display:grid; place-items:center; }
@@ -47,10 +47,10 @@ export function GET() {
     #open:not([hidden]) { display:inline-flex; padding:0.8rem 1.2rem; border-radius:0.8rem; background:#6554c0; color:white; text-decoration:none; font-weight:650; }
   </style>
 </head><body><main>
-  <h1>Pair with Kindred</h1>
-  <p id="message">Scan your household’s pairing code in the Kindred app.</p>
-  <a id="open" hidden>Open Kindred</a>
-  <p><a href="https://apps.apple.com/app/id6763926175">Get Kindred Photos</a></p>
+  <h1>Pair with Sunday Roll</h1>
+  <p id="message">Scan your household’s pairing code in the Sunday Roll app.</p>
+  <a id="open" hidden>Open Sunday Roll</a>
+  <p><a href="https://apps.apple.com/app/id6763926175">Get Sunday Roll</a></p>
 </main><script>${handoff}</script></body></html>`, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",

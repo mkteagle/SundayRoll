@@ -51,7 +51,7 @@ export function VirtualPhotoRows({ sections, selected, selecting, onSelectDay, o
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
-    // Filters, font loading, and shell banners can move the list without resizing it.
+    // Filters and font loading can move the list without resizing it.
     if (node.parentElement) observer.observe(node.parentElement);
     const main = node.closest("main");
     if (main) observer.observe(main);

@@ -1,11 +1,51 @@
-/* Surfaces and accent shared by the library and documentation. */
-.kx, :root:has(.kindred-docs) { --accent:#6554c0; --on-accent:#fff; --focus:#6554c0; --amber:#f28b70; --sage:#35aa9c; --brand-forest:#6554c0; --bg:#f7f7f3; --bg-blur:#f7f7f3ed; --bg-96:#f7f7f3f5; --bg-70:#f7f7f3b3; --ink:#25262c; --ink-2:#454650; --ink-3:#70717b; --ink-4:#70717b; --line:#e5e5e1; --tile-bg:#e8e7ed; --surface:#fff; --panel:#fff;
-  --sidebar-surface: #eeecf3;
+/* Sunday Roll's shared surfaces, text, and control colors. */
+.kx, :root:has(.kindred-docs) {
+  --brand-yellow: #f8cf51;
+  --brand-yellow-hover: #f4c43a;
+  --on-brand-yellow: #22241c;
+  --accent: #755513;
+  --on-accent: #fff;
+  --focus: #755513;
+  --amber: #806023;
+  --sage: #35aa9c;
+  --brand-forest: #755513;
+  --bg: #fbf5e7;
+  --bg-blur: #fbf5e7ed;
+  --bg-96: #fbf5e7f5;
+  --bg-70: #fbf5e7b3;
+  --ink: #22241c;
+  --ink-2: #45443a;
+  --ink-3: #696457;
+  --ink-4: #696457;
+  --line: #e3d9c5;
+  --tile-bg: #eee4d2;
+  --surface: #fff9ee;
+  --panel: #fff9ee;
+  --panel-2: #fff9eef5;
+  --sidebar-surface: #f6eedf;
   --brand-link: var(--accent);
-  --brand-tint: #eeeaf8;
+  --brand-tint: #f5e7bf;
+  --editorial: Georgia, "Times New Roman", serif;
 }
-:root[data-theme="dark"] .kx, :root[data-theme="dark"]:has(.kindred-docs) { --bg:#191820; --bg-blur:#191820ed; --bg-96:#191820f5; --bg-70:#191820b3; --ink:#f4f1ff; --ink-2:#dfdce9; --ink-3:#aaa6bb; --ink-4:#aaa6bb; --line:#383442; --tile-bg:#302c3e; --surface:#24232e; --panel:#24232e; --panel-2:#24232ef5;
-  --sidebar-surface: #25232f;
-  --brand-link: #c5b8f8;
-  --brand-tint: #39304e;
+
+:root[data-theme="dark"] .kx, :root[data-theme="dark"]:has(.kindred-docs) {
+  --accent: #f8cf51;
+  --on-accent: #22241c;
+  --focus: #f8cf51;
+  --amber: #deb86b;
+  --bg: #191913;
+  --bg-blur: #191913ed;
+  --bg-96: #191913f5;
+  --bg-70: #191913b3;
+  --ink: #fbf5e7;
+  --ink-2: #e1d9c8;
+  --ink-3: #b3a892;
+  --ink-4: #b3a892;
+  --line: #403a2c;
+  --tile-bg: #343126;
+  --surface: #24231a;
+  --panel: #24231a;
+  --panel-2: #24231af5;
+  --sidebar-surface: #201f17;
+  --brand-tint: #473e2c;
 }

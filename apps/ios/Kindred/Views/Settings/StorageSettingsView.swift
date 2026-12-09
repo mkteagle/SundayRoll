@@ -211,7 +211,7 @@ struct FreeSpaceConfirmSheet: View {
                 .padding(.top, 16)
 
             // Body
-            Text("Kindred checks both your NAS and Flickr before removing local copies.")
+            Text("Sunday Roll checks both your NAS and Flickr before removing local copies.")
                 .font(.kindredBody)
                 .foregroundStyle(KindredTheme.pine)
                 .multilineTextAlignment(.center)

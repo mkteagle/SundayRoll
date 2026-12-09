@@ -47,7 +47,7 @@ interface RailTip {
 
 function BrandLockup() {
   return (
-    <Link href="/gallery" className="kx-brand" aria-label="Kindred, home" prefetch={false}>
+    <Link href="/gallery" className="kx-brand" aria-label="Sunday Roll home" prefetch={false}>
       <span className="kx-brand-mark"><BrandMark size={36} className="kx-mark" /></span>
       <span className="kx-brand-word"><BrandWordmark className="kx-wordmark" alt="" /></span>
     </Link>

@@ -8,7 +8,7 @@ export default function DemoLayout({
 }: {
   children: React.ReactNode;
 }) {
-  /* Hide the real Topbar and SyncProgress rendered by the parent (main)/layout.tsx.
+  /* Hide the real Topbar rendered by the parent (main)/layout.tsx.
      We cannot modify the parent layout, so we hide the real topbar via DOM once the
      demo layout mounts. The real topbar is always the first <header class="nb"> in
      the document. Our DemoTopbar renders a second one. */
@@ -17,18 +17,10 @@ export default function DemoLayout({
     if (realTopbar) {
       (realTopbar as HTMLElement).style.display = "none";
     }
-    /* Also hide the sync progress bar if present */
-    const syncBar = document.querySelector(".sync-bar-link, [class*='sync-bar']");
-    if (syncBar) {
-      (syncBar as HTMLElement).style.display = "none";
-    }
     return () => {
       /* Restore if navigating away from demo (unlikely in normal flow) */
       if (realTopbar) {
         (realTopbar as HTMLElement).style.display = "";
-      }
-      if (syncBar) {
-        (syncBar as HTMLElement).style.display = "";
       }
     };
   }, []);

@@ -17,8 +17,8 @@ struct LibraryView: View {
 
         var id: String { rawValue }
 
-        static let primary: [Self] = [.all, .people, .events, .animals, .videos]
-        static let additional = allCases.filter { !primary.contains($0) }
+        static let primary: [Self] = [.all, .people, .events]
+        static let tabletPrimary = primary + [.animals, .videos]
 
         var symbol: String? {
             switch self {
@@ -49,6 +49,8 @@ struct LibraryView: View {
     private var canvasWidth: CGFloat { expanded ? 1440 : .infinity }
     private var gutter: CGFloat { expanded ? KindredTabletLayout.gutter : KindredTheme.gutter }
     private var tileGap: CGFloat { expanded ? 7 : 6 }
+    private var primaryScopes: [Scope] { expanded ? Scope.tabletPrimary : Scope.primary }
+    private var additionalScopes: [Scope] { Scope.allCases.filter { !primaryScopes.contains($0) } }
 
     var body: some View {
         NavigationStack {
@@ -85,9 +87,12 @@ struct LibraryView: View {
             .kindredPaperBackground()
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !gallery.isSelecting {
-                    KindredAppBar(actionIcon: "plus", actionLabel: SessionManager.shared.isReadOnlyReview ? "Try importing photos on this iPhone" : "Add photos to the library", horizontalInset: gutter) {
-                        showUpload = true
-                    }
+                    KindredAppBar(
+                        actionIcon: "plus",
+                        actionLabel: uploadAccessibilityLabel,
+                        horizontalInset: gutter,
+                        onAction: scope == .all ? nil : { showUpload = true }
+                    )
                     .frame(maxWidth: canvasWidth)
                     .frame(maxWidth: .infinity)
                     .background(KindredTheme.bg)
@@ -142,17 +147,7 @@ struct LibraryView: View {
         ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !gallery.isSelecting {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Library")
-                            .font(.display(expanded ? 42 : 34, weight: .bold, relativeTo: .largeTitle))
-                            .foregroundStyle(KindredTheme.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        if !expanded, !gallery.photos.isEmpty { selectButton }
-                    }
-                    .padding(.horizontal, gutter)
-                    .padding(.top, 8)
-                    .padding(.bottom, expanded ? 7 : 13)
+                    libraryHeader
                     chipHeader.padding(.bottom, expanded ? 14 : 20)
                 }
 
@@ -192,6 +187,54 @@ struct LibraryView: View {
         }
     }
 
+    private var uploadAccessibilityLabel: String {
+        SessionManager.shared.isReadOnlyReview ? "Try importing photos on this iPhone" : "Add photos to the library"
+    }
+
+    private var libraryHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                libraryTitle
+                Spacer(minLength: 0)
+                libraryActions
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                libraryTitle
+                libraryActions
+            }
+        }
+        .padding(.horizontal, gutter)
+        .padding(.top, 8)
+        .padding(.bottom, expanded ? 8 : 12)
+    }
+
+    private var libraryTitle: some View {
+        Text("Library")
+            .font(.display(expanded ? 44 : 36, weight: .bold, relativeTo: .largeTitle))
+            .foregroundStyle(KindredTheme.ink)
+            .accessibilityAddTraits(.isHeader)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var libraryActions: some View {
+        HStack(spacing: 8) {
+            if !gallery.photos.isEmpty { selectButton }
+            Button {
+                showUpload = true
+            } label: {
+                Label("Add Photos", systemImage: "plus")
+                    .font(.body(15, weight: .semibold, relativeTo: .body))
+                    .foregroundStyle(KindredTheme.onHighlight)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(KindredTheme.highlight, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(uploadAccessibilityLabel)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
     private var selectButton: some View {
         Button("Select") { gallery.beginSelecting() }
             .font(.body(15, weight: .semibold, relativeTo: .body))
@@ -202,10 +245,10 @@ struct LibraryView: View {
     }
 
     private var chipHeader: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(Scope.primary) { item in
+                    ForEach(primaryScopes) { item in
                         Button {
                             scope = item
                         } label: {
@@ -215,12 +258,11 @@ struct LibraryView: View {
                                 }
                                 Text(expanded && item == .all ? "All Photos" : item.rawValue)
                             }
-                            .font(.body(15, weight: scope == item && expanded ? .semibold : .medium, relativeTo: .body))
-                            .foregroundStyle(scope == item && expanded ? KindredTheme.accent : KindredTheme.ink)
-                            .padding(.horizontal, 16)
+                            .font(.body(15, weight: scope == item ? .semibold : .medium, relativeTo: .body))
+                            .foregroundStyle(scope == item ? KindredTheme.onHighlight : KindredTheme.inkSecondary)
+                            .padding(.horizontal, expanded ? 16 : 12)
                             .frame(minHeight: 36)
-                            .background(scope == item ? KindredTheme.accent.opacity(expanded ? 0.2 : 0.34)
-                                        : expanded ? KindredTheme.fillStrong : KindredTheme.fillStrongest, in: Capsule())
+                            .background(scope == item ? KindredTheme.highlight : KindredTheme.fillStrong, in: Capsule())
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
@@ -230,7 +272,7 @@ struct LibraryView: View {
                 }
             }
             Menu {
-                ForEach(Scope.additional) { item in
+                ForEach(additionalScopes) { item in
                     Button {
                         scope = item
                     } label: {
@@ -238,16 +280,38 @@ struct LibraryView: View {
                     }
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 21))
-                    .foregroundStyle(Scope.additional.contains(scope) ? KindredTheme.accent : KindredTheme.ink)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                ViewThatFits(in: .horizontal) {
+                    Label {
+                        Text("Categories")
+                    } icon: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .labelStyle(CategoryMenuLabelStyle())
+                    Image(systemName: "line.3.horizontal.decrease")
+                }
+                .font(.body(14, weight: .semibold, relativeTo: .body))
+                .foregroundStyle(additionalScopes.contains(scope) ? KindredTheme.onHighlight : KindredTheme.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(additionalScopes.contains(scope) ? KindredTheme.highlight : Color.clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(KindredTheme.hairlineStrong))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("More categories")
-            if expanded, scope == .all, !gallery.photos.isEmpty { selectButton }
         }
         .padding(.horizontal, gutter)
+    }
+
+    private struct CategoryMenuLabelStyle: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 5) {
+                configuration.title
+                configuration.icon
+            }
+            .fixedSize()
+        }
     }
 
     private struct JournalSection: Identifiable {
@@ -309,7 +373,7 @@ struct LibraryView: View {
     private func daySection(_ day: PhotoDay, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(day.date?.formatted(date: .long, time: .omitted) ?? "Undated")
-                .font(.display(20, weight: .bold, relativeTo: .title3))
+                .font(.display(22, weight: .bold, relativeTo: .title3))
                 .foregroundStyle(KindredTheme.ink)
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)

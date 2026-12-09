@@ -9,14 +9,14 @@ import { passkeyError, signInWithPasskey, usePasskeySupport } from "@/lib/passke
 const ERRORS: Record<string, string> = {
   account_not_linked: "Use the sign-in method that already opens your library, then connect this provider in Settings → Integrations. New members need an invitation.",
   oauth_cancelled: "Sign-in was cancelled. You can try again whenever you’re ready.",
-  provider_unavailable: "This sign-in provider has not been configured on this Kindred server.",
+  provider_unavailable: "This sign-in provider has not been configured on this Sunday Roll server.",
   oauth_expired: "That sign-in request expired. Please try again.",
-  oauth_state: "This sign-in request no longer matches your browser session. Start again from the Kindred login page.",
+  oauth_state: "This sign-in request no longer matches your browser session. Start again from the Sunday Roll login page.",
   oauth_exchange: "The provider couldn’t complete sign-in. Ask your library owner to check the provider settings.",
-  oauth_backend: "Kindred couldn’t reach its account service. Try again in a moment.",
+  oauth_backend: "Sunday Roll couldn’t reach its account service. Try again in a moment.",
   oauth_provider: "The provider declined the sign-in request.",
-  apple_requires_https: "Apple sign-in requires Kindred’s registered HTTPS address. You can sign in here with Google or your Kindred password.",
-  account_access: "This provider couldn’t be connected to your Kindred account. Check the account or invitation and try again.",
+  apple_requires_https: "Apple sign-in requires Sunday Roll’s registered HTTPS address. You can sign in here with Google or your Sunday Roll password.",
+  account_access: "This provider couldn’t be connected to your Sunday Roll account. Check the account or invitation and try again.",
 };
 function LoginForm() {
   const params = useSearchParams();
@@ -57,18 +57,18 @@ function LoginForm() {
       const data = await response.json();
       if (!response.ok) { setError(data.detail || "Check your username and password and try again."); return; }
       window.location.assign(returnPath);
-    } catch { setError("We couldn’t reach your Kindred server. Please try again."); }
+    } catch { setError("We couldn’t reach your Sunday Roll server. Please try again."); }
     finally { setBusy(false); }
   }
   return <div className="kr-login-layout">
-    <aside className="kr-login-story"><Link href="/" aria-label="Kindred home"><img src="/brand/kindred-wordmark-dark.svg" width="171" height="46" alt="Kindred" /></Link>
+    <aside className="kr-login-story"><Link href="/" aria-label="Sunday Roll home"><img src="/brand/sunday-roll-wordmark-dark.png" width="171" height="46" alt="Sunday Roll" /></Link>
       <div className="kr-login-story-copy"><h1>Life happens.<br/>Keep it close.</h1><p>A home for the moments you never want to lose.</p></div>
       <div className="kr-login-photo"><img src="/demo/photos/family-campfire-1.jpg" alt="A family together around a campfire" /><span>Big adventures. Little everyday things.</span></div>
       <p className="kr-login-privacy">Your server. Your people. Your memories.</p>
     </aside>
-    <main className="kr-login-main"><Link className="kr-back" href="/">← Back to Kindred</Link><div className="kr-login-form">
-      <img className="kr-login-mark" src="/brand/kindred-mark.svg" width="46" height="46" alt="" />
-      <h2>{rawReturn ? "Welcome back." : "Your people. Your place."}</h2><p>{returnPath === "/settings/integrations" ? "Use the sign-in method that already opens your library to manage connections." : "Sign in to your Kindred library."}</p>
+    <main className="kr-login-main"><Link className="kr-back" href="/">← Back to Sunday Roll</Link><div className="kr-login-form">
+      <img className="kr-login-mark" src="/brand/sunday-roll-icon.png" width="46" height="46" alt="" />
+      <h2>{rawReturn ? "Welcome back." : "Your people. Your place."}</h2><p>{returnPath === "/settings/integrations" ? "Use the sign-in method that already opens your library to manage connections." : "Sign in to your Sunday Roll library."}</p>
       {message && <div className="kr-auth-error" role="alert">{message}</div>}
       {(supportsPasskeys || providers.data?.google || providers.data?.apple) && <><div className="kr-social-buttons">
         {supportsPasskeys && <button type="button" disabled={passkeyBusy || busy} onClick={() => void signInWithDevice()}>{passkeyBusy ? "Waiting for passkey…" : "Sign in with a passkey"}</button>}
@@ -86,4 +86,4 @@ function LoginForm() {
     </div><footer><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/docs">Help</Link></footer></main>
   </div>;
 }
-export default function LoginPage() { return <div className="kx kr-public"><Suspense fallback={<p className="kr-loading" role="status">Opening Kindred…</p>}><LoginForm /></Suspense></div>; }
+export default function LoginPage() { return <div className="kx kr-public"><Suspense fallback={<p className="kr-loading" role="status">Opening Sunday Roll…</p>}><LoginForm /></Suspense></div>; }

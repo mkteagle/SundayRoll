@@ -14,7 +14,7 @@ export function baseOptions(): BaseLayoutProps {
     },
     links: [
       {
-        text: 'Kindred Photos',
+        text: 'Sunday Roll',
         url: '/',
       },
       {

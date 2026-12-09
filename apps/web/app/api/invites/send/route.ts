@@ -4,7 +4,7 @@ import { getSessionFromRequest } from "@/lib/oauth";
 
 const ENV_RESEND_API_KEY = process.env.RESEND_API_KEY;
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://kindredphotos.app";
-const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "Kindred Photos <noreply@kindredphotos.app>";
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "Sunday Roll <noreply@kindredphotos.app>";
 
 /**
  * Try to get the Resend API key from the backend DB first,
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         from: FROM_EMAIL,
         to: [email],
-        subject: `${inviter_name || "Someone"} invited you to ${household_name || "their Kindred Photos"} library`,
+        subject: `${inviter_name || "Someone"} invited you to ${household_name || "their Sunday Roll"} library`,
         html: buildInviteEmail({
           inviterName: inviter_name || "A family member",
           householdName: household_name || "their family",
@@ -134,7 +134,7 @@ function buildInviteEmail(opts: {
           <!-- Wordmark -->
           <tr>
             <td style="padding:28px 36px 0;text-align:center;">
-              <img src="${appUrl}/kindred-wordmark.png" alt="Kindred Photos" width="140" style="display:inline-block;" />
+              <img src="${appUrl}/brand/sunday-roll-wordmark.png" alt="Sunday Roll" width="140" style="display:inline-block;" />
             </td>
           </tr>
           <!-- Header -->
@@ -148,7 +148,7 @@ function buildInviteEmail(opts: {
           <tr>
             <td style="padding:32px 36px;">
               <p style="font-size:15px;line-height:1.6;color:#6d3c24;margin:0 0 20px;">
-                You've been invited to join a family photo library on <strong>Kindred Photos</strong>.
+                You've been invited to join a family photo library on <strong>Sunday Roll</strong>.
                 Once you join, you'll see photos organized by people, places, and moments &mdash; all
                 powered by AI, all stored on the family's own Flickr account.
               </p>
@@ -175,7 +175,7 @@ function buildInviteEmail(opts: {
           <tr>
             <td style="padding:20px 36px;border-top:1px solid rgba(74,40,26,.08);">
               <p style="font-family:monospace;font-size:10px;color:#946f5b;margin:0;text-align:center;">
-                Kindred Photos &middot; A product of Kindling Signal &middot; <a href="${appUrl}" style="color:#946f5b;">kindredphotos.app</a><br>
+                Sunday Roll &middot; A product of Kindling Signal &middot; <a href="${appUrl}" style="color:#946f5b;">kindredphotos.app</a><br>
                 This invite expires in 7 days.
               </p>
             </td>

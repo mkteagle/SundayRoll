@@ -17,38 +17,40 @@ enum KindredTheme {
     }
 
     static let forestGreen = adaptive(0x20786C, 0x64CBBE)
-    static let accent = adaptive(0x6554C0, 0xB6A6F1)
-    static let amber = adaptive(0x9B4935, 0xF28B70)
+    static let accent = adaptive(0x755513, 0xF8CF51)
+    static let highlight = Color(hex: 0xF8CF51)
+    static let onHighlight = Color(hex: 0x22241C)
+    static let amber = adaptive(0x806023, 0xDEB86B)
     static let sageGreen = adaptive(0x258576, 0x35AA9C)
     static let sageText = adaptive(0x20786C, 0x8DDDD3)
-    static let onAccent = adaptive(0xFFFFFF, 0x21193F)
+    static let onAccent = adaptive(0xFFFFFF, 0x22241C)
     static let onSuccess = adaptive(0xFFFFFF, 0x102824)
 
     static let dangerBorder = adaptive(0x943D50, 0xF4A8B8, alpha: 0.40)
     static let dangerFill = adaptive(0xB73E57, 0xE08095, alpha: 0.12)
     static let dangerText = adaptive(0x943D50, 0xF4A8B8)
 
-    static let bg = adaptive(0xF7F7F3, 0x191820)
-    static let chrome = adaptive(0xF7F7F3, 0x191820, alpha: 0.94)
-    static let barSolid = adaptive(0xFFFFFF, 0x24232E, alpha: 0.98)
-    static let sheet = adaptive(0xFFFFFF, 0x24232E)
-    static let sheetFrosted = adaptive(0xFFFFFF, 0x24232E, alpha: 0.96)
-    static let stage = adaptive(0xF7F7F3, 0x14131B)
-    static let tile = adaptive(0xE8E7ED, 0x302C3E)
+    static let bg = adaptive(0xFBF5E7, 0x191913)
+    static let chrome = adaptive(0xFBF5E7, 0x191913, alpha: 0.94)
+    static let barSolid = adaptive(0xFFF9EE, 0x24231A, alpha: 0.98)
+    static let sheet = adaptive(0xFFF9EE, 0x24231A)
+    static let sheetFrosted = adaptive(0xFFF9EE, 0x24231A, alpha: 0.96)
+    static let stage = adaptive(0xFBF5E7, 0x15150F)
+    static let tile = adaptive(0xEEE4D2, 0x343126)
     static let scrim = Color(hex: 0x191820, alpha: 0.55)
 
-    static let ink = adaptive(0x25262C, 0xF4F1FF)
-    static let inkSecondary = adaptive(0x454650, 0xDFDCE9)
-    static let inkBody = adaptive(0x555460, 0xC8C4D5)
-    static let inkMeta = adaptive(0x676873, 0xAAA6BB)
+    static let ink = adaptive(0x22241C, 0xFBF5E7)
+    static let inkSecondary = adaptive(0x45443A, 0xE1D9C8)
+    static let inkBody = adaptive(0x575348, 0xCDC3B0)
+    static let inkMeta = adaptive(0x696457, 0xB3A892)
 
-    static let hairline = adaptive(0xE5E5E1, 0x383442)
-    static let hairlineSoft = adaptive(0xEFEEEA, 0x302C3E)
-    static let hairlineStrong = adaptive(0xD8D4DF, 0x504C62)
+    static let hairline = adaptive(0xE3D9C5, 0x403A2C)
+    static let hairlineSoft = adaptive(0xF0E7D7, 0x343126)
+    static let hairlineStrong = adaptive(0xD0C4AC, 0x58503E)
 
-    static let fill = adaptive(0xFFFFFF, 0x24232E)
-    static let fillStrong = adaptive(0xEFEEF0, 0x32303F)
-    static let fillStrongest = adaptive(0xE8E5EE, 0x403B50)
+    static let fill = adaptive(0xFFF9EE, 0x24231A)
+    static let fillStrong = adaptive(0xF2E9D9, 0x363226)
+    static let fillStrongest = adaptive(0xEEE3CF, 0x473E2C)
 
     /// Photo overlays always need light text against a dark surface.
     static let onPhotoChip = Color(hex: 0x191820, alpha: 0.82)
@@ -131,8 +133,8 @@ enum KindredTheme {
 
     // ── Shadows ────────────────────────────────────────────
 
-    static let cardShadow = adaptive(0x342D42, 0x000000, alpha: 0.16)
-    static let cardShadowHeavy = adaptive(0x342D42, 0x000000, alpha: 0.24)
+    static let cardShadow = adaptive(0x332C1F, 0x000000, alpha: 0.16)
+    static let cardShadowHeavy = adaptive(0x332C1F, 0x000000, alpha: 0.24)
 
     // ── Motion ─────────────────────────────────────────────
 
@@ -207,7 +209,7 @@ extension Color {
 // MARK: - Custom Fonts
 
 /// Font extensions for the Kindred brand typography.
-/// Instrument Sans for headings and body text. IBM Plex Mono for data.
+/// Georgia for display headings, Instrument Sans for body text, and IBM Plex Mono for data.
 ///
 /// Every face is registered `relativeTo:` a text style so it grows with
 /// Dynamic Type rather than sitting at a fixed point size.
@@ -220,7 +222,8 @@ extension Font {
         weight: Font.Weight = .bold,
         relativeTo style: Font.TextStyle = .title
     ) -> Font {
-        body(size, weight: weight, relativeTo: style)
+        let family = weight == .regular || weight == .medium ? "Georgia" : "Georgia-Bold"
+        return .custom(family, size: size, relativeTo: style)
     }
 
     /// h1 — 30pt screen titles

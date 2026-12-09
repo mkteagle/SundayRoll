@@ -25,15 +25,11 @@ struct LoginView: View {
                 VStack(spacing: 0) {
                     Spacer().frame(height: 36)
 
-                    // App icon
-                    Image("KindredLogo")
+                    Image("SundayRollWordmark")
                         .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 62, height: 62)
-                        .padding(10)
-                        .background(KindredTheme.sheet, in: RoundedRectangle(cornerRadius: 19))
-                        .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(KindredTheme.line))
-                        .accessibilityHidden(true)
+                        .scaledToFit()
+                        .frame(width: 230, height: 62)
+                        .accessibilityLabel("Sunday Roll")
 
                     // Welcome text
                     Text(session.serverURL == nil ? "Connect your library" : "Welcome back")
@@ -41,7 +37,7 @@ struct LoginView: View {
                         .foregroundStyle(KindredTheme.ash)
                         .padding(.top, 18)
 
-                    Text(session.serverURL ?? "Scan a pairing code or enter the address of your Kindred server.")
+                    Text(session.serverURL ?? "Scan a pairing code or enter the address of your Sunday Roll server.")
                         .accessibilityIdentifier("login.serverAddress")
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
@@ -310,7 +306,7 @@ private struct ServerAddressView: View {
                 } header: {
                     Text("Server address")
                 } footer: {
-                    Text("Use the HTTPS API address shown in Mobile setup on your Kindred server.")
+                    Text("Use the HTTPS API address shown in Mobile setup on your Sunday Roll server.")
                 }
                 if let error {
                     Text(error).foregroundStyle(KindredTheme.rosehip)
@@ -358,7 +354,7 @@ struct JoinView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    Text("Join your family's Kindred library\nwith an invite code.")
+                    Text("Join your family's Sunday Roll library\nwith an invite code.")
                         .font(.kindredBody)
                         .foregroundStyle(KindredTheme.pine)
                         .multilineTextAlignment(.center)

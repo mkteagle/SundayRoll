@@ -11,31 +11,31 @@ export default function PrivacyPage() {
 
         <h2>1. Introduction</h2>
         <p>
-          Kindred Photos (&quot;Kindred,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) is a household photo
+          Sunday Roll (&quot;Sunday Roll,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) is a household photo
           management application developed by Kindling Signal. This Privacy Policy
           explains how we collect, use, and protect your information when you use
-          Kindred Photos.
+          Sunday Roll.
         </p>
 
         <h2>2. Information We Collect</h2>
         <h3>Account Information</h3>
         <p>
-          When you join a household, its Kindred installation stores your display name,
+          When you join a household, its Sunday Roll installation stores your display name,
           username, and sign-in information. Passwords are stored as salted hashes.
           If you connect a sign-in provider, the installation stores the information
           needed to verify your identity and disconnect the provider.
         </p>
         <h3>Photo Metadata</h3>
         <p>
-          Kindred processes your photos to extract metadata including faces, objects,
+          Sunday Roll processes your photos to extract metadata including faces, objects,
           locations, and scenes on the household’s server. The server operator chooses
           where to store originals, catalog metadata, and thumbnails and whether to
           enable a Flickr backup.
         </p>
         <h3>Flickr Integration</h3>
         <p>
-          If your household connects Flickr, its Kindred installation stores OAuth
-          tokens to authorize that connection. Members use their own Kindred accounts.
+          If your household connects Flickr, its Sunday Roll installation stores OAuth
+          tokens to authorize that connection. Members use their own Sunday Roll accounts.
         </p>
         <h3>Analytics</h3>
         <p>
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
 
         <h2>4. Data Storage &amp; Security</h2>
         <p>
-          Kindred is a self-hosted application. When you pair with your own Kindred
+          Sunday Roll is a self-hosted application. When you pair with your own Sunday Roll
           installation, that server handles your account, photos, and metadata.
           Kindling Signal does not host independent households.
         </p>
@@ -80,14 +80,14 @@ export default function PrivacyPage() {
         <p>
           Open Settings, then Account, then Manage account to delete your account.
           A household owner can transfer ownership before leaving or delete the
-          household to close its Kindred installation. Deleting the household removes
+          household to close its Sunday Roll installation. Deleting the household removes
           its catalog and accounts. The storage owner manages the files in NAS, R2,
           and Flickr separately.
         </p>
 
         <h2>8. Changes</h2>
         <p>
-          We may update this policy from time to time. Continued use of Kindred after
+          We may update this policy from time to time. Continued use of Sunday Roll after
           changes constitutes acceptance of the updated policy.
         </p>
 

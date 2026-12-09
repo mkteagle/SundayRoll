@@ -214,7 +214,7 @@ struct IntelligenceView: View {
                         .foregroundStyle(KindredTheme.ash)
                         .accessibilityAddTraits(.isHeader)
 
-                    Text("Kindred clusters faces, recognises pets, places, and objects on your server. Nothing is sent to any third party for analysis.")
+                    Text("Sunday Roll clusters faces, recognises pets, places, and objects on your server. Nothing is sent to any third party for analysis.")
                         .font(.body(13))
                         .foregroundStyle(KindredTheme.pine)
                         .lineSpacing(3)
@@ -746,7 +746,7 @@ struct IntelligenceOnboardingView: View {
                     .tracking(-0.12)
 
                 // Body
-                (Text("Kindred recognises faces, pets, and places ")
+                (Text("Sunday Roll recognises faces, pets, and places ")
                 + Text("on your server")
                     .italic()
                 + Text(" \u{2014} so search and Memories work without sending your photos to any third party."))

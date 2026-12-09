@@ -41,11 +41,11 @@
 	<key>KindredPostHogProjectToken</key>
 	<string>$(KINDRED_POSTHOG_PROJECT_TOKEN)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Kindred uses the camera to scan the pairing code shown by your household's server, so this device can sign in without typing an address.</string>
+	<string>Sunday Roll uses the camera to scan the pairing code shown by your household's server, so this device can sign in without typing an address.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Kindred needs access to save photos to your library.</string>
+	<string>Sunday Roll needs access to save photos to your library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Kindred needs access to your photo library to upload and manage photos.</string>
+	<string>Sunday Roll needs access to your photo library to upload and manage photos.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>SpaceGrotesk-Medium.ttf</string>

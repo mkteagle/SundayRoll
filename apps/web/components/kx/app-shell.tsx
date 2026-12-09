@@ -1,6 +1,5 @@
 "use client";
 
-import { SyncProgress } from "@/components/sync-progress";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@/lib/use-user";
@@ -90,7 +89,6 @@ function ShellFrame({ user, children }: { user: User | null; children: React.Rea
       )}
       <div className="kx-content" inert={drawerOpen}>
         <KxTopbar user={user} drawerOpen={drawerOpen} drawerTrigger={drawerTrigger} onOpenDrawer={() => setDrawerOpen(true)} />
-        <SyncProgress />
         {children}
       </div>
       <KxSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />

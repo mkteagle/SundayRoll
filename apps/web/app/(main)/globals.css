@@ -4025,64 +4025,6 @@ dialog::backdrop { background: rgba(18, 18, 24, .6); backdrop-filter: blur(6px);
 .tl-crumb.is-current:hover { text-decoration: none; }
 .tl-crumb-sep { color: var(--mist); }
 
-/* Global sync progress bar */
-.sync-bar {
-  position: sticky;
-  top: 64px;
-  z-index: 9989;
-  height: 32px;
-  background: linear-gradient(135deg, #4b2c1f, #6d3c24 48%, #8b4a25);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  border-bottom: 1px solid rgba(251, 244, 231, .08);
-}
-.sync-bar-done {
-  background: linear-gradient(135deg, #6d3c24, #8b542f 55%, #b16d34);
-}
-.sync-bar-fill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  background: linear-gradient(90deg, rgba(233, 184, 93, .18), rgba(242, 138, 75, .42) 48%, rgba(201, 85, 28, .72));
-  opacity: .95;
-  transition: width .5s ease;
-}
-.sync-bar-done .sync-bar-fill {
-  opacity: .7;
-  background: linear-gradient(90deg, rgba(245, 233, 216, .18), rgba(233, 184, 93, .24));
-}
-.sync-bar-content {
-  position: relative;
-  width: min(1240px, calc(100vw - 36px));
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0;
-}
-.sync-bar-text {
-  font-size: 11px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, .9);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sync-bar-stats {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: rgba(255, 255, 255, .6);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-@media (max-width: 768px) {
-  .sync-bar { top: 48px; height: 24px; }
-  .sync-bar-text { font-size: 10px; }
-  .sync-bar-stats { display: none; }
-}
-
 /* Unmatched faces */
 .unmatched-grid {
   display: grid;
@@ -4899,9 +4841,6 @@ dialog::backdrop { background: rgba(18, 18, 24, .6); backdrop-filter: blur(6px);
   font-size: 11px;
   color: var(--mist);
 }
-
-/* Sync bar link */
-.sync-bar-link { text-decoration: none; display: block; }
 
 /* Sync page */
 .sync-active-card {
@@ -12633,75 +12572,4 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
 @media (max-width: 720px) {
   .kx-nameprop { flex-wrap: wrap; }
   .kx-nameprop-actions { width: 100%; justify-content: flex-end; }
-}
-
-/* ── Running-job banner ──────────────────────────────────────────────────
-   Shown only while something is actually running. A bar that is always there
-   stops being read. */
-
-.kx-syncbanner {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) clamp(64px, 14vw, 160px) auto;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  margin: 6px var(--kx-content-inset-end, 24px) 4px var(--kx-content-inset-start, 24px);
-  padding: 6px 11px;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-  color: inherit;
-  text-decoration: none;
-}
-
-.kx-syncbanner:hover { border-color: var(--accent); }
-.kx-syncbanner:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.kx-syncbanner-arrow { color: var(--ink-3); }
-
-.kx-syncbanner-pulse {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--accent);
-  animation: kx-pulse 1.6s ease-in-out infinite;
-}
-
-.kx-syncbanner-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  line-height: 1.35;
-}
-
-.kx-syncbanner-copy strong { font-size: 12px; font-weight: 600; }
-.kx-syncbanner-copy .kx-mono { font-size: 11px; letter-spacing: .02em; color: var(--ink-3); }
-
-.kx-syncbanner-bar {
-  overflow: hidden;
-  height: 4px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
-}
-
-.kx-syncbanner-bar span {
-  display: block;
-  height: 100%;
-  width: 32%;
-  border-radius: 999px;
-  background: var(--accent);
-  animation: kx-sweep 1.6s ease-in-out infinite;
-}
-
-/* A known percentage is a width, not a sweep. */
-.kx-syncbanner-bar span[style] { animation: none; }
-
-@media (max-width: 520px) {
-  .kx-syncbanner { position: relative; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding-bottom: 8px; }
-  .kx-syncbanner-bar { position: absolute; bottom: 2px; inset-inline: 10px; height: 3px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kx-syncbanner-pulse, .kx-syncbanner-bar span { animation: none; }
 }

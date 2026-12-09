@@ -413,7 +413,7 @@ struct NotificationTypeDetailView: View {
                     }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("KINDRED \u{00b7} now")
+                    Text("SUNDAY ROLL \u{00b7} now")
                         .font(.body(11, weight: .bold))
                         .foregroundStyle(KindredTheme.ash)
                     Text("A new memory is ready.")

@@ -36,7 +36,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kindlingsignal.kindred
         PRODUCT_NAME: "Kindred Photos"
-        INFOPLIST_KEY_CFBundleDisplayName: "Kindred Photos"
+        INFOPLIST_KEY_CFBundleDisplayName: "Sunday Roll"
         INFOPLIST_FILE: Kindred/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -58,9 +58,9 @@ targets:
           - CFBundleURLSchemes:
               - kindred
             CFBundleURLName: com.kindlingsignal.kindred
-        NSCameraUsageDescription: Kindred uses the camera to scan the pairing code shown by your household's server, so this device can sign in without typing an address.
-        NSPhotoLibraryUsageDescription: Kindred needs access to your photo library to upload and manage photos.
-        NSPhotoLibraryAddUsageDescription: Kindred needs access to save photos to your library.
+        NSCameraUsageDescription: Sunday Roll uses the camera to scan the pairing code shown by your household's server, so this device can sign in without typing an address.
+        NSPhotoLibraryUsageDescription: Sunday Roll needs access to your photo library to upload and manage photos.
+        NSPhotoLibraryAddUsageDescription: Sunday Roll needs access to save photos to your library.
         UIBackgroundModes:
           - fetch
           - processing

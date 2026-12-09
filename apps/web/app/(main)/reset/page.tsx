@@ -36,7 +36,7 @@ export default function ResetPage() {
     <div className="reset-bg">
       <div className="reset-card field-light">
         <div className="brand-mark logo-lockup" aria-hidden="true">
-          <img src="/kindred-wordmark.svg" alt="" style={{ height: 28 }} />
+          <img src="/brand/sunday-roll-wordmark.png" alt="" style={{ height: 28 }} />
         </div>
 
         {/* Step rail */}

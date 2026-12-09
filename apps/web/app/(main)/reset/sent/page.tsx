@@ -67,7 +67,7 @@ function SentContent() {
     <div className="reset-bg">
       <div className="reset-card reset-card-center field-light">
         <div className="brand-mark logo-lockup" aria-hidden="true" style={{ display: "flex", justifyContent: "center", marginBottom: 28 }}>
-          <img src="/kindred-wordmark.svg" alt="" style={{ height: 28 }} />
+          <img src="/brand/sunday-roll-wordmark.png" alt="" style={{ height: 28 }} />
         </div>
 
         {/* Step rail */}

@@ -17,7 +17,7 @@ struct KindredSectionLabel: View {
 // MARK: - Buttons
 
 enum KindredButtonStyle {
-    /// Terracotta fill, on-accent ink. The single primary.
+    /// Yellow fill with ink text.
     case primary
     /// Solid ink-on-fill. Used where a second solid is unavoidable.
     case dark
@@ -69,7 +69,7 @@ struct KindredButton: View {
 
     private var backgroundColor: Color {
         switch style {
-        case .primary: return KindredTheme.accent
+        case .primary: return KindredTheme.highlight
         case .dark: return KindredTheme.fillStrongest
         case .ghost: return .clear
         case .danger: return KindredTheme.dangerFill
@@ -79,7 +79,7 @@ struct KindredButton: View {
 
     private var foregroundColor: Color {
         switch style {
-        case .primary: return KindredTheme.onAccent
+        case .primary: return KindredTheme.onHighlight
         case .dark, .ghost: return KindredTheme.ink
         case .forest: return KindredTheme.onSuccess
         case .danger: return KindredTheme.dangerText
@@ -240,12 +240,22 @@ enum KindredTabletLayout {
     }
 }
 
-// MARK: - Tab Bar
+// MARK: - Primary navigation
 
-/// Frosted tab bar with the capsule pill behind the active item.
-/// `rgba(12,14,12,.86)` + blur, 1px top hairline, padding 10/14/22.
+private struct KindredSidebarVisibleKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var kindredSidebarVisible: Bool {
+        get { self[KindredSidebarVisibleKey.self] }
+        set { self[KindredSidebarVisibleKey.self] = newValue }
+    }
+}
+
 struct KindredTabBar: View {
     @Binding var selectedTab: Int
+    var sidebar = false
     @Environment(\.horizontalSizeClass) private var widthClass
 
     private var expanded: Bool { KindredTabletLayout.isExpanded(widthClass) }
@@ -258,58 +268,82 @@ struct KindredTabBar: View {
     ]
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(tabs, id: \.id) { tab in
-                let isActive = selectedTab == tab.id
-                Button {
-                    withAnimation(KindredTheme.ease(0.16)) { selectedTab = tab.id }
-                } label: {
-                    Group {
-                        if expanded {
-                            Label(tab.label, systemImage: tab.icon)
-                                .font(.body(15, weight: isActive ? .bold : .semibold, relativeTo: .body))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        } else {
-                            VStack(spacing: 3) {
-                                Image(systemName: tab.icon)
-                                    .font(.system(size: 22, weight: isActive ? .semibold : .medium))
-                                    .frame(height: 24)
-                                Text(tab.label)
-                                    .font(.body(10, weight: isActive ? .bold : .medium, relativeTo: .caption2))
-                            }
+        if sidebar {
+            VStack(alignment: .leading, spacing: 8) {
+                Image("SundayRollWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 154, height: 34, alignment: .leading)
+                    .accessibilityLabel("Sunday Roll")
+                    .padding(.bottom, 18)
+                tabButtons
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .frame(width: 205)
+            .background(KindredTheme.fillStrong.opacity(0.54).ignoresSafeArea())
+            .overlay(alignment: .trailing) {
+                Rectangle().fill(KindredTheme.hairline).frame(width: 1).ignoresSafeArea()
+            }
+        } else {
+            HStack(spacing: 0) {
+                tabButtons
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: expanded ? 680 : 560)
+            .frame(maxWidth: .infinity)
+            .padding(.top, expanded ? 5 : 10)
+            .background(
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(KindredTheme.chrome)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(KindredTheme.hairline).frame(height: 1)
+                    }
+                    .ignoresSafeArea(.all, edges: .bottom)
+            )
+        }
+    }
+
+    private var tabButtons: some View {
+        ForEach(tabs, id: \.id) { tab in
+            let isActive = selectedTab == tab.id
+            Button {
+                withAnimation(KindredTheme.ease(0.16)) { selectedTab = tab.id }
+            } label: {
+                Group {
+                    if expanded {
+                        Label(tab.label, systemImage: tab.icon)
+                            .font(.body(15, weight: isActive ? .bold : .semibold, relativeTo: .body))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    } else {
+                        VStack(spacing: 3) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 22, weight: isActive ? .semibold : .medium))
+                                .frame(height: 24)
+                            Text(tab.label)
+                                .font(.body(10, weight: isActive ? .bold : .medium, relativeTo: .caption2))
                         }
                     }
-                    .foregroundStyle(isActive ? KindredTheme.accent : KindredTheme.inkMeta)
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 14)
-                    .background(
-                        isActive ? KindredTheme.accent.opacity(0.16) : Color.clear,
-                        in: Capsule()
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.label)
-                .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+                .foregroundStyle(isActive ? KindredTheme.onHighlight : KindredTheme.inkMeta)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: sidebar ? .infinity : nil, alignment: .leading)
+                .frame(minHeight: sidebar ? 44 : nil)
+                .background(
+                    isActive ? KindredTheme.highlight : Color.clear,
+                    in: RoundedRectangle(cornerRadius: sidebar ? 10 : KindredTheme.radiusPill)
+                )
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(tab.label)
+            .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
         }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: expanded ? 680 : 560)
-        .frame(maxWidth: .infinity)
-        .padding(.top, expanded ? 5 : 10)
-        .background(
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(KindredTheme.chrome)
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(KindredTheme.hairline)
-                        .frame(height: 1)
-                }
-                .ignoresSafeArea(.all, edges: .bottom)
-        )
     }
 }
 
@@ -321,51 +355,60 @@ struct KindredAppBar: View {
     var actionIcon = "bell"
     var actionLabel: String? = nil
     var horizontalInset: CGFloat = KindredTheme.gutter
-    var onAction: () -> Void
+    var onAction: (() -> Void)? = nil
+    @Environment(\.kindredSidebarVisible) private var sidebarVisible
 
     var body: some View {
+        if !sidebarVisible || onAction != nil {
+            bar
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 9) {
-            Image("KindredLogo")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 20, height: 20)
-                .accessibilityHidden(true)
-            Text("kindred")
-                .font(.display(22, weight: .bold, relativeTo: .headline))
-                .foregroundStyle(KindredTheme.ink)
-                .accessibilityAddTraits(.isHeader)
+            if !sidebarVisible {
+                Image("SundayRollWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 140, height: 30, alignment: .leading)
+                    .accessibilityLabel("Sunday Roll")
+                    .accessibilityAddTraits(.isHeader)
+            }
 
             Spacer()
 
-            Button(action: onAction) {
-                ZStack(alignment: .topTrailing) {
-                    Circle()
-                        .stroke(KindredTheme.hairlineStrong, lineWidth: 1)
-                        .frame(width: 34, height: 34)
-                        .overlay {
-                            Image(systemName: actionIcon)
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(KindredTheme.inkSecondary)
-                        }
+            if let onAction {
+                Button(action: onAction) {
+                    ZStack(alignment: .topTrailing) {
+                        Circle()
+                            .stroke(KindredTheme.hairlineStrong, lineWidth: 1)
+                            .frame(width: 34, height: 34)
+                            .overlay {
+                                Image(systemName: actionIcon)
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundStyle(KindredTheme.inkSecondary)
+                            }
 
-                    if unreadCount > 0 {
-                        Text(unreadCount > 9 ? "9+" : "\(unreadCount)")
-                            .font(.mono(8, weight: .semibold))
-                            .foregroundStyle(KindredTheme.onAccent)
-                            .frame(minWidth: 16, minHeight: 16)
-                            .background(KindredTheme.accent, in: Capsule())
-                            .offset(x: 4, y: -4)
+                        if unreadCount > 0 {
+                            Text(unreadCount > 9 ? "9+" : "\(unreadCount)")
+                                .font(.mono(8, weight: .semibold))
+                                .foregroundStyle(KindredTheme.onAccent)
+                                .frame(minWidth: 16, minHeight: 16)
+                                .background(KindredTheme.accent, in: Capsule())
+                                .offset(x: 4, y: -4)
+                        }
                     }
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    actionLabel ?? (unreadCount > 0 ? "Notifications, \(unreadCount) unread" : "Notifications")
+                )
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(
-                actionLabel ?? (unreadCount > 0 ? "Notifications, \(unreadCount) unread" : "Notifications")
-            )
         }
         .padding(.horizontal, horizontalInset)
+        .frame(minHeight: 44)
     }
 }
 

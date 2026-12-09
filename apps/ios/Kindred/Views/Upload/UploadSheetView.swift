@@ -35,7 +35,7 @@ struct UploadSheetView: View {
                     .padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
 
-                Text("Kindred saves originals to your NAS and queues a copy for Flickr.")
+                Text("Sunday Roll saves originals to your NAS and queues a copy for Flickr.")
                     .font(.kindredBody)
                     .foregroundStyle(KindredTheme.inkBody)
                     .lineSpacing(2)
@@ -180,7 +180,7 @@ struct UploadSheetView: View {
 
     private var permissionNotice: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Kindred cannot see your photos.")
+            Text("Sunday Roll cannot see your photos.")
                 .font(.kindredLabel)
                 .foregroundStyle(KindredTheme.ink)
             Text("Allow photo access in Settings to back this device up.")

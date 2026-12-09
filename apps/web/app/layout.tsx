@@ -2,37 +2,30 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: {
-    default: "Kindred — Private Family Photo Library",
-    template: "%s | Kindred",
+    default: "Sunday Roll — Private Family Photo Library",
+    template: "%s | Sunday Roll",
   },
   description: "A calmer home for family photos, with people, places, and moments organized for the whole household.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"),
   openGraph: {
     type: "website",
-    siteName: "Kindred",
-    title: "Kindred — Private Family Photo Library",
+    siteName: "Sunday Roll",
+    title: "Sunday Roll — Private Family Photo Library",
     description: "A calmer home for family photos, with people, places, and moments organized for the whole household.",
     url: process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Kindred — Private Family Photo Library",
-      },
-    ],
+    images: [{ url: "/brand/sunday-roll-icon.png", width: 192, height: 192, alt: "Sunday Roll" }],
   },
   twitter: {
     card: "summary",
-    title: "Kindred — Private Family Photo Library",
+    title: "Sunday Roll — Private Family Photo Library",
     description: "A calmer home for family photos.",
   },
   icons: {
     icon: [
-      { url: "/brand/kindred-app-icon.svg", type: "image/svg+xml" },
-      { url: "/favicon.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/sunday-roll-icon.png", sizes: "192x192", type: "image/png" },
+      { url: "/brand/sunday-roll-icon-dark.png", sizes: "192x192", type: "image/png", media: "(prefers-color-scheme: dark)" },
     ],
-    apple: "/favicon.png",
+    apple: "/brand/sunday-roll-icon.png",
   },
 };
 

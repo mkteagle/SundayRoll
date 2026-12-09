@@ -209,7 +209,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
     const observer = new ResizeObserver(schedule);
     observer.observe(scroller);
     observer.observe(body);
-    // The date controls and status banner can move the grid independently of scrolling.
+    // The date controls can move the grid independently of scrolling.
     const main = body.closest("main");
     if (main) observer.observe(main);
     scroller.addEventListener("scroll", schedule, { passive: true });
@@ -360,7 +360,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
     : media === "photo" ? counts?.photos : media === "video" ? counts?.videos : counts?.total_files;
 
   return (
-    <main className="kx-page kx-library-page">
+    <main className={`kx-page kx-library-page${mainLibrary ? " kx-library-main" : ""}`}>
       <div className="kx-pagehead">
         <div className="kx-pagehead-copy">
           {albumId && <Link href={albumBack.href} className="kx-connection-help">← {albumBack.label}</Link>}
@@ -386,7 +386,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
       {junkOnly && <p className="kx-setting-description">Automatically marked photos. A household owner can keep individual photos from the photo viewer.</p>}
       <div className="kx-library-filters">
         <div className="kx-chiprow" role="group" aria-label="Library filters">
-          {!junkOnly && [["all", "All media"], ["photo", "Photos"], ["video", "Videos"],
+          {!junkOnly && [["all", mainLibrary ? "All" : "All media"], ["photo", "Photos"], ["video", "Videos"],
             ...(showProfessionalChip ? [["professional", "Professional Photos"]] : [])].map(([value, label]) => (
             <button key={value} className={`kx-chip ${mediaChoice === value ? "is-active" : ""}`} aria-pressed={mediaChoice === value} onClick={() => changeMedia(value)}>{label}</button>
           ))}

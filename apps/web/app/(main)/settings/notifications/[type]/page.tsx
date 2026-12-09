@@ -168,7 +168,7 @@ export default function NotifTypeDetailPage() {
                     </div>
                     <div className="ntd-mini-body">
                       <div className="ntd-mini-source">
-                        <span>Kindred</span>
+                        <span>Sunday Roll</span>
                         <span className="ntd-mini-time">now</span>
                       </div>
                       <span className="ntd-mini-title">{typeDef.title}</span>

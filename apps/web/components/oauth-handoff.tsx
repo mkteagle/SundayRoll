@@ -124,7 +124,7 @@ export function OAuthHandoff({ onClose, onContinue }: OAuthHandoffProps) {
                 margin: "0 auto 12px",
               }} />
               <div style={{ fontSize: 14, fontWeight: 600, color: "#222", marginBottom: 12 }}>
-                Authorize Kindred Photos?
+                Authorize Sunday Roll?
               </div>
               <span style={{
                 padding: "8px 20px",

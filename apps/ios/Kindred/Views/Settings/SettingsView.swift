@@ -54,7 +54,7 @@ struct SettingsView: View {
                         }
                         .disabled(findingWebLibrary)
                         .accessibilityIdentifier("settings.manageOnWeb")
-                        .accessibilityHint("Opens your Kindred library in a browser")
+                        .accessibilityHint("Opens your Sunday Roll library in a browser")
 
                         Divider()
 
@@ -189,7 +189,7 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("settings.webLibraryAddress")
                 } footer: {
-                    Text("Enter the address you use to open your Kindred library in a browser.")
+                    Text("Enter the address you use to open your Sunday Roll library in a browser.")
                 }
                 Button("Open settings") {
                     guard let url = KindredLinks.webLibrary(webLibraryAddress) else { return }

@@ -689,7 +689,7 @@ struct TogetherResultsView: View {
                     .font(.display(17, weight: .bold))
                     .foregroundStyle(KindredTheme.ash)
 
-                Text("Kindred didn't find any photos with all selected people. Try rescanning, or pick someone else.")
+                Text("Sunday Roll didn't find any photos with all selected people. Try rescanning, or pick someone else.")
                     .font(.kindredCaption)
                     .foregroundStyle(KindredTheme.pine)
                     .multilineTextAlignment(.center)

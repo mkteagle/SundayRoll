@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import "../(main)/globals.css";
 
 export const metadata: Metadata = {
-  title: "Shared with you · Kindred",
+  title: "Shared with you",
   // A share link is meant for one recipient, not for search engines.
   robots: { index: false, follow: false },
 };
