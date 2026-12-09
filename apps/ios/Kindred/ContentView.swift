@@ -11,7 +11,7 @@ struct ContentView: View {
             KindredTheme.bg.ignoresSafeArea()
 
             GeometryReader { geometry in
-                let sidebar = KindredTabletLayout.isExpanded(sizeClass) && geometry.size.width >= 1100
+                let sidebar = KindredTabletLayout.isExpanded(sizeClass) && geometry.size.width >= 1000
                 HStack(spacing: 0) {
                     if sidebar, !KindredChrome.shared.hidesTabBar {
                         KindredTabBar(selectedTab: Binding(get: { selectedTab }, set: selectTab), sidebar: true)
