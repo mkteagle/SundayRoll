@@ -1,6 +1,6 @@
 """Birthday celebrations confirmed by the household and photos to review."""
 
-from library_api import AVAILABLE, JOINS
+from library_api import AVAILABLE, JOINS, UNDATED_LAST_ASC
 
 
 BIRTHDAY_TAG = r"(?:^|[^[:alnum:]])(?:birth[ _-]?days?|bday)(?:$|[^[:alnum:]])"
@@ -103,23 +103,85 @@ def edit_photos(query, event_id, photo_ids, action):
     """, (event_id, photo_ids))[0]
 
 
+def people_with_birthdays(query):
+    return query("""
+        SELECT album_id::text AS id, display_name
+        FROM ugreen_people_albums
+        WHERE birthday_month IS NOT NULL AND btrim(display_name) <> ''
+        ORDER BY lower(display_name), album_id
+    """)
+
+
+def anniversaries(query, person_id, before, limit):
+    rows = query(f"""
+        WITH birthday AS (
+            SELECT birthday_month AS month, birthday_day AS day,
+                   COALESCE(birthday_year + 1, (
+                       SELECT EXTRACT(YEAR FROM p.taken_at)::integer
+                       FROM photos p WHERE p.taken_at IS NOT NULL
+                       ORDER BY {UNDATED_LAST_ASC}, p.id LIMIT 1
+                   )) AS first_year
+            FROM ugreen_people_albums
+            WHERE album_id = %(person)s AND birthday_month IS NOT NULL AND btrim(display_name) <> ''
+        ), dates AS (
+            SELECT make_date(year, b.month, LEAST(b.day, CASE
+                       WHEN b.month = 2 AND (year %% 4 <> 0 OR (year %% 100 = 0 AND year %% 400 <> 0))
+                       THEN 28 ELSE 31 END)) AS day
+            FROM birthday b
+            CROSS JOIN LATERAL generate_series(b.first_year, EXTRACT(YEAR FROM current_date)::integer) AS years(year)
+        ), page AS (
+            SELECT day FROM dates
+            WHERE day <= current_date AND (%(before)s::date IS NULL OR day < %(before)s)
+            ORDER BY day DESC LIMIT %(limit)s
+        )
+        SELECT page.day AS event_date, COALESCE(cover.photo_count, 0) AS photo_count,
+               cover.id::text AS cover_photo_id, cover.media_kind AS cover_media_kind
+        FROM page
+        LEFT JOIN LATERAL (
+            SELECT p.id, p.media_kind, count(*) OVER () AS photo_count
+            {JOINS}
+            WHERE {AVAILABLE} AND p.taken_at IS NOT NULL
+              AND {UNDATED_LAST_ASC} >= page.day AND {UNDATED_LAST_ASC} < page.day + 1
+            ORDER BY (p.media_kind = 'photo') DESC, p.taken_at, p.id
+            LIMIT 1
+        ) cover ON TRUE
+        ORDER BY page.day DESC
+    """, {"person": person_id, "before": before, "limit": limit + 1})
+    return {"anniversaries": rows[:limit], "next_before": rows[limit - 1]["event_date"] if len(rows) > limit else None}
+
+
 def suggestions(query, person_id, before, limit):
     person_join = ""
     person_filter = ""
+    party_cues = ""
     if person_id:
         person_join = "JOIN ugreen_people_albums person ON person.album_id = %(person_id)s"
+        # A generic party is a useful clue when the person is in the photos.
+        party_cues = """
+            UNION ALL
+            SELECT label.photo_id, false
+            FROM ugreen_category_photos label
+            JOIN ugreen_people_photos face ON face.photo_id = label.photo_id AND face.album_id = %(person_id)s
+            WHERE label.source_label IN ('聚会', 'Party', 'party')
+              AND NOT EXISTS (
+                  SELECT 1 FROM ugreen_people_mismatches correction
+                  WHERE correction.album_id = face.album_id AND correction.photo_id = face.photo_id
+              )
+        """
+
         person_filter = """
             AND (person.birthday_year IS NULL OR capture.day > make_date(
                     person.birthday_year, person.birthday_month, person.birthday_day))
             AND (
-                EXISTS (
+                (cues.explicit_birthday AND EXISTS (
                     SELECT 1 FROM ugreen_people_photos face
                     WHERE face.album_id = person.album_id AND face.photo_id = p.id
                       AND NOT EXISTS (
                           SELECT 1 FROM ugreen_people_mismatches correction
                           WHERE correction.album_id = face.album_id AND correction.photo_id = face.photo_id
                       )
-                )
+                ))
+                OR person.birthday_month = EXTRACT(MONTH FROM capture.day)
                 OR (person.birthday_month IS NOT NULL AND (
                     SELECT LEAST(delta, 366 - delta) <= 7 FROM (
                         SELECT abs(make_date(2000, person.birthday_month, person.birthday_day)
@@ -131,14 +193,17 @@ def suggestions(query, person_id, before, limit):
         """
     before_filter = "AND p.taken_at < %(before)s" if before else ""
     rows = query(f"""
-        /*kindred-catalog-aggregate*/ WITH cues AS (
-            SELECT id AS photo_id FROM photos
+        /*kindred-catalog-aggregate*/ WITH evidence AS (
+            SELECT id AS photo_id, true AS explicit_birthday FROM photos
             WHERE concat_ws(' ', title, original_filename, description) ~* %(tag)s
-            UNION
-            SELECT photo_id FROM ugreen_category_photos WHERE source_label ~* %(tag)s
-            UNION
-            SELECT member.photo_id FROM album_photos member JOIN albums album ON album.id = member.album_id
+            UNION ALL
+            SELECT photo_id, true FROM ugreen_category_photos WHERE source_label ~* %(tag)s
+            UNION ALL
+            SELECT member.photo_id, true FROM album_photos member JOIN albums album ON album.id = member.album_id
             WHERE album.name ~* %(tag)s
+            {party_cues}
+        ), cues AS (
+            SELECT photo_id, bool_or(explicit_birthday) AS explicit_birthday FROM evidence GROUP BY photo_id
         ), candidates AS MATERIALIZED (
             SELECT p.id, p.media_kind, capture.day
             {JOINS}

@@ -31,7 +31,7 @@ function EventForm({ event, initialPerson, suggestedDate, review, onSaved, onCan
   event?: BirthdayEvent;
   initialPerson?: string;
   suggestedDate?: string;
-  review?: boolean;
+  review?: "tags" | "day";
   onSaved: (id: string, personId: string) => void;
   onCancel?: () => void;
 }) {
@@ -81,11 +81,11 @@ function EventForm({ event, initialPerson, suggestedDate, review, onSaved, onCan
     </form>
     {people.isError && <KxErrorBanner detail={people.error.message} onRetry={() => void people.refetch()} />}
     {save.isError && <p className="kx-cardmeta" role="alert">{save.error.message}</p>}
-    {review && eventDate && <section className="kx-birthday-section" aria-label="Birthday-tagged photos on this date">
-      <h2>Birthday-tagged photos</h2>
+    {review && eventDate && <section className="kx-birthday-section" aria-label="Celebration photos">
+      <h2>{review === "tags" ? "Birthday-tagged photos" : "Photos from this day"}</h2>
       <CollectionPhotos key={eventDate} endpoint={birthdayEventsApi}
         queryKey={["birthday-event-review", eventDate]} range={{ start_date: eventDate, end_date: eventDate }}
-        finding birthdayTagged isAdmin={false} collection="event" />
+        finding birthdayTagged={review === "tags"} isAdmin={false} collection="event" />
     </section>}
   </>;
 }
@@ -178,7 +178,7 @@ export function BirthdayEventScreen({ eventId }: { eventId: string }) {
   if (query.data) return <ExistingEvent key={eventId} event={query.data} isAdmin={isAdmin} />;
   const person = params.get("person") ?? "";
   const personId = personIdPattern.test(person) ? person : "";
-  const review = params.get("review") === "1";
+  const review = params.get("review") === "day" ? "day" : params.get("review") === "1" ? "tags" : undefined;
 
   return <main className="kx-page">
     <header className="kx-people-album-header">
@@ -189,7 +189,7 @@ export function BirthdayEventScreen({ eventId }: { eventId: string }) {
     {creating && !roleLoading && (isAdmin ? <EventForm initialPerson={personId} suggestedDate={dateParam(params.get("date"))}
       review={review} onSaved={id => {
         void queryClient.invalidateQueries({ queryKey: ["birthday-events"] });
-        router.push(birthdayEventPath + "/" + id + "?find=1" + (review ? "&tagged=1" : ""));
+        router.push(birthdayEventPath + "/" + id + "?find=1" + (review === "tags" ? "&tagged=1" : ""));
       }} /> : <KxEmpty title="A library admin can tag a birthday event" body="Saved events are available to the household." />)}
     {!creating && query.isPending && <KxSkeletonGrid count={8} tile={150} />}
     {!creating && query.isError && <KxErrorBanner detail={query.error.message} onRetry={() => void query.refetch()} />}

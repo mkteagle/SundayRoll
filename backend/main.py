@@ -4469,6 +4469,23 @@ def suggest_birthday_events(response: Response, person_id: uuid.UUID | None = No
     return suggestions(db_query, str(person_id) if person_id else None, before, limit)
 
 
+@app.get("/birthday-events/people")
+def list_people_with_birthdays(response: Response, user=Depends(get_current_user)):
+    from birthday_events import people_with_birthdays
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"people": people_with_birthdays(db_query)}
+
+
+@app.get("/birthday-events/anniversaries")
+def list_birthday_anniversaries(response: Response, person_id: uuid.UUID, before: date | None = None,
+                                limit: int = Query(24, ge=1, le=96), user=Depends(get_current_user)):
+    from birthday_events import anniversaries
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return anniversaries(db_query, str(person_id), before, limit)
+
+
 @app.post("/birthday-events")
 def create_birthday_event(body: BirthdayEventRequest, admin=Depends(require_admin)):
     from birthday_events import create_event

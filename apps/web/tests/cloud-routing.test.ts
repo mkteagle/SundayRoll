@@ -12,6 +12,8 @@ test("catalog routing sends account, library, and quick search requests to Verce
   assert.equal(catalogRequest("GET", "ugreen/people/person-id/birth-story", new URLSearchParams()), true);
   assert.equal(catalogRequest("PUT", "ugreen/people/person-id/birth-story/photos", new URLSearchParams()), true);
   assert.equal(catalogRequest("GET", "birthday-events/suggestions", new URLSearchParams()), true);
+  assert.equal(catalogRequest("GET", "birthday-events/people", new URLSearchParams()), true);
+  assert.equal(catalogRequest("GET", "birthday-events/anniversaries", new URLSearchParams()), true);
   assert.equal(catalogRequest("POST", "birthday-events", new URLSearchParams()), true);
   assert.equal(catalogRequest("DELETE", "birthday-events/event-id", new URLSearchParams()), true);
   assert.equal(catalogRequest("PUT", "birthday-events/event-id/photos", new URLSearchParams()), true);

@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { displayDate, requestCollection } from "@/components/kx/collection-photos";
 import { KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
+import { replaceFilterParams } from "@/lib/filter-url";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
 
@@ -34,6 +35,8 @@ export type BirthdayProfile = {
 };
 
 type EventPage = { events: BirthdayEvent[]; next_offset: number | null };
+type AnniversaryPage = { anniversaries: EventCover[]; next_before: string | null };
+type BirthdayPerson = { id: string; display_name: string };
 type SuggestionPage = { suggestions: EventCover[]; next_before: string | null };
 
 export function birthdayEventTitle(event: BirthdayEvent) {
@@ -58,6 +61,46 @@ function BirthdayCard({ event, title, href }: { event: EventCover; title: string
     <time className="kx-cardmeta" dateTime={event.event_date}>{displayDate(event.event_date)}</time>
     <small>{fmt.format(event.photo_count)} {event.photo_count === 1 ? "item" : "items"}</small>
   </Link>;
+}
+
+function BirthdayAnniversaries({ personId }: { personId: string }) {
+  const profile = useBirthdayProfile(personId);
+  const hasBirthday = Boolean(profile.data?.birthday);
+  const query = useInfiniteQuery({
+    queryKey: ["birthday-anniversaries", personId, profile.data?.birthday],
+    enabled: hasBirthday,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ person_id: personId });
+      if (pageParam) params.set("before", pageParam);
+      return requestCollection<AnniversaryPage>(birthdayEventsApi + "/anniversaries?" + params, { signal },
+        "Birthday anniversaries could not be loaded.");
+    },
+    getNextPageParam: page => page.next_before ?? undefined,
+  });
+  const anniversaries = query.data?.pages.flatMap(page => page.anniversaries) ?? [];
+  return <section className="kx-birthday-section" aria-label="Birthday anniversaries">
+    <h2>Birthday anniversaries</h2>
+    {profile.isError && <KxErrorBanner detail={profile.error.message} onRetry={() => void profile.refetch()} />}
+    {profile.isSuccess && !hasBirthday && <p className="kx-cardmeta">
+      Add a birthday to show photos from that date each year. <Link href={"/people?person=" + personId}>Open profile</Link>
+    </p>}
+    {(profile.isPending || (hasBirthday && query.isPending)) && <KxSkeletonCards count={4} minWidth={210} height={180} />}
+    {query.isError && <KxErrorBanner detail={query.error.message}
+      onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
+    {query.isSuccess && !anniversaries.length && <p className="kx-cardmeta">No anniversaries in the library’s date range yet.</p>}
+    <div className="kx-album-cards">
+      {anniversaries.map(event => {
+        const params = new URLSearchParams({ person: personId, date: event.event_date });
+        return <BirthdayCard key={event.event_date} event={event} title={"Birthday " + Number(event.event_date.slice(0, 4))}
+          href={birthdayEventPath + "/anniversary?" + params} />;
+      })}
+    </div>
+    {query.hasNextPage && !query.isFetchNextPageError && <button type="button" className="kx-button kx-collection-more"
+      disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+        {query.isFetchingNextPage ? "Loading…" : "Older birthdays"}
+    </button>}
+  </section>;
 }
 
 function SavedBirthdays({ personId }: { personId: string }) {
@@ -114,17 +157,17 @@ function BirthdaySuggestions({ personId }: { personId: string }) {
     getNextPageParam: page => page.next_before ?? undefined,
   });
   const suggestions = query.data?.pages.flatMap(page => page.suggestions) ?? [];
-  return <section className="kx-birthday-section" aria-label="Birthday photos to review">
-    <h2>Birthday photos to review</h2>
+  return <section className="kx-birthday-section" aria-label="Possible celebrations">
+    <h2>Possible celebrations</h2>
     {query.isPending && <KxSkeletonCards count={4} minWidth={210} height={180} />}
     {query.isError && <KxErrorBanner detail={query.error.message}
       onRetry={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())} />}
-    {query.isSuccess && !suggestions.length && <p className="kx-cardmeta">No more birthday-tagged photos to review.</p>}
+    {query.isSuccess && !suggestions.length && <p className="kx-cardmeta">No more celebrations with birthday or party clues to review.</p>}
     <div className="kx-album-cards">
       {suggestions.map(event => {
-        const params = new URLSearchParams({ date: event.event_date, review: "1" });
+        const params = new URLSearchParams({ date: event.event_date, review: "day" });
         if (personId) params.set("person", personId);
-        return <BirthdayCard key={event.event_date} event={event} title="Review birthday photos"
+        return <BirthdayCard key={event.event_date} event={event} title="Review celebration"
           href={birthdayEventPath + "/new?" + params} />;
       })}
     </div>
@@ -141,6 +184,14 @@ export function BirthdayEvents() {
   const person = params.get("person") ?? "";
   const personId = personIdPattern.test(person) ? person : "";
   const profile = useBirthdayProfile(personId);
+  const people = useQuery({
+    queryKey: ["people-with-birthdays"],
+    enabled: !personId,
+    queryFn: ({ signal }) => requestCollection<{ people: BirthdayPerson[] }>(birthdayEventsApi + "/people", { signal },
+      "The birthday list could not be loaded."),
+  });
+  const singlePerson = people.data?.people.length === 1 ? people.data.people[0] : undefined;
+  const anniversaryPersonId = personId || singlePerson?.id || "";
   return <>
     <div className="kx-collection-tools">
       {personId && <>
@@ -149,11 +200,23 @@ export function BirthdayEvents() {
         </Link>
         <Link href={birthdayEventsUrl} className="kx-chip">All birthdays</Link>
       </>}
-      {isAdmin && <Link className="kx-button" href={birthdayEventPath + "/new" + (personId ? "?person=" + personId : "")}>
+      {!personId && !!people.data?.people.length && <label>
+        <span className="kx-cardmeta">Whose birthdays? </span>
+        <select className="kx-input" value={anniversaryPersonId} onChange={event => replaceFilterParams({ person: event.target.value })}>
+          <option value="">Select a person</option>
+          {people.data.people.map(person => <option key={person.id} value={person.id}>{person.display_name}</option>)}
+        </select>
+      </label>}
+      {isAdmin && <Link className="kx-button" href={birthdayEventPath + "/new" + (anniversaryPersonId ? "?person=" + anniversaryPersonId : "")}>
         New birthday event
       </Link>}
     </div>
-    <SavedBirthdays personId={personId} />
-    {isAdmin && <BirthdaySuggestions personId={personId} />}
+    {!personId && people.isError && <KxErrorBanner detail={people.error.message} onRetry={() => void people.refetch()} />}
+    {anniversaryPersonId && <BirthdayAnniversaries personId={anniversaryPersonId} />}
+    {isAdmin && <BirthdaySuggestions personId={anniversaryPersonId} />}
+    <section className="kx-birthday-section" aria-label="Saved birthday events">
+      <h2>Saved birthday events</h2>
+      <SavedBirthdays personId={personId} />
+    </section>
   </>;
 }
