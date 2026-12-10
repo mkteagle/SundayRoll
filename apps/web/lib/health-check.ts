@@ -69,7 +69,7 @@ async function checkApi(requestService: RequestService, origin: string, signal: 
 }
 
 async function checkProvider(requestService: RequestService, url: string, signal: AbortSignal): Promise<Result> {
-  const response = await request(requestService, url, signal, { "User-Agent": "Kindred Health (https://kindredphotos.app)" });
+  const response = await request(requestService, url, signal, { "User-Agent": "Sunday Roll Health (https://sundayroll.app)" });
   if (!response.ok) {
     void response.body?.cancel().catch(() => {});
     return unknown("The provider’s public status feed could not be read.");

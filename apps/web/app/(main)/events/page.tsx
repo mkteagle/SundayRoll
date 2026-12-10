@@ -1,9 +1,14 @@
 import { redirect } from "next/navigation";
-import { eventCategoryURL } from "@/components/kx/album-card";
 
 export default async function EventsRedirect({ searchParams }: {
-  searchParams: Promise<{ category?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { category } = await searchParams;
-  redirect(typeof category === "string" ? eventCategoryURL(category) : "/albums/events");
+  const params = new URLSearchParams();
+  const filters = await searchParams;
+  for (const key of ["category", "q", "date_from", "date_to"]) {
+    const value = filters[key];
+    if (typeof value === "string" && value) params.set(key, value);
+  }
+  const query = params.toString();
+  redirect(query ? `/albums/events?${query}` : "/albums/events");
 }

@@ -15,14 +15,14 @@ import { photoThumb } from "@/lib/photo-url";
  */
 const TILES = {
   dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    url: "https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png",
     attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attribution/">CARTO</a>',
   },
   light: {
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    url: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
     attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attribution/">CARTO</a>',
   },
 } as const;
 
@@ -79,10 +79,12 @@ function FlyToSelected({
 }
 
 export default function LocationMap({
+  cartoKey,
   locations,
   selectedLocation,
   onSelect,
 }: {
+  cartoKey: string;
   locations: LocationGroup[];
   selectedLocation: string | null;
   onSelect: (name: string) => void;
@@ -110,12 +112,13 @@ export default function LocationMap({
     >
       {/* Keyed so a theme change swaps the basemap rather than layering one
           over the other. */}
-      <TileLayer key={theme} attribution={tiles.attribution} url={tiles.url} />
+      <TileLayer key={theme} attribution={tiles.attribution} url={`${tiles.url}?key=${encodeURIComponent(cartoKey)}`} />
       <FitBounds locations={locations} />
       <FlyToSelected locations={locations} selectedLocation={selectedLocation} />
       {locations.map((location) => (
         <Marker
           key={location.name}
+          title={location.name}
           position={[location.lat, location.lng]}
           icon={pin(selectedLocation === location.name)}
           eventHandlers={{ click: () => onSelect(location.name) }}

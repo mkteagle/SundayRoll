@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum KindredLinks {
-    static let hostedLibrary = URL(string: "https://www.kindredphotos.app")!
+    static let hostedLibrary = URL(string: "https://sundayroll.app")!
     static let documentation = hostedLibrary.appending(path: "docs")
     static let privacy = hostedLibrary.appending(path: "privacy")
 

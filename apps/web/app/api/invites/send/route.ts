@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/oauth";
 
 const ENV_RESEND_API_KEY = process.env.RESEND_API_KEY;
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://kindredphotos.app";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://sundayroll.app";
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "Sunday Roll <noreply@kindredphotos.app>";
 
 /**
@@ -175,7 +175,7 @@ function buildInviteEmail(opts: {
           <tr>
             <td style="padding:20px 36px;border-top:1px solid rgba(74,40,26,.08);">
               <p style="font-family:monospace;font-size:10px;color:#946f5b;margin:0;text-align:center;">
-                Sunday Roll &middot; A product of Kindling Signal &middot; <a href="${appUrl}" style="color:#946f5b;">kindredphotos.app</a><br>
+                Sunday Roll &middot; A product of Kindling Signal &middot; <a href="${appUrl}" style="color:#946f5b;">${new URL(appUrl).hostname}</a><br>
                 This invite expires in 7 days.
               </p>
             </td>

@@ -5,6 +5,7 @@ import { OptimizedPhoto } from "@/components/optimized-photo";
 
 import { Suspense, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { replaceFilterParams } from "@/lib/filter-url";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
@@ -197,13 +198,13 @@ function EventCard({ event }: { event: LibraryEvent }) {
 }
 
 function OtherEvents() {
-  const [filter, setFilter] = useState("");
+  const filter = useSearchParams().get("q") ?? "";
   const search = useDeferredValue(filter.trim());
   return (
     <>
       <div className="kx-date-filter">
         <label>Find an event<input className="kx-input" type="search" maxLength={160} value={filter}
-          onChange={event => setFilter(event.target.value)} /></label>
+          onChange={event => replaceFilterParams({ q: event.target.value })} /></label>
       </div>
       <OtherEventResults key={search} search={search} />
     </>

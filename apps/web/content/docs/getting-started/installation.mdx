@@ -10,3 +10,11 @@ Start with [NAS setup](/docs/self-hosting/nas). The bundled Docker Compose proje
 3. Upload to your NAS or import an existing library. Connect [Flickr](/docs/getting-started/flickr-setup) if you want a second copy of supported uploads.
 
 For an optional hosted web frontend, see [Vercel deployment](/docs/self-hosting/vercel).
+
+## Enable the Locations map
+
+1. Request a [CARTO Basemaps browser key](https://carto.com/basemaps/apikey/).
+2. Set `CARTO_BASEMAPS_KEY` in the NAS Compose project's `.env`, or in the web project's Vercel environment. Recreate the web container or redeploy the Vercel project.
+3. Open **Categories → Locations**. Select a pin to browse photos from that place.
+
+The browser sends the key with each map tile request. Restrict it to your website in the CARTO dashboard. The Places list and its photo galleries work with the key unset.

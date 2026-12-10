@@ -11222,9 +11222,13 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
 
 .kx-locations {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(300px, .8fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+}
+
+.kx-locations.has-map {
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, .8fr);
 }
 
 .kx-mappane {
@@ -11284,7 +11288,7 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
 .kx-placerow .kx-cardmeta.tail { margin-left: auto; flex: none; }
 
 @media (max-width: 900px) {
-  .kx-locations { grid-template-columns: minmax(0, 1fr); }
+  .kx-locations.has-map { grid-template-columns: minmax(0, 1fr); }
   .kx-mappane { height: 360px; }
 }
 

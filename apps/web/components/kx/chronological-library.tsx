@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { dateParam, replaceFilterParams } from "@/lib/filter-url";
 import { VirtualPhotoRows } from "./virtual-photo-rows";
 import { ChevronDownIcon, NavIcon, SearchIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
 
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
@@ -44,7 +46,15 @@ interface Marquee {
   height: number;
 }
 
-export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = false, professionalOnly = false }: { timeline?: boolean; albumId?: string; junkOnly?: boolean; professionalOnly?: boolean }) {
+type LibraryProps = { timeline?: boolean; albumId?: string; junkOnly?: boolean; professionalOnly?: boolean };
+
+export function ChronologicalLibrary(props: LibraryProps) {
+  return <Suspense fallback={<main className="kx-page"><KxSkeletonGrid count={18} /></main>}>
+    <FilteredLibrary {...props} />
+  </Suspense>;
+}
+
+function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professionalOnly = false }: LibraryProps) {
   const { selecting, setSelecting, selected, setSelected, toggleSelected, setUploadOpen, tile, zoomIn, zoomOut } = useKxUi();
   const { openLightbox } = useLightbox();
   const mainLibrary = !albumId && !timeline && !junkOnly && !professionalOnly;
@@ -72,18 +82,24 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
    * roughly 250 sequential requests to reach 2003 in a library this size,
    * which reads as the scrubber simply not working.
    */
-  const [seekYear, setSeekYear] = useState<number | null>(null);
+  const filters = useSearchParams();
+  const year = filters.get("year") ?? "";
+  const dateFrom = dateParam(filters.get("date_from"));
+  const dateTo = dateParam(filters.get("date_to"));
+  const seekYear = !dateFrom && !dateTo && /^[1-9]\d{3}$/.test(year) ? Number(year) : null;
   const [visibleYear, setVisibleYear] = useState<number | null>(null);
-  const [mediaChoice, setMediaChoice] = useState("all");
+  const mediaParam = filters.get("media");
+  const mediaChoice = !junkOnly && (mediaParam === "photo" || mediaParam === "video" || (albumId && mediaParam === "professional"))
+    ? mediaParam : "all";
   const professional = professionalOnly || mediaChoice === "professional";
   const media = professional ? "photo" : mediaChoice;
   function changeMedia(value: string) {
-    setMediaChoice(value);
+    replaceFilterParams({ media: value === "all" ? null : value });
     setVisibleYear(null);
     scrollToTop();
   }
   const [grain, setGrain] = useState<"days" | "months" | "years">(timeline ? "months" : "days");
-  const [dateTo, setDateTo] = useState("");
+  const dateLabel = [dateFrom, dateTo].filter(Boolean).join(" – ") || seekYear;
   const [dateOpen, setDateOpen] = useState(false);
   const yearPicker = useRef<HTMLSelectElement>(null);
   const yearRail = useRef<HTMLElement>(null);
@@ -91,7 +107,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
 
   const { data, error, isPending, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } =
     useInfiniteQuery<Page>({
-      queryKey: ["library-mosaic", media, seekYear, dateTo, albumId, junkOnly, professional],
+      queryKey: ["library-mosaic", media, seekYear, dateFrom, dateTo, albumId, junkOnly, professional],
       initialPageParam: null as string | null,
       queryFn: async ({ pageParam, signal }) => {
         const params = new URLSearchParams({ sort: "newest", media, limit: "96" });
@@ -99,6 +115,7 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
         if (pageParam) params.set("cursor", pageParam as string);
         if (albumId) params.set("album_id", albumId);
         if (professional) params.set("professional", "true");
+        if (dateFrom) params.set("date_from", dateFrom);
         if (dateTo || seekYear) params.set("date_to", dateTo || `${seekYear}-12-31`);
         const response = await fetch(`${BACKEND}/library/photos?${params}`, { signal });
         if (!response.ok) throw new Error("The library could not be loaded.");
@@ -225,14 +242,12 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
   };
 
   const seekToYear = useCallback((year: number) => {
-    setDateTo("");
-    setSeekYear(year);
+    replaceFilterParams({ year: String(year), date_from: null, date_to: null });
     scrollToTop();
   }, [scrollToTop]);
 
   const clearDate = useCallback(() => {
-    setDateTo("");
-    setSeekYear(null);
+    replaceFilterParams({ year: null, date_from: null, date_to: null });
     scrollToTop();
   }, [scrollToTop]);
 
@@ -392,9 +407,9 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
           {mainLibrary && <Link className="kx-chip kx-categories-entry" href="/categories" prefetch={false}>
             Categories <NavIcon d="M9 6l6 6-6 6" size={15} />
           </Link>}
-          <button className={`kx-chip withface ${dateTo || seekYear ? "is-active" : ""}`} aria-expanded={dateOpen} onClick={() => setDateOpen(!dateOpen)}>
+          <button className={`kx-chip withface ${dateLabel ? "is-active" : ""}`} aria-expanded={dateOpen} onClick={() => setDateOpen(!dateOpen)}>
             <NavIcon d="M3 6h18v15H3z M3 10h18 M8 3v5m8-5v5" size={16} />
-            Date{dateTo || seekYear ? ` · ${dateTo || seekYear}` : ""} <ChevronDownIcon />
+            Date{dateLabel ? ` · ${dateLabel}` : ""} <ChevronDownIcon />
           </button>
           <button className="kx-chip withface" aria-label="Tile size" aria-expanded={layoutOpen} onClick={() => setLayoutOpen(!layoutOpen)}>
             <NavIcon d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" size={16} />
@@ -412,14 +427,17 @@ export function ChronologicalLibrary({ timeline = false, albumId, junkOnly = fal
         </div>}
       </div>
       {dateOpen && <div className="kx-date-filter">
-        <label>Jump to date <input className="kx-input" type="date" value={dateTo} onChange={e => { setSeekYear(null); setDateTo(e.target.value); scrollToTop(); }} /></label>
+        <label>From <input className="kx-input" type="date" value={dateFrom} max={dateTo || undefined}
+          onChange={event => { replaceFilterParams({ date_from: event.target.value, year: null }); scrollToTop(); }} /></label>
+        <label>To <input className="kx-input" type="date" value={dateTo} min={dateFrom || undefined}
+          onChange={event => { replaceFilterParams({ date_to: event.target.value, year: null }); scrollToTop(); }} /></label>
         {years.length > 0 && <label>Jump to year <select ref={yearPicker} className="kx-input" value={seekYear ?? ""} onChange={event => {
           if (event.target.value) seekToYear(Number(event.target.value));
         }}>
           <option value="">Choose a year</option>
           {years.map(year => <option key={year} value={year}>{year}</option>)}
         </select></label>}
-        {(dateTo || seekYear) && <button className="kx-button" onClick={clearDate}>Show all dates</button>}
+        {dateLabel && <button className="kx-button" onClick={clearDate}>Show all dates</button>}
       </div>}
 
 
