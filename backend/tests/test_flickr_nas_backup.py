@@ -8,25 +8,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from flickr_nas_backup import ZERO_UUID, comparison_complete, pending, run, supported
+from flickr_nas_backup import ZERO_UUID, pending, run, supported
 from flickr_upload_response import duplicate_photo_id
 
 
 class FlickrBackupTests(unittest.TestCase):
-    def test_bulk_backup_requires_a_full_account_comparison(self):
-        with tempfile.TemporaryDirectory() as root:
-            status = Path(root) / 'status.json'
-            self.assertFalse(comparison_complete(status))
-            state = dict(scope='account', complete=True, remote_total=7, completed=6)
-            status.write_text(json.dumps(state))
-            self.assertFalse(comparison_complete(status))
-            state.update(completed=7, scope='album')
-            status.write_text(json.dumps(state))
-            self.assertFalse(comparison_complete(status))
-            state['scope'] = 'account'
-            status.write_text(json.dumps(state))
-            self.assertTrue(comparison_complete(status))
-
     def test_source_format_and_byte_size_respect_flickr_limits(self):
         args = dict(original_filename='image.heic', provider_key='library/source', media_kind='photo', byte_size=10)
         self.assertTrue(supported(args))
@@ -42,24 +28,20 @@ class FlickrBackupTests(unittest.TestCase):
         self.assertIsNone(duplicate_photo_id('temporarily unavailable'))
 
 
-class RecentFlickrBackupTests(unittest.IsolatedAsyncioTestCase):
-    async def test_timer_run_walks_past_first_batch_without_waiting_for_previews(self):
+class FlickrBackupRunTests(unittest.IsolatedAsyncioTestCase):
+    async def test_full_backup_drains_batches_without_a_comparison_or_preview_status(self):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
-            cutoff = datetime(2026, 12, 8, tzinfo=timezone.utc)
             args = argparse.Namespace(
-                apply=True, watch=False, new_since=cutoff, registered_since=cutoff,
-                before_matching=False, source_folder=[],
+                apply=True, watch=False, new_since=None, registered_since=None,
+                source_folder=[],
                 checkpoint=directory / 'backup.sqlite', status=directory / 'recent.json',
-                comparison=directory / 'incomplete-match.json',
             )
             with (patch.dict(sys.modules, main=SimpleNamespace()),
-                  patch('flickr_nas_backup.IndexingPriority') as priority,
                   patch('flickr_nas_backup.back_up', new_callable=AsyncMock) as batch):
                 batch.side_effect = ['first-batch-end', 'second-batch-end', None]
                 await run(args)
 
-            priority.assert_not_called()
             self.assertEqual([call.args[3] for call in batch.await_args_list],
                              [ZERO_UUID, 'first-batch-end', 'second-batch-end'])
             self.assertEqual(json.loads(args.status.read_text())['phase'], 'caught_up')

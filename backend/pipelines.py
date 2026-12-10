@@ -109,9 +109,9 @@ def build(rows: dict, disk: dict | None = None, workers: dict | None = None) -> 
         ('flickr_backup', 'flickr_backup', 'NAS backup to Flickr', 0, None,
          'Privately mirrors eligible NAS originals to the household Flickr account'),
         ('flickr_recent_backup', 'flickr_recent_backup', 'New NAS files to Flickr', 0, None,
-         'Privately backs up recent additions while older Flickr originals are matched'),
+         'Privately backs up recent NAS additions'),
         ('flickr_scoped_backup', 'flickr_scoped_backup', 'Selected NAS folders to Flickr', 0, None,
-         'Privately backs up selected folders while Flickr original matching runs separately'),
+         'Privately backs up selected NAS folders'),
     ]
     result = []
     for key, worker_key, label, done, total, detail in specifications:
