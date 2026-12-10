@@ -1,5 +1,3 @@
-• Browse the redesigned iPad library in portrait or landscape, with the same navigation as iPhone.
-• Open photos in a larger viewer and find results by capture month.
-• Check backup and device storage from Settings and open household controls on the web.
-• Set and crop a profile photo in web settings from an upload, your library, or Google when available.
-• Updated the app’s iPhone and iPad layouts in light and dark mode.
+• Meet Sunday Roll, the new name for Kindred Photos.
+• Library and album thumbnails load faster and stay cached as you scroll.
+• Browse events and professional photography from the library on iPhone and iPad.

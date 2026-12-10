@@ -1,4 +1,4 @@
-# StoreShip release configuration for Kindred Photos.
+# StoreShip release configuration for Sunday Roll.
 # Store credentials live in .env.local and ~/.appstoreconnect; never commit them.
 # KINDRED_REVIEW_PASSWORD is the private password for the seeded review server.
 #
@@ -11,7 +11,7 @@
 # Build and upload only after the release checklist passes:
 #   storeship ship --config storeship.yml --platform ios --build --tag 1.0.0
 
-name: Kindred Photos
+name: Sunday Roll
 repo: .
 locales: [en-US]
 
@@ -35,7 +35,7 @@ ios:
     issuer_id: "${ASC_ISSUER_ID}"
     key_path: ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
   copyright: "2026 Kindling Signal"
-  privacy_policy_url: https://kindredphotos.app/privacy
+  privacy_policy_url: https://sundayroll.app/privacy
   beta:
     contact_first_name: Michael
     contact_last_name: Teagle
@@ -44,8 +44,8 @@ ios:
     demo_account_name: kindred-reviewer
     demo_account_password: "${KINDRED_REVIEW_PASSWORD}"
     demo_account_required: true
-    privacy_policy_url: https://kindredphotos.app/privacy
-    marketing_url: https://kindredphotos.app
+    privacy_policy_url: https://sundayroll.app/privacy
+    marketing_url: https://sundayroll.app
     description: >-
       Connect to the Kindred review server to browse a fictional household
       library, search by capture date, and try a temporary on-device photo import.
