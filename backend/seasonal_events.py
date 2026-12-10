@@ -10,7 +10,7 @@ from library_junk import visibility
 from r2_thumbnails import THUMBNAIL_PREFIX
 
 CHRISTMAS_TEXT = r"\m(christmas|xmas|opening presents|unwrapping gifts|wrapped presents|christmas tree)\M"
-CHRISTMAS_TAG = r"\m(christmas|xmas|gift|gifts|present|presents|gift wrapping)\M"
+CHRISTMAS_TAG = r"\m(christmas|xmas)\M"
 GIFT_DISTANCE = 0.76
 
 
@@ -62,13 +62,15 @@ def _vector_match():
 
 
 def holiday_matches(holiday: Holiday, year=None):
-    """Holiday dates plus explicitly matched photos from nearby days."""
+    """Find seasonal media within each holiday's capture-date window."""
     rule = HOLIDAY_RULES[holiday]
     is_new_years = holiday == "new-years"
     year_list = [year] if year is not None else range(1900, date.today().year + 1 + int(is_new_years))
     dates = [date(value, *rule.month_and_day) if rule.month_and_day else easter_sunday(value) for value in year_list]
     christmas = holiday == "christmas"
     visual_match, visual_params = _vector_match() if christmas else ("FALSE", [])
+    # A Christmas album needs a holiday cue even on December 25.
+    membership = "has_holiday_cue" if christmas else "holiday_day OR has_holiday_cue"
     # The collection index both filters and ranks by the cue. Evaluate its
     # text and vector checks once per candidate for both uses.
     materialized = "MATERIALIZED " if year is None else ""
@@ -101,7 +103,7 @@ def holiday_matches(holiday: Holiday, year=None):
                          AND {order} < y.holiday_date + %s
         )
         SELECT photo_id, year, taken_at, media_kind, has_holiday_cue
-        FROM candidates WHERE holiday_day OR has_holiday_cue
+        FROM candidates WHERE {membership}
     """
     return sql, params
 

@@ -485,6 +485,9 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
           {isPending && <KxSkeletonGrid count={18} />}
           {!isPending && !error && photos.length === 0 && (junkOnly
             ? <KxEmpty title="No marked photos here" body="Photos that Sunday Roll marks will appear here." />
+            : seasonal ? <KxEmpty title="No matches in this collection"
+                body="Browse Seasonal for more holiday photos and videos."
+                action={{ label: "Browse Seasonal", href: seasonalEventsURL(seasonal.holiday) }} />
             : professional ? <KxEmpty title="No professional photos match these filters" body={professionalOnly ? "Clear the date filter or browse all photos." : "Choose another date or select All media."}
                 action={professionalOnly ? { label: "Browse the library", href: "/gallery" } : undefined} /> : <KxEmptyLibrary />)}
           {error && (
