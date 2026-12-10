@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@/lib/use-user";
 import type { User } from "@/types";
-import { KxSearchOverlay } from "./search-overlay";
 import { KxSearchProvider } from "./search-state";
 import { KxSidebar } from "./sidebar";
 import { KxTopbar } from "./topbar";
@@ -31,7 +30,7 @@ function isBareRoute(pathname: string): boolean {
   );
 }
 
-/** The grid, the chrome, and the shell-owned dialogs. */
+/** The grid, the chrome, and the upload dialog. */
 function ShellFrame({ user, children }: { user: User | null; children: React.ReactNode }) {
   const { tile, loose, railCollapsed, searchOpen, setSearchOpen, uploadOpen, setUploadOpen, exitSelect } = useKxUi();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -55,7 +54,8 @@ function ShellFrame({ user, children }: { user: User | null; children: React.Rea
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         const field = pathname === "/search" && document.querySelector<HTMLInputElement>("#kx-library-search");
-        if (field && !searchOpen) field.focus();
+        if (searchOpen) document.querySelector<HTMLInputElement>(".kx-search-popover input")?.focus();
+        else if (field) field.focus();
         else setSearchOpen(true);
         return;
       }
@@ -67,8 +67,9 @@ function ShellFrame({ user, children }: { user: User | null; children: React.Rea
 
   useEffect(() => {
     setDrawerOpen(false);
+    setSearchOpen(false);
     exitSelect();
-  }, [pathname, exitSelect]);
+  }, [pathname, setSearchOpen, exitSelect]);
 
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 640px)");
@@ -91,7 +92,6 @@ function ShellFrame({ user, children }: { user: User | null; children: React.Rea
         <KxTopbar user={user} drawerOpen={drawerOpen} drawerTrigger={drawerTrigger} onOpenDrawer={() => setDrawerOpen(true)} />
         {children}
       </div>
-      <KxSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
       {uploadOpen && <KxUploadDialog onClose={() => setUploadOpen(false)} />}
     </div>
   );

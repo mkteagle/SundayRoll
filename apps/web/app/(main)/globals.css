@@ -406,79 +406,7 @@ img {
 }
 .nb-connect:hover { opacity: .85; }
 
-/* ── Search Overlay ─────────────────────────────────────────────────── */
-
-dialog.so {
-  position: fixed;
-  top: 0; left: 0;
-  width: 100%; height: 100%;
-  max-width: 100%; max-height: 100%;
-  border: none;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  z-index: 100;
-}
-dialog.so::backdrop {
-  background: rgba(18, 18, 24, .5);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-dialog.so[open] { animation: nb-pop .2s cubic-bezier(.16, 1, .3, 1); }
-
-.so-search {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 640px;
-  margin: 80px auto 0;
-  padding: 14px 18px;
-  background: var(--paper);
-  border: 1px solid rgba(18, 18, 24, .1);
-  border-radius: 14px 14px 0 0;
-  box-shadow: 0 24px 64px rgba(18, 18, 24, .2);
-}
-.so-search input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 16px;
-  color: var(--ash);
-  min-width: 0;
-}
-.so-search input::placeholder { color: var(--mist); }
-
-.so-kbd {
-  font-family: var(--mono);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(18, 18, 24, .06);
-  color: var(--mist);
-  border: 1px solid rgba(18, 18, 24, .08);
-}
-
-.so-body {
-  max-width: 640px;
-  margin: 0 auto;
-  background: var(--paper);
-  border-radius: 0 0 14px 14px;
-  border: 1px solid rgba(18, 18, 24, .1);
-  border-top: none;
-  padding: 12px 18px 18px;
-  max-height: calc(100vh - 180px);
-  overflow-y: auto;
-  box-shadow: 0 24px 64px rgba(18, 18, 24, .2);
-}
-
-.so-hint {
-  color: var(--mist);
-  text-align: center;
-  padding: 28px 0;
-  margin: 0;
-  font-size: 13px;
-}
+/* ── Demo search previews ────────────────────────────────────────────── */
 
 .so-grid {
   display: grid;
@@ -534,27 +462,6 @@ dialog.so[open] { animation: nb-pop .2s cubic-bezier(.16, 1, .3, 1); }
   text-decoration: none;
 }
 .so-viewall:hover { text-decoration: underline; }
-
-.so-clear {
-  border: none; background: none; cursor: pointer; color: var(--mist); font-size: 20px;
-  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px;
-  transition: background .12s;
-}
-.so-clear:hover { background: rgba(18,18,24,.06); }
-
-.so-people {
-  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;
-}
-.so-person-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: 999px;
-  background: rgba(201,85,28,.08); border: 1px solid rgba(201,85,28,.18);
-  color: var(--ember); font-size: 12px; font-weight: 600; text-decoration: none;
-  transition: background .12s;
-}
-.so-person-chip:hover { background: rgba(201,85,28,.14); }
-.so-person-name { font-weight: 700; }
-.so-person-count { font-family: var(--mono); font-size: 10px; opacity: .7; }
 
 /* ── Photo Lightbox ──────────────────────────────────────────────────── */
 
@@ -5136,45 +5043,6 @@ dialog::backdrop { background: rgba(18, 18, 24, .6); backdrop-filter: blur(6px);
   padding: 0;
 }
 .nb-notif-markread:hover { text-decoration: underline; }
-
-/* Search people suggestions */
-.so-people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-.so-person-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(35,96,106,.08);
-  color: var(--pine);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-  transition: background .12s;
-}
-.so-person-chip:hover { background: rgba(35,96,106,.14); }
-.so-person-count {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--mist);
-}
-
-/* Search clear button */
-.so-clear {
-  border: none;
-  background: none;
-  color: var(--mist);
-  font-size: 18px;
-  cursor: pointer;
-  padding: 0 4px;
-  line-height: 1;
-}
-.so-clear:hover { color: var(--ash); }
 
 /* ── Review / Triage Mode ──────────────────────────────────────────── */
 
@@ -9975,30 +9843,6 @@ button.kx-avatar { cursor: pointer; }
   animation: rise .24s var(--ease-rise) both;
 }
 
-.kx-searchdialog-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--line-2);
-}
-
-.kx-searchdialog-head > svg { color: var(--accent); flex: none; }
-
-.kx-searchdialog-head input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  outline: none;
-  color: var(--ink);
-  font-family: var(--display);
-  font-size: 19px;
-  font-weight: 500;
-}
-
-.kx-searchdialog-head input::placeholder { color: var(--ink-3); }
-
 .kx-clear-search {
   display: grid;
   place-items: center;
@@ -10015,20 +9859,6 @@ button.kx-avatar { cursor: pointer; }
 
 .kx-clear-search:hover { background: var(--fill-2); color: var(--ink); }
 .kx-clear-search:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-
-.kx-searchdialog-body {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 16px 18px 20px;
-  overflow-y: auto;
-}
-
-.kx-suggestgroup {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
 
 .kx-suggestgroup-row {
   display: flex;
@@ -10062,6 +9892,7 @@ button.kx-avatar { cursor: pointer; }
 
 .kx-thumbgrid button {
   position: relative;
+  aspect-ratio: 1;
   padding: 0;
   border: 0;
   border-radius: 8px;

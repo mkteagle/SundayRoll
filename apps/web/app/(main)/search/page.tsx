@@ -8,7 +8,7 @@ import type { SearchResult } from "@/types";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { LIBRARY_ICON_PATHS, NavIcon, PlayIcon, SearchIcon } from "@/components/kx/icons";
-import { readRecent, rememberSearch } from "@/components/kx/search-overlay";
+import { readRecent, rememberSearch } from "@/components/kx/search-popover";
 import { KxEmptyResults, KxSkeletonCards } from "@/components/kx/states";
 import { KxDateFacet, type DateField, type DateRange } from "@/components/kx/date-facet";
 import { useNamedPeople } from "@/components/kx/use-people";

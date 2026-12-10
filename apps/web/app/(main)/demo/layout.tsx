@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { DemoTopbar } from "./demo-topbar";
 
 export default function DemoLayout({
@@ -8,23 +7,6 @@ export default function DemoLayout({
 }: {
   children: React.ReactNode;
 }) {
-  /* Hide the real Topbar rendered by the parent (main)/layout.tsx.
-     We cannot modify the parent layout, so we hide the real topbar via DOM once the
-     demo layout mounts. The real topbar is always the first <header class="nb"> in
-     the document. Our DemoTopbar renders a second one. */
-  useEffect(() => {
-    const realTopbar = document.querySelector("header.nb");
-    if (realTopbar) {
-      (realTopbar as HTMLElement).style.display = "none";
-    }
-    return () => {
-      /* Restore if navigating away from demo (unlikely in normal flow) */
-      if (realTopbar) {
-        (realTopbar as HTMLElement).style.display = "";
-      }
-    };
-  }, []);
-
   return (
     <>
       <DemoTopbar />
