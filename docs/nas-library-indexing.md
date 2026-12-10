@@ -20,6 +20,8 @@ UGREEN supplies the categories and People albums through its separate sync tasks
 
 The authenticated `/library/discovery` endpoint reads worker heartbeats. `/library/counts` returns catalog totals cached for up to 60 seconds. File locations include duplicate content across folders and may overlap existing imported records; this scan does not claim content deduplication or verified off-site backup. Missing/deleted source files are not automatically removed by discovery.
 
+The preview worker records video lengths while reading the original. To fill missing lengths for videos already indexed, run `python backend/backfill_video_durations.py` in the NAS backend environment with its normal database and storage settings. It reports what it found. To persist the lengths and resume across runs, add `--apply --status /path/to/worker-status/video-durations.json`. Add `--events-only` to limit the run to dated event albums. The job reads video headers and keeps existing positive durations.
+
 The owner can browse the configured media directory through `/storage`; members retain library access without raw directory browsing. Path traversal and symlink escapes outside the mount are rejected.
 
 NAS preview recovery generates a JPEG up to 480 pixels per side from oversized images, an embedded RAW preview, or a readable video frame. The Docker image includes libvips, ExifTool, and FFmpeg for these paths. Recovery writes to the preview cache and reads originals from the NAS mount.
