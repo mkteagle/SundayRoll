@@ -18,6 +18,14 @@ Discovery registers files, then the preview worker renders thumbnails.
 
 UGREEN supplies the categories and People albums through its separate sync tasks.
 
+### Event albums
+
+Run `python backend/sync_wedding_albums.py` from the NAS backend environment to preview the albums it would create or update. The job matches dated wedding folders or named folders whose capture dates span at most two consecutive days. Add `--aliases path/to/aliases.json` to map specific folder names and dates to a wedding album. Each entry has a `name`, a `date`, and optionally an album `slug`, `folders` with a `name` and `date` for each folder, or `scene_days` with reviewed UGREEN Wedding scene dates.
+
+Run `python backend/sync_concert_albums.py` in the same environment with ExifTool installed. It checks the recent Delta Center calendar and previews matches based on the show window and venue GPS. Add `--date YYYY-MM-DD` to check a specific date available in the feed. For a date you’ve confirmed you attended, `--attended YYYY-MM-DD` can also include Meta glasses media captured in the show window without GPS.
+
+Both commands query the catalog in read-only mode by default. After reviewing the results, rerun with `--apply` to save the albums and add matches. A rerun keeps existing album membership and skips items already in the album. To preview a setlist import, run `python backend/import_concert_setlist.py ALBUM_SLUG --from-json backend/verified_setlists/ALBUM_SLUG.json` with the matching album’s slug and JSON path.
+
 The authenticated `/library/discovery` endpoint reads worker heartbeats. `/library/counts` returns catalog totals cached for up to 60 seconds. File locations include duplicate content across folders and may overlap existing imported records; this scan does not claim content deduplication or verified off-site backup. Missing/deleted source files are not automatically removed by discovery.
 
 The preview worker records video lengths while reading the original. To fill missing lengths for videos already indexed, run `python backend/backfill_video_durations.py` in the NAS backend environment with its normal database and storage settings. It reports what it found. To persist the lengths and resume across runs, add `--apply --status /path/to/worker-status/video-durations.json`. Add `--events-only` to limit the run to dated event albums. The job reads video headers and keeps existing positive durations.
