@@ -1,0 +1,67 @@
+{
+  "date": "2024-07-16",
+  "venue": "America First Field, Sandy, Utah",
+  "performances": [
+    {
+      "artist": "Megan Moroney",
+      "source_url": "https://www.setlist.fm/setlist/megan-moroney/2024/america-first-field-sandy-city-ut-ba9a956.html",
+      "sets": [
+        {
+          "song": [
+            { "name": "Lucky" },
+            { "name": "I'm Not Pretty" },
+            { "name": "Summer of '69", "info": "Bryan Adams cover" },
+            { "name": "No Caller ID" },
+            { "name": "Georgia Girl" },
+            { "name": "Man on the Moon" },
+            { "name": "28th of June" },
+            { "name": "Traitor Joe" },
+            { "name": "Indifferent" },
+            { "name": "Girl in the Mirror" },
+            { "name": "Tennessee Orange" },
+            { "name": "Am I Okay?" }
+          ]
+        }
+      ]
+    },
+    {
+      "artist": "Kenny Chesney",
+      "source_url": "https://www.setlist.fm/setlist/kenny-chesney/2024/america-first-field-sandy-city-ut-235430af.html",
+      "sets": [
+        {
+          "song": [
+            { "name": "Living in Fast Forward" },
+            { "name": "Beer in Mexico / Keg in the Closet / KCDC" },
+            { "name": "Here and Now" },
+            { "name": "Reality" },
+            { "name": "Til It's Gone" },
+            { "name": "Summertime" },
+            { "name": "Save It for a Rainy Day" },
+            { "name": "Guitars and Tiki Bars" },
+            { "name": "Somewhere With You" },
+            { "name": "I Go Back" },
+            { "name": "Get Along" },
+            { "name": "Never Wanted Nothing More" },
+            { "name": "Take Her Home" },
+            { "name": "When the Sun Goes Down", "info": "With Uncle Kracker" },
+            { "name": "Drift Away", "info": "With Uncle Kracker" },
+            { "name": "The Good Stuff" },
+            { "name": "All the Pretty Girls" },
+            { "name": "Young" },
+            { "name": "American Kids" },
+            { "name": "Setting the World on Fire" },
+            { "name": "Everything's Gonna Be Alright", "info": "David Lee Murphy cover" },
+            { "name": "How Forever Feels" }
+          ]
+        },
+        {
+          "encore": 1,
+          "song": [
+            { "name": "Anything but Mine" },
+            { "name": "Don't Happen Twice" }
+          ]
+        }
+      ]
+    }
+  ]
+}

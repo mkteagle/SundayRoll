@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-07",
+  "venue": "Delta Center, Salt Lake City, Utah",
+  "performances": [
+    {
+      "artist": "Jonas Brothers",
+      "source_url": "https://www.setlist.fm/setlist/jonas-brothers/2026/delta-center-salt-lake-city-ut-2371ec37.html",
+      "sets": [
+        {
+          "name": "Act I · 2008 Tour",
+          "song": [
+            { "name": "That's Just the Way We Roll" },
+            { "name": "Shelf" },
+            { "name": "Hold On" },
+            { "name": "BB Good" },
+            { "name": "Goodnight and Goodbye" },
+            { "name": "Video Girl" },
+            { "name": "Gotta Find You / This Is Me", "info": "Acoustic" },
+            { "name": "A Little Bit Longer" },
+            { "name": "Still in Love With You" },
+            { "name": "Tonight" },
+            { "name": "Year 3000", "info": "Busted cover" },
+            { "name": "Pushin' Me Away" },
+            { "name": "Lovebug" },
+            { "name": "When You Look Me in the Eyes" },
+            { "name": "Play My Music" },
+            { "name": "S.O.S." },
+            { "name": "Burnin' Up", "info": "With Big Rob" }
+          ]
+        },
+        {
+          "name": "Intermission",
+          "song": [
+            { "name": "Mandy / Kids of the Future / Year 3000 / Lovebug / Fly with Me / Pom Poms / Rollercoaster / Sucker / Remember This / Leave Before You Love Me", "tape": true }
+          ]
+        },
+        {
+          "name": "Act II · The After Party",
+          "song": [
+            { "name": "Backwards" },
+            { "name": "Love Me to Heaven" },
+            { "name": "Waffle House" },
+            { "name": "Cake by the Ocean", "info": "DNCE cover" },
+            { "name": "Jealous", "info": "Nick Jonas solo song" },
+            { "name": "Changing", "info": "Kevin Jonas solo song" },
+            { "name": "Listen When Sad" },
+            { "name": "Like It's Christmas" },
+            { "name": "Only Human" },
+            { "name": "What a Man Gotta Do" },
+            { "name": "Leave Before You Love Me" },
+            { "name": "Sucker" }
+          ]
+        },
+        {
+          "name": "Outro",
+          "song": [
+            { "name": "Burnin' Up", "info": "Extended backing-band outro" }
+          ]
+        }
+      ]
+    }
+  ]
+}
