@@ -62,6 +62,7 @@ export function isPerformanceAlbum(name: string) {
 export const eventCategories = {
   concerts: "Concerts",
   weddings: "Weddings",
+  birthdays: "Birthdays",
   "photo-sessions": "Studio & Portrait Sessions",
   performances: "Performances",
   "comedy-shows": "Comedy Shows",

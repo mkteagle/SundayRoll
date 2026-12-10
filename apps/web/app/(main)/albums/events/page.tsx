@@ -13,6 +13,7 @@ import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import { photoThumb } from "@/lib/photo-url";
 import { EventAlbumsBrowser } from "@/components/kx/event-albums-browser";
+import { BirthdayEvents } from "./birthday-events";
 import { SeasonalEvents } from "./seasonal-events";
 import { eventCategories, eventCategoryURL, type EventCategory } from "@/components/kx/album-card";
 import { ScrollLoad } from "@/components/kx/scroll-load";
@@ -299,6 +300,7 @@ function EventCategories() {
           ))}
         </nav>
         {category === "seasonal" ? <SeasonalEvents />
+          : category === "birthdays" ? <BirthdayEvents />
           : category === "other-events" ? <OtherEvents />
           : <EventAlbumsBrowser key={category} category={category} />}
       </>}

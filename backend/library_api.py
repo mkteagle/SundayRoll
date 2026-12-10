@@ -154,7 +154,7 @@ def is_favorite(query, photo_id, user_id):
 def gallery(query, sort, limit, media="all", cursor=None,
             date_from=None, date_to=None, min_duration=None, favorited_by=None, album_id=None,
             junk="all", viewer_id=None, thumbnail_bucket=None, professional=False, seasonal=None,
-            birth_story_person=None):
+            birth_story_person=None, birthday_event_id=None, birthday_tagged=False):
     """One page of the catalog, ordered by `sort` and filtered by `media`.
 
     Pages by keyset rather than OFFSET: the cursor carries the last row's sort
@@ -185,6 +185,16 @@ def gallery(query, sort, limit, media="all", cursor=None,
             WHERE story.photo_id = p.id AND story.person_id = %s
         )"""
         params.append(birth_story_person)
+
+    if birthday_event_id:
+        kind_sql += " AND EXISTS (SELECT 1 FROM birthday_event_photos event WHERE event.photo_id = p.id AND event.event_id = %s)"
+        params.append(birthday_event_id)
+
+    if birthday_tagged:
+        from birthday_events import BIRTHDAY_TAG, HAS_BIRTHDAY_TAG
+
+        kind_sql += " AND " + HAS_BIRTHDAY_TAG.replace("%(tag)s", "%s")
+        params.extend([BIRTHDAY_TAG] * HAS_BIRTHDAY_TAG.count("%(tag)s"))
 
     if professional:
         kind_sql += f" AND {PROFESSIONAL_PHOTO}"

@@ -4357,7 +4357,7 @@ class BirthStoryRangeRequest(BaseModel):
     end_date: date
 
 
-class BirthStoryPhotosRequest(BaseModel):
+class CollectionPhotosRequest(BaseModel):
     photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
     action: Literal["add", "remove"]
 
@@ -4430,7 +4430,7 @@ def get_ugreen_birth_story_photos(
 
 @app.put("/ugreen/people/{album_id}/birth-story/photos")
 def edit_ugreen_birth_story_photos(
-    album_id: uuid.UUID, body: BirthStoryPhotosRequest, admin=Depends(require_admin),
+    album_id: uuid.UUID, body: CollectionPhotosRequest, admin=Depends(require_admin),
 ):
     from birth_stories import add_photos, remove_photos
 
@@ -4439,6 +4439,102 @@ def edit_ugreen_birth_story_photos(
     result = edit(db_query, str(album_id), photo_ids)
     if not result["found"]:
         raise HTTPException(404, "Birth story not found")
+    if body.action == "add" and result["available"] != len(photo_ids):
+        raise HTTPException(409, "Some selected photos are no longer in the library")
+    return {"changed": result["changed"]}
+
+
+class BirthdayEventRequest(BaseModel):
+    person_id: uuid.UUID
+    event_date: date
+    title: str | None = Field(default=None, max_length=160)
+
+
+@app.get("/birthday-events")
+def list_birthday_events(response: Response, person_id: uuid.UUID | None = None,
+                         limit: int = Query(24, ge=1, le=96), offset: int = Query(0, ge=0),
+                         user=Depends(get_current_user)):
+    from birthday_events import list_events
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return list_events(db_query, str(person_id) if person_id else None, limit, offset)
+
+
+@app.get("/birthday-events/suggestions")
+def suggest_birthday_events(response: Response, person_id: uuid.UUID | None = None, before: date | None = None,
+                            limit: int = Query(24, ge=1, le=96), admin=Depends(require_admin)):
+    from birthday_events import suggestions
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return suggestions(db_query, str(person_id) if person_id else None, before, limit)
+
+
+@app.post("/birthday-events")
+def create_birthday_event(body: BirthdayEventRequest, admin=Depends(require_admin)):
+    from birthday_events import create_event
+
+    event = create_event(db_query, str(body.person_id), body.event_date, (body.title or "").strip() or None)
+    if event is None:
+        raise HTTPException(422, "Choose a named person and a celebration date on or after their birth date.")
+    return event
+
+
+@app.get("/birthday-events/{event_id}")
+def get_birthday_event(event_id: uuid.UUID, response: Response, user=Depends(get_current_user)):
+    from birthday_events import get_event
+
+    event = get_event(db_query, str(event_id))
+    if event is None:
+        raise HTTPException(404, "Birthday event not found")
+    response.headers["Cache-Control"] = "private, no-store"
+    return event
+
+
+@app.put("/birthday-events/{event_id}")
+def update_birthday_event(event_id: uuid.UUID, body: BirthdayEventRequest, admin=Depends(require_admin)):
+    from birthday_events import update_event
+
+    try:
+        result = update_event(db_query, str(event_id), str(body.person_id), body.event_date, (body.title or "").strip() or None)
+    except psycopg2.errors.UniqueViolation as exc:
+        raise HTTPException(409, "This person already has an event for that date.") from exc
+    if not result["found"]:
+        raise HTTPException(404, "Birthday event not found")
+    if not result["updated"]:
+        raise HTTPException(422, "Choose a named person and a celebration date on or after their birth date.")
+    return {"id": str(event_id)}
+
+
+@app.delete("/birthday-events/{event_id}")
+def delete_birthday_event(event_id: uuid.UUID, admin=Depends(require_admin)):
+    from birthday_events import delete_event
+
+    if not delete_event(db_query, str(event_id)):
+        raise HTTPException(404, "Birthday event not found")
+    return {"ok": True}
+
+
+@app.get("/birthday-events/{event_id}/photos")
+def get_birthday_event_photos(event_id: uuid.UUID, response: Response, cursor: str | None = None,
+                              limit: int = Query(48, ge=1, le=96), user=Depends(get_current_user)):
+    from library_api import gallery
+    from r2_thumbnails import attach_published_urls
+
+    page = gallery(db_query, "oldest", limit, cursor=cursor, birthday_event_id=str(event_id),
+                   thumbnail_bucket=os.environ.get("KINDRED_R2_BUCKET"))
+    attach_published_urls(page["photos"])
+    response.headers["Cache-Control"] = "private, no-store"
+    return page
+
+
+@app.put("/birthday-events/{event_id}/photos")
+def edit_birthday_event_photos(event_id: uuid.UUID, body: CollectionPhotosRequest, admin=Depends(require_admin)):
+    from birthday_events import edit_photos
+
+    photo_ids = list(dict.fromkeys(map(str, body.photo_ids)))
+    result = edit_photos(db_query, str(event_id), photo_ids, body.action)
+    if not result["found"]:
+        raise HTTPException(404, "Birthday event not found")
     if body.action == "add" and result["available"] != len(photo_ids):
         raise HTTPException(409, "Some selected photos are no longer in the library")
     return {"changed": result["changed"]}
@@ -6616,6 +6712,7 @@ def get_library_photos(response: Response, sort: str = "newest",
                        min_duration: float | None = Query(None, ge=0, description="Seconds; videos only"),
                        album_id: str | None = Query(None), junk: JunkMode = "default",
                        professional: bool = False, signed_thumbnails: bool = False,
+                       birthday_tagged: bool = False,
                        christmas_year: int | None = Query(None, ge=1900, le=9998),
                        holiday: Holiday | None = None,
                        seasonal_year: int | None = Query(None, ge=1900, le=9998),
@@ -6635,7 +6732,8 @@ def get_library_photos(response: Response, sort: str = "newest",
     page = gallery(db_query, sort, limit, media=media, cursor=cursor,
                    date_from=date_from, date_to=date_to, min_duration=min_duration, album_id=album_id,
                    junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
-                   thumbnail_bucket=thumbnail_bucket, professional=professional, seasonal=seasonal)
+                   thumbnail_bucket=thumbnail_bucket, professional=professional, seasonal=seasonal,
+                   birthday_tagged=birthday_tagged)
     if christmas_year is not None:
         page["christmas_year"] = christmas_year
     if holiday is not None:
