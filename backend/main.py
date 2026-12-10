@@ -934,7 +934,9 @@ def passkeys(
     import passkey_auth
 
     origin, rp_id = passkey_auth.relying_party(
-        os.environ.get("AUTH_ORIGIN") or PUBLIC_WEB_URL, request.headers.get("X-Kindred-Origin"),
+        os.environ.get("AUTH_ORIGIN") or PUBLIC_WEB_URL,
+        request.headers.get("X-Kindred-Origin"),
+        os.environ.get("PASSKEY_EXTRA_ORIGINS", "").split(","),
     )
     user_id = user.get("user_id")
     if action.startswith("login-"):

@@ -632,7 +632,7 @@ final class FlickrUploader {
         }
 
         let baseURL = await APIClient.shared.currentBaseURL()
-        let hostedGateway = URL(string: baseURL)?.host == "api.kindredphotos.app"
+        let hostedGateway = PairingService.hostedGatewayHosts.contains(URL(string: baseURL)?.host ?? "")
         let multipartThreshold = hostedGateway ? Self.hostedMultipartThreshold : Self.resumableThreshold
         if Int64(fileSize) > multipartThreshold {
             return try await uploadResumable(

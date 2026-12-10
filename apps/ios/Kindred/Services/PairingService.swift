@@ -22,6 +22,7 @@ enum PairingService {
     /// the session token is what is sensitive, and that lives in the Keychain.
     static let serverURLKey = "kindred_server_url"
     static let sessionServerURLKey = "kindred_session_server_url"
+    static let hostedGatewayHosts: Set<String> = ["api.sundayroll.app", "api.kindredphotos.app"]
     // Used only to migrate a session created before server selection existed.
     private static let legacyServerURL = "https://api.kindredphotos.app"
 

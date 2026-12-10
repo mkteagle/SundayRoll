@@ -34,7 +34,7 @@ function setup401Interceptor() {
       const path = window.location.pathname;
       // Don't redirect if already on login/join/reset
       if (!path.startsWith("/login") && !path.startsWith("/join") && !path.startsWith("/reset")) {
-        window.location.href = `/login?return=${encodeURIComponent(path)}`;
+        window.location.href = `/login?return=${encodeURIComponent(path + window.location.search + window.location.hash)}`;
       }
     }
 

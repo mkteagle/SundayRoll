@@ -14,6 +14,14 @@ class PasskeyAuthTests(TestCase):
             with self.assertRaises(HTTPException):
                 passkey_auth.relying_party(configured, origin)
 
+    def test_second_origin_has_its_own_relying_party_during_a_domain_move(self):
+        legacy = "https://www.kindred.example"
+        current = "https://sunday.example"
+        self.assertEqual(passkey_auth.relying_party(legacy, current, (current,)), (current, "sunday.example"))
+        self.assertEqual(passkey_auth.relying_party(legacy, legacy, (current,)), (legacy, "www.kindred.example"))
+        with self.assertRaises(HTTPException):
+            passkey_auth.relying_party(legacy, "https://api.sunday.example", (current,))
+
     def test_registration_challenge_is_consumed_with_origin_and_user(self):
         query = Mock(return_value=[{"challenge": memoryview(b"fixture")}])
         origin = "https://kindred.example"

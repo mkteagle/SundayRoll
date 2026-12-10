@@ -351,7 +351,7 @@ final class HostedSocialSignIn: NSObject, ASWebAuthenticationPresentationContext
     static func supports(server: String) -> Bool {
         guard let url = URL(string: server), url.scheme == "https", url.port == nil,
               let host = url.host else { return false }
-        return ["api.kindredphotos.app", "nas-api.kindredphotos.app"].contains(host)
+        return PairingService.hostedGatewayHosts.contains(host) || host == "nas-api.kindredphotos.app"
     }
 
     func signIn(with provider: Provider, ephemeral: Bool = false) async throws -> AuthResponse {

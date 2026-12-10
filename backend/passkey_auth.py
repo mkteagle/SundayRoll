@@ -9,13 +9,14 @@ from fastapi import HTTPException
 from psycopg2.extras import RealDictCursor
 
 
-def relying_party(configured_url, request_origin):
-    url = urlsplit(configured_url)
-    origin = f"{url.scheme}://{url.netloc}"
-    secure = url.scheme == "https" or (url.scheme == "http" and url.hostname == "localhost")
-    if not (secure and url.hostname and request_origin == origin):
-        raise HTTPException(400, "Passkeys are available on the configured Kindred sign-in address.")
-    return origin, url.hostname
+def relying_party(configured_url, request_origin, extra_origins=()):
+    for address in (configured_url, *extra_origins):
+        url = urlsplit(address.strip())
+        origin = f"{url.scheme}://{url.netloc}"
+        secure = url.scheme == "https" or (url.scheme == "http" and url.hostname == "localhost")
+        if secure and url.hostname and request_origin == origin:
+            return origin, url.hostname
+    raise HTTPException(400, "Passkeys are available on the configured Sunday Roll sign-in address.")
 
 
 def save_challenge(query, options, purpose, origin, user_id=None):

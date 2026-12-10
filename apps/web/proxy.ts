@@ -7,6 +7,16 @@ export function proxy(request: NextRequest) {
   const flickrToken = request.cookies.get("flickr_token");
   const { pathname } = request.nextUrl;
 
+  // Existing hosted sign-in sessions and native app callbacks still use this host.
+  if (request.nextUrl.hostname === "www.kindredphotos.app" &&
+      ((pathname === "/" && !session && !flickrToken) || pathname === "/privacy" ||
+       pathname === "/terms" || pathname === "/docs" || pathname.startsWith("/docs/"))) {
+    const canonical = new URL("https://sundayroll.app");
+    canonical.pathname = pathname;
+    canonical.search = request.nextUrl.search;
+    return NextResponse.redirect(canonical, 308);
+  }
+
   if (pathname === "/" && session?.value && decryptToken(session.value)?.session_token) {
     const response = NextResponse.redirect(new URL("/gallery", request.url));
     response.headers.set("Cache-Control", "private, no-store");
@@ -41,7 +51,7 @@ export function proxy(request: NextRequest) {
   // Allow if either session cookie or legacy flickr token exists
   if (!session && !flickrToken) {
     const login = new URL("/login", request.url);
-    if (pathname === "/settings" || pathname.startsWith("/settings/")) login.searchParams.set("return", pathname + request.nextUrl.search);
+    login.searchParams.set("return", pathname + request.nextUrl.search);
     return NextResponse.redirect(login);
   }
 
