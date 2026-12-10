@@ -68,7 +68,10 @@ export function OptimizedPhoto({
 
   const base = thumbUrl({ photo_id: photoId, media_kind: video ? "video" : "photo" });
   const fallback = thumbnailScope ? `${base}&preview=gallery&scope=${encodeURIComponent(thumbnailScope)}` : base;
-  const remembered = loadedThumbnail(photoId, virtualized ? fallback : thumbnailUrl);
+  const cacheId = virtualized ? decodedId : photoId;
+  // The gallery's session-scoped key stays the same when a page gets a new signature.
+  const requestKey = virtualized ? fallback : thumbnailUrl;
+  const remembered = loadedThumbnail(cacheId, requestKey);
   const preferred = [remembered, thumbnailUrl]
     .find(url => url && !failedDirect.includes(url) && thumbnailUrlIsFresh(url));
   const displayed = result?.photoId === photoId && result.loaded ? result.url : undefined;
@@ -101,12 +104,12 @@ export function OptimizedPhoto({
           decoding="async" draggable={false} referrerPolicy={url !== fallback ? "no-referrer" : undefined}
           onLoad={(event) => {
             if (virtualized) void retainDecodedThumbnail(decodedId, event.currentTarget);
-            rememberThumbnail(photoId, thumbnailUrl || fallback, url);
+            rememberThumbnail(cacheId, requestKey || fallback, url);
             setResult({ photoId, url, loaded: true });
             onSettled?.(photoId);
           }}
           onError={() => {
-            forgetThumbnail(photoId, url);
+            forgetThumbnail(cacheId, url);
             if (url !== nasFallback) {
               setFailedDirect(failed => [...failed, url]);
               setResult(current => current?.url === url ? undefined : current);

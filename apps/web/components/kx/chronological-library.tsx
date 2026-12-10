@@ -110,7 +110,7 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
       queryKey: ["library-mosaic", media, seekYear, dateFrom, dateTo, albumId, junkOnly, professional],
       initialPageParam: null as string | null,
       queryFn: async ({ pageParam, signal }) => {
-        const params = new URLSearchParams({ sort: "newest", media, limit: "96" });
+        const params = new URLSearchParams({ sort: "newest", media, limit: "96", signed_thumbnails: "true" });
         if (junkOnly) params.set("junk", "only");
         if (pageParam) params.set("cursor", pageParam as string);
         if (albumId) params.set("album_id", albumId);
