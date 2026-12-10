@@ -50,8 +50,7 @@ def _area(lat, lng, count, photos):
     }
 
 
-def browse(query, limit, offset, place=None, date_from: date | None = None,
-           date_to: date | None = None, user_id=None):
+def _photo_filters(date_from, date_to, user_id):
     visible, params = visibility("default", user_id)
     filters = [
         visible,
@@ -64,6 +63,25 @@ def browse(query, limit, offset, place=None, date_from: date | None = None,
     if date_to is not None:
         filters.append("p.taken_at < (%s::date + 1)")
         params.append(date_to)
+
+    return filters, params
+
+
+def map_pins(query, date_from=None, date_to=None, user_id=None):
+    """Return the complete GPS index without media payloads or list pagination."""
+    filters, params = _photo_filters(date_from, date_to, user_id)
+    rows = query(f"""
+        SELECT {LAT_CELL} AS lat, {LNG_CELL} AS lng, count(*) AS count
+        FROM photos p WHERE {" AND ".join(filters)}
+        GROUP BY 1, 2 ORDER BY count DESC, lat, lng
+    """, tuple(params))
+    pins = [_area(row["lat"], row["lng"], row["count"], []) for row in rows]
+    return {"pins": pins}
+
+
+def browse(query, limit, offset, place=None, date_from: date | None = None,
+           date_to: date | None = None, user_id=None):
+    filters, params = _photo_filters(date_from, date_to, user_id)
 
     if place is not None:
         match = PLACE.fullmatch(place)

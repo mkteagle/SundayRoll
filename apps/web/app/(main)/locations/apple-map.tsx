@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { load } from "@apple/mapkit-loader";
-import type { Map as MapKitMap, MapKit, MarkerAnnotation } from "apple-mapkit";
+import type { Map as MapKitMap, MapAnnotationSelectionEvent, MapKit, MarkerAnnotation } from "apple-mapkit";
 import { useTheme } from "@/components/kx/theme";
 import type { MapProps } from "./location-map";
 
@@ -26,8 +26,15 @@ export default function AppleMap({ token, locations, selectedLocation, onSelect,
     let map: MapKitMap | undefined;
     function chosePin(event: Event) {
       if (!("annotation" in event)) return;
-      const id = annotations.current.find(item => item.marker === event.annotation)?.id;
-      if (typeof id === "string") {
+      const annotation = (event as MapAnnotationSelectionEvent).annotation;
+      const members = annotation.memberAnnotations;
+      if (members?.length) {
+        setPopup(null);
+        map?.showItems(members, { animate: false });
+        return;
+      }
+      const id = annotations.current.find(item => item.marker === annotation)?.id;
+      if (id) {
         select.current(id);
         setPopup(id);
       }
@@ -39,6 +46,14 @@ export default function AppleMap({ token, locations, selectedLocation, onSelect,
     void load({ token, version: "6", libraries: ["map", "annotations"] }).then(kit => {
       if (disposed || !container.current) return;
       map = new kit.Map(container.current, { showsZoomControl: true });
+      map.annotationForCluster = cluster => {
+        const grouped = cluster as MarkerAnnotation;
+        grouped.titleVisibility = kit.FeatureVisibility.Hidden;
+        grouped.subtitleVisibility = kit.FeatureVisibility.Hidden;
+        grouped.color = PIN_COLOR;
+        grouped.calloutEnabled = false;
+        return grouped;
+      };
       map.addEventListener("select", chosePin);
       setRuntime({ kit, map });
     }).catch(() => { if (!disposed) setFailed(true); });
@@ -67,6 +82,9 @@ export default function AppleMap({ token, locations, selectedLocation, onSelect,
         {
           title: place.name,
           color: PIN_COLOR,
+          clusteringIdentifier: "locations",
+          titleVisibility: kit.FeatureVisibility.Hidden,
+          subtitleVisibility: kit.FeatureVisibility.Hidden,
           glyphText: place.stacked ? String(place.stacked) : undefined,
           calloutEnabled: false,
         },

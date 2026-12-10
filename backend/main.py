@@ -7032,12 +7032,17 @@ def get_locations(
     place: str | None = Query(None, max_length=150),
     date_from: date | None = Query(None),
     date_to: date | None = Query(None),
+    gps_only: bool = False,
+    map_pins: bool = False,
     user=Depends(get_current_user),
 ):
     """List named places or approximate catalog GPS areas."""
-    from location_catalog import browse
+    from location_catalog import browse, map_pins as query_map_pins
 
-    if not date_from and not date_to and not (place or "").startswith("gps:"):
+    if map_pins:
+        return query_map_pins(db_query, date_from, date_to, user.get("user_id"))
+
+    if not gps_only and not date_from and not date_to and not (place or "").startswith("gps:"):
         legacy = _legacy_locations()
         if legacy["locations"]:
             if place is not None:

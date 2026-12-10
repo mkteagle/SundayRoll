@@ -2,10 +2,11 @@
 
 import { OptimizedPhoto } from "@/components/optimized-photo";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { dateParam, replaceFilterParams } from "@/lib/filter-url";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import type { LocationGroup, LocationsResponse } from "@/types";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
@@ -19,7 +20,7 @@ export function LocationsBrowser({ mapProvider }: { mapProvider: MapProvider | n
   const filters = useSearchParams();
   const place = filters.get("place");
   const event = filters.get("event");
-  const showPlaces = filters.get("view") === "places" || Boolean(place);
+  const showPlaces = filters.get("view") !== "events" && !event;
   const from = dateParam(filters.get("date_from"));
   const to = dateParam(filters.get("date_to"));
 
@@ -27,16 +28,16 @@ export function LocationsBrowser({ mapProvider }: { mapProvider: MapProvider | n
     <main className="kx-page">
       <h1 className="kx-title">Locations</h1>
       <div className="kx-chiprow" role="group" aria-label="Locations view">
-        <button className={`kx-chip${!showPlaces ? " is-active" : ""}`} aria-pressed={!showPlaces}
-          onClick={() => replaceFilterParams({ view: null, place: null })}>Events</button>
         <button className={`kx-chip${showPlaces ? " is-active" : ""}`} aria-pressed={showPlaces}
-          onClick={() => replaceFilterParams({ view: "places", event: null })}>Photo locations</button>
+          onClick={() => replaceFilterParams({ view: null, event: null })}>All photo locations</button>
+        <button className={`kx-chip${!showPlaces ? " is-active" : ""}`} aria-pressed={!showPlaces}
+          onClick={() => replaceFilterParams({ view: "events", place: null })}>Events</button>
       </div>
       <div className="kx-date-filter" role="group" aria-label="Location dates">
         <label>From<input className="kx-input" type="date" value={from} max={to || undefined}
-          onChange={e => replaceFilterParams({ date_from: e.target.value, event: null })} /></label>
+          onChange={e => replaceFilterParams({ date_from: e.target.value, event: null, place: null })} /></label>
         <label>To<input className="kx-input" type="date" value={to} min={from || undefined}
-          onChange={e => replaceFilterParams({ date_to: e.target.value, event: null })} /></label>
+          onChange={e => replaceFilterParams({ date_to: e.target.value, event: null, place: null })} /></label>
         {(from || to) && <button className="kx-button"
           onClick={() => replaceFilterParams({ date_from: null, date_to: null })}>Show all dates</button>}
       </div>
@@ -55,13 +56,31 @@ function PhotoLocations({ mapProvider, active, from, to }: {
 }) {
   const { openLightbox } = useLightbox();
   const setActive = (place: string | null) => replaceFilterParams({ place });
-  const [hovered, setHovered] = useState<string | null>(null);
+  function setDates(params: URLSearchParams) {
+    if (from) params.set("date_from", from);
+    if (to) params.set("date_to", to);
+  }
+
+  const index = useQuery({
+    queryKey: ["kx-location-pin-index", from, to],
+    queryFn: async ({ signal }): Promise<{ pins: LocationGroup[] }> => {
+      const params = new URLSearchParams({ map_pins: "true" });
+      setDates(params);
+      const response = await fetch(`${BACKEND}/locations?${params}`, { signal });
+      if (!response.ok) throw new Error("The map pins could not be loaded.");
+      const data = await response.json();
+      if (!Array.isArray(data.pins)) throw new Error("The full location map is unavailable.");
+      return data;
+    },
+    enabled: mapProvider !== null,
+    staleTime: 5 * 60 * 1000,
+  });
 
   async function queryLocations(page: number, signal: AbortSignal, selection?: string): Promise<LocationsResponse> {
     const params = new URLSearchParams({ limit: selection ? "48" : "24", offset: String(page) });
     if (selection) params.set("place", selection);
-    if (from) params.set("date_from", from);
-    if (to) params.set("date_to", to);
+    if (!selection || selection.startsWith("gps:")) params.set("gps_only", "true");
+    setDates(params);
     const response = await fetch(`${BACKEND}/locations?${params}`, { signal });
     if (!response.ok) throw new Error("Your places could not be loaded.");
     return response.json();
@@ -93,14 +112,10 @@ function PhotoLocations({ mapProvider, active, from, to }: {
     if (selectedArea.data) return selectedArea.data.pages.flatMap(page => page.locations.flatMap(place => place.photos));
     return current?.id ? [] : current?.photos ?? [];
   }, [current, selectedArea.data]);
-  const mapped = useMemo(() => {
-    if (!mapProvider) return [];
-    const visible = places.filter(place => Number.isFinite(place.lat) && Number.isFinite(place.lng));
-    if (current && Number.isFinite(current.lat) && Number.isFinite(current.lng) &&
-        !visible.some(place => (place.id ?? place.name) === active)) return [...visible, current];
-    return visible;
-  }, [active, mapProvider, current, places]);
+  const mapped = index.data?.pins ?? [];
+  const mappedCount = useMemo(() => index.data?.pins.reduce((sum, pin) => sum + pin.count, 0) ?? 0, [index.data]);
   const showMap = mapProvider !== null && mapped.length > 0;
+
 
   const lightboxPhotos = useMemo<LightboxPhoto[]>(
     () =>
@@ -127,7 +142,10 @@ function PhotoLocations({ mapProvider, active, from, to }: {
         />
       )}
 
-      {places.length > 0 && (
+      {index.error && <KxErrorBanner detail={index.error.message} onRetry={() => void index.refetch()} />}
+      {showMap && <p className="kx-lede">{fmt.format(mappedCount)} geotagged items in {fmt.format(mapped.length)} GPS areas</p>}
+      {mapProvider && index.isPending && places.length > 0 && <p role="status">Loading map pins…</p>}
+      {(places.length > 0 || showMap) && (
         <div className={showMap ? "kx-locations has-map" : "kx-locations"}>
           {showMap && (
             <section className="kx-mappane" aria-label="Map of photo locations">
@@ -135,8 +153,27 @@ function PhotoLocations({ mapProvider, active, from, to }: {
                 key={`${from}:${to}`}
                 provider={mapProvider}
                 locations={mapped}
-                selectedLocation={hovered ?? active}
+                selectedLocation={active}
                 onSelect={setActive}
+                renderPopup={id => {
+                  const pin = mapped.find(candidate => candidate.id === id);
+                  if (!pin) return null;
+                  const preview = current?.id === id ? currentPhotos[0] : undefined;
+                  return (
+                    <div className="kx-event-map-option">
+                      <button type="button" onClick={() => setActive(id)}>
+                        <strong>{fmt.format(pin.count)} {pin.count === 1 ? "item" : "items"}</strong>
+                        <span>{pin.name}</span>
+                      </button>
+                      {preview && <button className="kx-event-location-photo" type="button"
+                        aria-label={preview.photo_title || "Open photo"}
+                        onClick={() => openLightbox(preview.photo_id, lightboxPhotos)}>
+                        <OptimizedPhoto photoId={preview.photo_id} video={preview.media_kind === "video"} />
+                      </button>}
+                      {preview && <Link href="#location-photos" scroll>Browse photos</Link>}
+                    </div>
+                  );
+                }}
               />
             </section>
           )}
@@ -152,10 +189,6 @@ function PhotoLocations({ mapProvider, active, from, to }: {
                 <button
                   key={key}
                   className={`kx-placerow${active === key ? " is-active" : ""}`}
-                  onMouseEnter={() => setHovered(key)}
-                  onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(key)}
-                  onBlur={() => setHovered(null)}
                   onClick={() => setActive(active === key ? null : key)}
                   aria-pressed={active === key}
                 >
@@ -179,7 +212,7 @@ function PhotoLocations({ mapProvider, active, from, to }: {
 
       {current && (
         <>
-          <div className="kx-chiprow" style={{ marginTop: 30 }}>
+          <div id="location-photos" className="kx-chiprow" style={{ marginTop: 30 }}>
             <span className="kx-field-label" style={{ width: "auto", alignSelf: "center" }}>
               {current.name}
             </span>
