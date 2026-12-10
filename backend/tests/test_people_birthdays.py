@@ -33,11 +33,25 @@ class BirthdayRouteTests(unittest.TestCase):
             response = self.client.put(endpoint, headers=self.admin, json={"birthday": birthday})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), profile)
-            save.assert_called_once_with(main.db_query, self.path.rsplit("/", 1)[1], 2, 29)
+            save.assert_called_once_with(main.db_query, self.path.rsplit("/", 1)[1], 2, 29, None)
+
+    def test_birth_year_is_saved_with_the_month_and_day(self):
+        birthday = {"month": 10, "day": 4, "year": 2013}
+        profile = {"display_name": "Sam", "birthday": birthday}
+        with patch("ugreen_people.set_person_birthday", return_value=profile) as save:
+            response = self.client.put(self.path + "/birthday", headers=self.admin, json={"birthday": birthday})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), profile)
+            save.assert_called_once_with(main.db_query, self.path.rsplit("/", 1)[1], 10, 4, 2013)
 
     def test_invalid_dates_do_not_change_the_person(self):
         with patch("ugreen_people.set_person_birthday") as save:
-            for birthday in ({"month": 2, "day": 30}, {"month": 13, "day": 1}, {"month": True, "day": 1}):
+            invalid = (
+                {"month": 2, "day": 30}, {"month": 13, "day": 1}, {"month": True, "day": 1},
+                {"month": 2, "day": 29, "year": 2013}, {"month": 2, "day": 29, "year": 1900},
+                {"month": 10, "day": 4, "year": 0}, {"month": 10, "day": 4, "year": "2013"},
+            )
+            for birthday in invalid:
                 response = self.client.put(self.path + "/birthday", headers=self.admin, json={"birthday": birthday})
                 self.assertEqual(response.status_code, 422)
             save.assert_not_called()
@@ -47,7 +61,7 @@ class BirthdayRouteTests(unittest.TestCase):
             response = self.client.put(self.path + "/birthday", headers=self.admin, json={"birthday": None})
             self.assertEqual(response.status_code, 200)
             self.assertIsNone(response.json()["birthday"])
-            save.assert_called_once_with(main.db_query, self.path.rsplit("/", 1)[1], None, None)
+            save.assert_called_once_with(main.db_query, self.path.rsplit("/", 1)[1], None, None, None)
         with patch("ugreen_people.set_person_birthday", return_value=None):
             response = self.client.put(self.path + "/birthday", headers=self.admin, json={"birthday": None})
             self.assertEqual(response.status_code, 404)

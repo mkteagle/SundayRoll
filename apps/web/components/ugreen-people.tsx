@@ -11,18 +11,31 @@ import { fetchUgreenPeople, useSidebarPeople, type UgreenPerson } from "@/compon
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { UgreenPhotoGallery, ugreenPhotoGalleryKey, type UgreenPhotoPage } from "@/components/ugreen-categories";
 
-type Birthday = { month: number; day: number };
+type Birthday = { month: number; day: number; year?: number | null };
 type PersonProfile = { display_name: string | null; birthday: Birthday | null };
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
-const birthdayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", timeZone: "UTC" });
+const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", calendar: "gregory", timeZone: "UTC" });
+const birthdayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", calendar: "gregory", timeZone: "UTC" });
+const fullBirthdayFormat = new Intl.DateTimeFormat(undefined, {
+  month: "long", day: "numeric", year: "numeric", calendar: "gregory", timeZone: "UTC",
+});
+
+function birthdayDate(year: number, month: number, day: number) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date;
+}
 
 function PersonBirthday({ albumId, birthday, isAdmin }: { albumId: string; birthday: Birthday | null; isAdmin: boolean }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [month, setMonth] = useState(0);
   const [day, setDay] = useState(0);
-  const daysInMonth = month ? new Date(Date.UTC(2000, month, 0)).getUTCDate() : 31;
+  const [yearText, setYearText] = useState("");
+  const year = yearText ? Number(yearText) : null;
+  const validYear = year === null || (/^\d{1,4}$/.test(yearText) && year >= 1);
+  const daysInMonth = month ? birthdayDate(validYear ? year ?? 2000 : 2000, month + 1, 0).getUTCDate() : 31;
+  const canSave = month > 0 && day > 0 && day <= daysInMonth && validYear;
   const update = useMutation({
     mutationFn: async (nextBirthday: Birthday | null): Promise<PersonProfile> => {
       const response = await fetch(`${BACKEND}/ugreen/people/${albumId}/birthday`, {
@@ -42,29 +55,29 @@ function PersonBirthday({ albumId, birthday, isAdmin }: { albumId: string; birth
   if (editing && isAdmin) return (
     <form onSubmit={event => {
       event.preventDefault();
-      if (month && day) update.mutate({ month, day });
+      if (canSave) update.mutate({ month, day, year });
     }}>
       <fieldset className="kx-people-birthday-editor" disabled={update.isPending}>
         <legend>Birthday</legend>
         <label>Month
-          <select value={month} onChange={event => {
-            const next = Number(event.target.value);
-            setMonth(next);
-            if (next && day > new Date(Date.UTC(2000, next, 0)).getUTCDate()) setDay(0);
-          }}>
+          <select value={month} onChange={event => setMonth(Number(event.target.value))}>
             <option value={0}>Choose month</option>
             {Array.from({ length: 12 }, (_, index) =>
               <option key={index} value={index + 1}>{monthFormat.format(Date.UTC(2000, index, 1))}</option>)}
           </select>
         </label>
         <label>Day
-          <select value={day} onChange={event => setDay(Number(event.target.value))}>
+          <select value={day <= daysInMonth ? day : 0} onChange={event => setDay(Number(event.target.value))}>
             <option value={0}>Choose day</option>
             {Array.from({ length: daysInMonth }, (_, index) =>
               <option key={index} value={index + 1}>{index + 1}</option>)}
           </select>
         </label>
-        <button className="kx-button" type="submit" disabled={!month || !day}>
+        <label>Year (optional)
+          <input className="kx-people-birth-year" type="text" inputMode="numeric" pattern="[0-9]{1,4}"
+            maxLength={4} value={yearText} onChange={event => setYearText(event.target.value)} />
+        </label>
+        <button className="kx-button" type="submit" disabled={!canSave}>
           {update.isPending ? "Saving…" : "Save birthday"}
         </button>
         {birthday && <button className="kx-chip" type="button" onClick={() => update.mutate(null)}>Clear birthday</button>}
@@ -75,11 +88,13 @@ function PersonBirthday({ albumId, birthday, isAdmin }: { albumId: string; birth
   );
 
   return <div className="kx-people-birthday">
-    {birthday && <span>Birthday: {birthdayFormat.format(Date.UTC(2000, birthday.month - 1, birthday.day))}</span>}
+    {birthday && <span>Birthday: {(birthday.year ? fullBirthdayFormat : birthdayFormat)
+      .format(birthdayDate(birthday.year ?? 2000, birthday.month, birthday.day))}</span>}
     {isAdmin && <button className="kx-chip" type="button" onClick={() => {
       update.reset();
       setMonth(birthday?.month ?? 0);
       setDay(birthday?.day ?? 0);
+      setYearText(birthday?.year?.toString() ?? "");
       setEditing(true);
     }}>{birthday ? "Edit birthday" : "Add birthday"}</button>}
   </div>;

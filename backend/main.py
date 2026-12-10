@@ -4345,6 +4345,7 @@ def list_ugreen_people(
 class BirthdayDate(BaseModel):
     month: int = Field(ge=1, le=12, strict=True)
     day: int = Field(ge=1, le=31, strict=True)
+    year: int | None = Field(default=None, ge=1, le=9999, strict=True)
 
 
 class BirthdayRequest(BaseModel):
@@ -4365,14 +4366,14 @@ def get_ugreen_person_profile(album_id: uuid.UUID, user=Depends(get_current_user
 def update_ugreen_person_birthday(album_id: uuid.UUID, body: BirthdayRequest, admin=Depends(require_admin)):
     from ugreen_people import set_person_birthday
 
-    month = day = None
+    month = day = year = None
     if body.birthday is not None:
-        month, day = body.birthday.month, body.birthday.day
+        month, day, year = body.birthday.month, body.birthday.day, body.birthday.year
         try:
-            date(2000, month, day)
+            date(year or 2000, month, day)
         except ValueError as exc:
             raise HTTPException(422, "Choose a valid birthday") from exc
-    profile = set_person_birthday(db_query, str(album_id), month, day)
+    profile = set_person_birthday(db_query, str(album_id), month, day, year)
     if profile is None:
         raise HTTPException(404, "Named person not found")
     return profile

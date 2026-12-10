@@ -481,7 +481,7 @@ body:has(.kx-shell) { overflow:hidden; }
 }
 .kx-people-birthday-editor legend { margin-bottom:8px; font-weight:600; }
 .kx-people-birthday-editor label { display:grid; gap:4px; color:var(--ink-2); font-size:13px; }
-.kx-people-birthday-editor select {
+.kx-people-birthday-editor :is(select, input) {
   min-height:36px;
   padding:4px 10px;
   border:1px solid var(--line);
@@ -490,6 +490,7 @@ body:has(.kx-shell) { overflow:hidden; }
   color:var(--ink);
   font:14px var(--body);
 }
+.kx-people-birth-year { width:7.5em; }
 .kx-people-search {
   display:flex;
   align-items:center;

@@ -60,7 +60,7 @@ def people_photos(query, album_id, cursor, limit, removed=False, *, media=None):
 def person_profile(query, album_id):
     rows = query("""
         SELECT display_name, CASE WHEN birthday_month IS NOT NULL
-            THEN json_build_object('month', birthday_month, 'day', birthday_day)
+            THEN json_build_object('month', birthday_month, 'day', birthday_day, 'year', birthday_year)
             END AS birthday
         FROM ugreen_people_albums
         WHERE album_id = %s
@@ -68,15 +68,15 @@ def person_profile(query, album_id):
     return rows[0] if rows else None
 
 
-def set_person_birthday(query, album_id, month, day):
+def set_person_birthday(query, album_id, month, day, year):
     rows = query("""
         UPDATE ugreen_people_albums
-        SET birthday_month = %s, birthday_day = %s
+        SET birthday_month = %s, birthday_day = %s, birthday_year = %s
         WHERE album_id = %s AND btrim(display_name) <> ''
         RETURNING display_name, CASE WHEN birthday_month IS NOT NULL
-            THEN json_build_object('month', birthday_month, 'day', birthday_day)
+            THEN json_build_object('month', birthday_month, 'day', birthday_day, 'year', birthday_year)
             END AS birthday
-    """, (month, day, album_id))
+    """, (month, day, year, album_id))
     return rows[0] if rows else None
 
 
