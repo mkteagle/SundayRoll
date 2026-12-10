@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { MapPlace, MapProps } from "./location-map";
+import type { MapPlace, MapRendererProps } from "./location-map";
+import { mostlyInUtah, UTAH_BOUNDS, type MapViewRequest } from "./map-viewport";
 import { fmt } from "@/lib/constants";
 import { useTheme } from "@/components/kx/theme";
 import { photoThumb } from "@/lib/photo-url";
@@ -40,16 +41,24 @@ function pin(active: boolean, stacked?: number, approximate?: boolean): L.DivIco
   });
 }
 
-function FitBounds({ locations }: { locations: MapPlace[] }) {
+function FitBounds({ locations, viewRequest }: Pick<MapRendererProps, "locations" | "viewRequest">) {
   const map = useMap();
   const fitted = useRef(false);
+  const appliedView = useRef<MapViewRequest | null>(null);
 
   useEffect(() => {
-    if (fitted.current || locations.length === 0) return;
-    const bounds = L.latLngBounds(locations.map((l) => [l.lat, l.lng] as [number, number]));
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
+    if (locations.length === 0 || (fitted.current && viewRequest === appliedView.current)) return;
     fitted.current = true;
-  }, [locations, map]);
+    appliedView.current = viewRequest;
+    if (viewRequest) map.closePopup();
+
+    const view = viewRequest?.view ?? (mostlyInUtah(locations) ? "utah" : "all");
+    const { south, west, north, east } = UTAH_BOUNDS;
+    const bounds = view === "utah"
+      ? L.latLngBounds([south, west], [north, east])
+      : L.latLngBounds(locations.map(({ lat, lng }) => [lat, lng]));
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12, animate: false });
+  }, [locations, map, viewRequest]);
 
   return null;
 }
@@ -81,7 +90,8 @@ export default function LocationMap({
   selectedLocation,
   onSelect,
   renderPopup,
-}: MapProps & { provider: { kind: "carto"; key: string } }) {
+  viewRequest,
+}: MapRendererProps & { provider: { kind: "carto"; key: string } }) {
   const { theme } = useTheme();
   const tiles = TILES[theme] ?? TILES.dark;
   const tilesURL = `${tiles.url}?key=${encodeURIComponent(provider.key)}`;
@@ -103,9 +113,11 @@ export default function LocationMap({
       // The pane owns the height; the map fills whatever it is given.
       style={{ height: "100%", width: "100%" }}
       scrollWheelZoom
+      zoomControl={false}
     >
+      <ZoomControl position="bottomright" />
       <TileLayer key={tilesURL} attribution={tiles.attribution} url={tilesURL} />
-      <FitBounds locations={locations} />
+      <FitBounds locations={locations} viewRequest={viewRequest} />
       <FlyToSelected locations={locations} selectedLocation={selectedLocation} />
       {locations.map((location) => (
         <Marker

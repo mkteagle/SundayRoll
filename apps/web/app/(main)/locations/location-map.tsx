@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { LocationGroup } from "@/types";
+import type { MapViewRequest } from "./map-viewport";
 
 export type MapProvider = { kind: "apple"; token: string } | { kind: "carto"; key: string };
 
@@ -16,11 +17,22 @@ export type MapProps = {
   renderPopup?: (id: string) => ReactNode;
 };
 
+export type MapRendererProps = MapProps & { viewRequest: MapViewRequest | null };
+
 const AppleMap = dynamic(() => import("./apple-map"), { ssr: false });
 const CartoMap = dynamic(() => import("./map"), { ssr: false });
 
 export function LocationMap({ provider, ...props }: MapProps & { provider: MapProvider }) {
-  return provider.kind === "apple"
-    ? <AppleMap token={provider.token} {...props} />
-    : <CartoMap provider={provider} {...props} />;
+  const [viewRequest, setViewRequest] = useState<MapViewRequest | null>(null);
+  return (
+    <>
+      {provider.kind === "apple"
+        ? <AppleMap token={provider.token} viewRequest={viewRequest} {...props} />
+        : <CartoMap provider={provider} viewRequest={viewRequest} {...props} />}
+      <div className="kx-map-views" role="group" aria-label="Map view">
+        <button type="button" className="kx-button" onClick={() => setViewRequest({ view: "utah" })}>Utah</button>
+        <button type="button" className="kx-button" onClick={() => setViewRequest({ view: "all" })}>All pins</button>
+      </div>
+    </>
+  );
 }

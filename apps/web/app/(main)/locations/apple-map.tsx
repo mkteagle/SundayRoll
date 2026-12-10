@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { load } from "@apple/mapkit-loader";
 import type { Map as MapKitMap, MapAnnotationSelectionEvent, MapKit, MarkerAnnotation } from "apple-mapkit";
 import { useTheme } from "@/components/kx/theme";
-import type { MapProps } from "./location-map";
+import type { MapRendererProps } from "./location-map";
+import { mostlyInUtah, UTAH_BOUNDS, type MapViewRequest } from "./map-viewport";
 
 const PIN_COLOR = "#bc711f";
 const COUNTRY_PIN_COLOR = "#594732";
 const ACTIVE_PIN_COLOR = "#f6cb51";
 
-export default function AppleMap({ token, locations, selectedLocation, onSelect, renderPopup }: MapProps & { token: string }) {
+export default function AppleMap({ token, locations, selectedLocation, onSelect, renderPopup, viewRequest }: MapRendererProps & { token: string }) {
   const container = useRef<HTMLDivElement>(null);
   const select = useRef(onSelect);
   const fitted = useRef(false);
+  const appliedView = useRef<MapViewRequest | null>(null);
   const annotations = useRef<{ id: string; marker: MarkerAnnotation }[]>([]);
   const [runtime, setRuntime] = useState<{ kit: MapKit; map: MapKitMap }>();
   const [popup, setPopup] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export default function AppleMap({ token, locations, selectedLocation, onSelect,
     setRuntime(undefined);
     annotations.current = [];
     fitted.current = false;
+    appliedView.current = null;
     void load({ token, version: "6", libraries: ["map", "annotations"] }).then(kit => {
       if (disposed || !container.current) return;
       map = new kit.Map(container.current, { showsZoomControl: true });
@@ -91,17 +94,32 @@ export default function AppleMap({ token, locations, selectedLocation, onSelect,
         },
       ),
     }));
-    const markers = annotations.current.map(item => item.marker);
-    map.annotations = markers;
-    if (!fitted.current && markers.length) {
-      fitted.current = true;
-      if (markers.length === 1) {
-        map.region = { center: markers[0].coordinate, span: { latitudeDelta: 0.06, longitudeDelta: 0.06 } };
-      } else {
-        map.showItems(markers, { animate: false, padding: new kit.Padding(32, 32, 32, 32) });
-      }
-    }
+    map.annotations = annotations.current.map(item => item.marker);
   }, [locations, runtime]);
+
+  useEffect(() => {
+    if (!runtime || locations.length === 0 || (fitted.current && viewRequest === appliedView.current)) return;
+    const { kit, map } = runtime;
+    fitted.current = true;
+    appliedView.current = viewRequest;
+    if (viewRequest) {
+      map.selectedAnnotation = null;
+      setPopup(null);
+    }
+
+    const view = viewRequest?.view ?? (mostlyInUtah(locations) ? "utah" : "all");
+    if (view === "utah") {
+      const { south, west, north, east } = UTAH_BOUNDS;
+      map.region = {
+        center: { latitude: (south + north) / 2, longitude: (west + east) / 2 },
+        span: { latitudeDelta: north - south + 0.8, longitudeDelta: east - west + 0.8 },
+      };
+    } else if (locations.length === 1) {
+      map.region = { center: annotations.current[0].marker.coordinate, span: { latitudeDelta: 0.06, longitudeDelta: 0.06 } };
+    } else {
+      map.showItems(annotations.current.map(item => item.marker), { animate: false, padding: new kit.Padding(42, 32, 32, 32) });
+    }
+  }, [locations, runtime, viewRequest]);
 
   useEffect(() => {
     if (!runtime) return;

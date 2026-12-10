@@ -11327,6 +11327,25 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
   height: 100%;
   width: 100%;
   background: var(--tile-bg);
+  isolation: isolate;
+}
+
+.kx-map-views {
+  position: absolute;
+  z-index: 2;
+  inset: 10px auto auto 10px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 2px 8px #0002;
+}
+
+.kx-map-views .kx-button {
+  min-height: 36px;
+  border-color: transparent;
 }
 
 .kx-placerow {
@@ -11446,7 +11465,7 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
 .kx-apple-map-popup {
   position: absolute;
   z-index: 1;
-  top: 12px;
+  top: 64px;
   left: 12px;
   width: min(260px, 75%);
   padding: 12px 34px 12px 12px;
