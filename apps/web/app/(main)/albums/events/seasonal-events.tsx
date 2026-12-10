@@ -15,6 +15,7 @@ type ChristmasCollection = {
   count: number;
   cover_photo_id: string;
   cover_media_kind: "photo" | "video";
+  thumbnail_url?: string;
 };
 
 export function SeasonalEvents() {
@@ -38,10 +39,10 @@ export function SeasonalEvents() {
   return (
     <>
       <div className="kx-album-cards">
-        {collections.slice(0, visible).map(({ year, count, cover_photo_id, cover_media_kind }) => (
+        {collections.slice(0, visible).map(({ year, count, cover_photo_id, cover_media_kind, thumbnail_url }) => (
           <Link key={year} href={`/albums/events/seasonal/${year}`} className="kx-album-card">
             <span className="kx-album-cover" aria-hidden="true">
-              <OptimizedPhoto photoId={cover_photo_id} video={cover_media_kind === "video"} />
+              <OptimizedPhoto photoId={cover_photo_id} video={cover_media_kind === "video"} thumbnailUrl={thumbnail_url} />
             </span>
             <strong>Christmas {year}</strong>
             <small>{fmt.format(count)} {count === 1 ? "item" : "items"}</small>

@@ -6493,10 +6493,14 @@ def get_library_discovery(user=Depends(get_current_user)):
 
 
 @app.get("/library/seasonal")
-def get_seasonal_events(user=Depends(get_current_user)):
+def get_seasonal_events(response: Response, user=Depends(get_current_user)):
+    from r2_thumbnails import attach_published_urls
     from seasonal_events import christmas_collections
 
-    return {"christmas": christmas_collections(db_query, user.get("user_id"))}
+    collections = christmas_collections(db_query, user.get("user_id"), os.environ.get("KINDRED_R2_BUCKET"))
+    attach_published_urls(collections)
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"christmas": collections}
 
 
 @app.get("/library/photos")
