@@ -18,13 +18,12 @@ def main():
     cutoff.add_argument('--flickr-exclude-recent-since')
     parser.add_argument('--flickr-registered-since')
     parser.add_argument('--flickr-source-folder', action='append', default=[])
-    parser.add_argument('--flickr-before-matching', action='store_true')
+    parser.add_argument('--flickr-watch', action='store_true', help='Keep backing up newly discovered originals')
+    parser.add_argument('--flickr-before-matching', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.job == 'flickr':
-        if (args.flickr_before_matching or args.flickr_exclude_recent_since) and not args.flickr_source_folder:
-            parser.error('--flickr-before-matching and --flickr-exclude-recent-since require --flickr-source-folder')
-        if not (args.flickr_since or args.flickr_source_folder):
-            parser.error('Flickr backup requires --flickr-since or --flickr-source-folder')
+        if args.flickr_exclude_recent_since and not args.flickr_source_folder:
+            parser.error('--flickr-exclude-recent-since requires --flickr-source-folder')
         if args.flickr_registered_since and not (args.flickr_since or args.flickr_exclude_recent_since):
             parser.error('--flickr-registered-since requires a recent cutoff')
 
@@ -51,14 +50,18 @@ def main():
                 environment[key] = value.strip().strip('"').strip("'")
         script = 'flickr_nas_backup.py'
         scoped = bool(args.flickr_source_folder)
-        status_name = 'flickr-scoped-backup-status.json' if scoped else 'flickr-recent-backup-status.json'
+        if scoped:
+            status_name = 'flickr-scoped-backup-status.json'
+        elif args.flickr_since:
+            status_name = 'flickr-recent-backup-status.json'
+        else:
+            status_name = 'flickr-nas-backup-status.json'
         checkpoint = 'backup-scoped.sqlite' if scoped else 'backup.sqlite'
         options = ['--apply',
                    '--status', str(status / 'worker-status' / status_name),
-                   '--comparison', str(status / 'worker-status' / 'flickr-match-status.json'),
                    '--checkpoint', str(Path.home() / '.kindred-library' / 'flickr' / checkpoint)]
-        if args.flickr_before_matching:
-            options += ['--before-matching']
+        if args.flickr_watch:
+            options += ['--watch']
         for folder in args.flickr_source_folder:
             options += ['--source-folder', folder]
         if args.flickr_since:

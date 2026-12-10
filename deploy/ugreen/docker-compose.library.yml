@@ -52,26 +52,9 @@ services:
     mem_limit: 4g
     command: [python, -u, /app/prepare_nas_previews.py]
 
-  flickr-original-match:
-    <<: *library-worker
-    profiles: [flickr-match]
-    cpus: 1
-    mem_limit: 768m
-    environment:
-      <<: *library-environment
-      FLICKR_API_KEY: ${FLICKR_API_KEY:-}
-      FLICKR_SECRET: ${FLICKR_SECRET:-}
-      KINDRED_HOUSEHOLD_FLICKR_USER_ID: ${KINDRED_HOUSEHOLD_FLICKR_USER_ID:-}
-    command: [python, -u, /app/flickr_match_worker.py, --watch, --albums-first]
-    volumes:
-      - ${NAS_LIBRARY_SOURCE:?Set NAS_LIBRARY_SOURCE}:/data/library:ro
-      - ${KINDRED_DATA_ROOT:?Set KINDRED_DATA_ROOT}/backend:/app/data
-      - ${KINDRED_DATA_ROOT:?Set KINDRED_DATA_ROOT}/photos:/data/photos:ro
-      - ${KINDRED_DATA_ROOT:?Set KINDRED_DATA_ROOT}/flickr-match:/app/flickr-match
-
   flickr-nas-backup:
     <<: *library-worker
-    profiles: [flickr-match]
+    profiles: [flickr-backup, flickr-match]
     cpus: 1
     mem_limit: 768m
     environment:

@@ -14,7 +14,7 @@ Discovery registers files, then the preview worker renders thumbnails.
 
 1. Discovery walks the source tree and commits bounded batches of file locations. It reads file metadata and filenames, without copying, hashing, or decoding originals. Resource-pressure thresholds do not pause discovery. Source plus relative path gives a stable identity; rerunning discovery skips unchanged size/mtime pairs. Completed folders are checkpointed and a finished pass exits normally. Run `discover_nas_library.py --incremental <source>` periodically after the first pass to register new files. It checks directory modification times and reads only changed folders. Use `--rescan` when existing originals were edited in place.
 2. Previews start after discovery completes, write persistent 480px JPEGs (video posters use 512px), and extract capture date/location metadata. Four render threads feed one database writer by default. Results are committed in groups of up to 64 using bulk updates; unchanged photo metadata avoids another photo/index rewrite. `KINDRED_PREVIEW_WORKERS` (1–8) and `KINDRED_PREVIEW_COMMIT_SIZE` (16–128) configure these bounds. Restarting retries only uncommitted work; it does not mark a partial batch as complete. Derived files live in the persistent backend data volume, outside the original tree.
-3. R2 thumbnail publishing and catalog sync, Flickr matching, and bulk NAS-to-Flickr backup wait until discovery is complete and the preview worker has checked that the thumbnail queue is empty. If discovery runs again or new previews enter the queue, these workers finish their current items and stop taking new ones. They resume from their checkpoints when previews catch up.
+3. R2 thumbnail publishing and catalog sync wait until discovery is complete and the preview worker has checked that the thumbnail queue is empty. If discovery runs again or new previews enter the queue, these workers finish their current items and resume when previews catch up.
 
 UGREEN supplies the categories and People albums through its separate sync tasks.
 
@@ -38,9 +38,13 @@ Failures remain visible in `nas_source_files.preview_error`. After fixing the un
 
 Back up PostgreSQL and persistent backend data. Thumbnails can be regenerated; identities, albums, labels, and account mappings depend on the database. Flickr remains an optional integration and does not make an unverified NAS pointer a backup.
 
-To back up selected top-level NAS folders, run `refresh-library.py flickr --flickr-source-folder "Folder name"` with the usual runtime and library arguments. Repeat `--flickr-source-folder` for additional folders. Use `--flickr-before-matching` to process only those folders while the full Flickr comparison is still running. Once matching completes, that early pass exits and the full backup can pick up the remaining files.
+### Private Flickr backup
 
-If you also run the recent-files job, pass its `--flickr-since` timestamp as `--flickr-exclude-recent-since` on the folder job. Give both jobs the same `--flickr-registered-since` timestamp when using that option. This keeps their selections disjoint. The folder job has its own checkpoint and status. Uploads are private and use Flickr’s duplicate check.
+The Flickr worker backs up eligible originals as soon as they are registered in the catalog. It reads the NAS files directly and can run during discovery and preview generation. Existing Flickr receipts and retry checkpoints continue to apply, and uploads are private.
+
+For Docker, enable the `flickr-backup` profile with `flickr-nas-backup`. On a host that runs the refresh script directly, use `refresh-library.py flickr --flickr-watch` with the normal runtime and library arguments. Run one full-library backup worker. When upgrading, stop any existing original-matching container and replace the recent-file or folder jobs with the full-library worker.
+
+For an intentionally limited backup, use `--flickr-since` or repeat `--flickr-source-folder` for specific top-level folders. When running separate recent and folder jobs, use `--flickr-exclude-recent-since` on the folder job with the same cutoff as the recent job, and share the same `--flickr-registered-since` timestamp if used.
 
 For social login, configure the web server's own Google/Apple credentials from `.env.example`, with exact callback URLs `/api/auth/google/callback` and `/api/auth/apple/callback`. Apple requires an HTTPS domain. Owner-approved verified identity mappings attach existing household accounts; matching an email alone does not grant arbitrary access to a household.
 

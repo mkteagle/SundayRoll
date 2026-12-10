@@ -8,7 +8,6 @@ from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
 import fcntl
-import json
 import os
 from pathlib import Path
 import shutil
@@ -19,24 +18,14 @@ import time
 import psycopg2
 
 from discover_nas_library import save_status
-from flickr_match_worker import STATUS_FILE as MATCH_STATUS, fingerprint_stat, record_match
+from flickr_match_worker import fingerprint_stat, record_match
 from storage.local import LocalStorageProvider
 import throttle
-from worker_priority import IndexingPriority
 
 STATUS_FILE = "worker-status/flickr-nas-backup-status.json"
 ZERO_UUID = "00000000-0000-0000-0000-000000000000"
 IMAGE_FORMATS = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".tiff", ".tif", ".bmp"}
 VIDEO_FORMATS = {".mp4", ".mov", ".avi", ".wmv", ".mpeg", ".mpg", ".3gp", ".m2ts", ".ogg", ".ogv"}
-
-
-def comparison_complete(path):
-    try:
-        state = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return False
-    return (bool(state.get("complete")) and state.get("scope", "account") == "account"
-            and state.get("remote_total", 0) > 0 and state.get("completed") == state["remote_total"])
 
 
 def pending(query, cursor, limit, new_since=None, registered_since=None, *,
@@ -135,7 +124,7 @@ async def copy_to_flickr(main, storage, creds, row, attempts):
     return "linked" if saved else "link_needs_review"
 
 
-async def back_up(main, args, checkpoint, cursor, counters, report, wait_for_indexing):
+async def back_up(main, args, checkpoint, cursor, counters, report):
     connected = main.get_flickr_credentials()
     if not connected or not connected.get("verified"):
         raise RuntimeError("The household Flickr destination must be verified")
@@ -164,7 +153,6 @@ async def back_up(main, args, checkpoint, cursor, counters, report, wait_for_ind
             outcome = "eligible"
         else:
             await throttle.wait_for_capacity()
-            await wait_for_indexing()
             with checkpoint:
                 checkpoint.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?,?,?,?)",
                                    (*receipt, "retry", attempts, retry_after))
@@ -186,8 +174,6 @@ async def back_up(main, args, checkpoint, cursor, counters, report, wait_for_ind
 async def run(args):
     import main
 
-    # Recent copies use existing originals and do not need generated previews.
-    priority = IndexingPriority(args.status.parent.parent) if not (args.new_since or args.before_matching) else None
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with args.checkpoint.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -210,32 +196,16 @@ async def run(args):
                     failed=counts["retry"],
                 ))
 
-            async def wait_for_indexing():
-                if priority and await priority.wait_async(lambda phase: report(phase, waiting=True)):
-                    report("backing_up")
-
             while True:
-                historical_ready = comparison_complete(args.comparison)
-                if (args.new_since or args.before_matching) and historical_ready:
-                    report('caught_up')
-                    return
-                ready = not args.apply or historical_ready or args.new_since is not None or args.before_matching
-                phase = "backing_up" if ready else "waiting_for_flickr_match"
-                if ready:
-                    await wait_for_indexing()
-                    report(phase)
-                    cursor = await back_up(main, args, checkpoint, cursor, counts, report, wait_for_indexing)
-                    if cursor is None:
-                        phase = "caught_up"
-                report(phase)
-                if not args.watch and (not ready or not (args.new_since or args.source_folder) or cursor is None):
-                    print(dict(counts), flush=True)
-                    return
+                report("backing_up")
+                cursor = await back_up(main, args, checkpoint, cursor, counts, report)
                 if cursor is None:
+                    report("caught_up")
+                    if not args.watch:
+                        print(dict(counts), flush=True)
+                        return
                     cursor = ZERO_UUID
                     await asyncio.sleep(300)
-                elif not ready:
-                    await asyncio.sleep(60)
 
 
 def parse_cutoff(value):
@@ -253,26 +223,26 @@ if __name__ == "__main__":
     parser.add_argument("--item-delay", type=float, default=1)
     parser.add_argument("--checkpoint", type=Path, default=Path("/app/flickr-backup/backup.sqlite"))
     parser.add_argument("--status", type=Path, default=Path("/app/data") / STATUS_FILE)
-    parser.add_argument("--comparison", type=Path, default=Path("/app/data") / MATCH_STATUS)
+    # Accept the retired options so existing worker invocations can be upgraded in place.
+    parser.add_argument("--comparison", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--before-matching", action="store_true", help=argparse.SUPPRESS)
     cutoff = parser.add_mutually_exclusive_group()
     cutoff.add_argument("--new-since", type=parse_cutoff,
-                        help="Back up newly registered NAS files after this ISO 8601 cutoff during original matching")
+                        help="Back up newly registered NAS files after this ISO 8601 cutoff")
     cutoff.add_argument("--exclude-recent-since", type=parse_cutoff,
                         help="Leave originals selected by the complementary recent worker to that worker")
     parser.add_argument("--registered-since", type=parse_cutoff,
                         help="Include NAS originals first registered after this catalog baseline, regardless of file mtime")
     parser.add_argument("--source-folder", action="append", default=[],
                         help="Restrict the backup to this exact top-level NAS library folder. Repeat for more folders.")
-    parser.add_argument("--before-matching", action="store_true",
-                        help="Run the selected folders while the full Flickr comparison is in progress")
     options = parser.parse_args()
     recent_cutoff = options.new_since or options.exclude_recent_since
     if options.registered_since and (not recent_cutoff or options.registered_since < recent_cutoff):
         parser.error("--registered-since requires a recent cutoff and cannot precede it")
     if any(folder in ("", ".", "..") or "/" in folder for folder in options.source_folder):
         parser.error("--source-folder must name a top-level NAS library folder")
-    if (options.before_matching or options.exclude_recent_since) and not options.source_folder:
-        parser.error("--before-matching and --exclude-recent-since require --source-folder")
+    if options.exclude_recent_since and not options.source_folder:
+        parser.error("--exclude-recent-since requires --source-folder")
     if not 1 <= options.batch_size <= 128 or options.item_delay < 0:
         parser.error("Invalid batch size or item delay")
     asyncio.run(run(options))
