@@ -20,6 +20,12 @@ export type Album = {
   concert?: Concert | null;
   event_date?: string | null;
   latest_photo_at?: string | null;
+  location?: {
+    latitude: number;
+    longitude: number;
+    photo_id: string;
+    media_kind: "photo" | "video";
+  } | null;
 };
 
 export const albumsQuery = {

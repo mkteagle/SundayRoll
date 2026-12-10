@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -13,6 +13,10 @@ import { photoThumb } from "@/lib/photo-url";
  * Tiles follow the chrome. A near-black page with a bright street map on it
  * reads as two applications; the dark basemap is the one the design asks for.
  */
+const OSM_TILES = {
+  url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+};
 const TILES = {
   dark: {
     url: "https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png",
@@ -26,27 +30,26 @@ const TILES = {
   },
 } as const;
 
-const ACCENT = "#cc7f61";
-const AMBER = "#d59851";
+const ACCENT = "#bc711f";
+const GOLD = "#f6cb51";
 
-/**
- * An ember pin: a filled dot with a ring, drawn rather than fetched, so the
- * map does not pull marker images off a CDN and does not need recolouring to
- * match the palette. The active pin is larger and takes the amber.
- */
-function pin(active: boolean): L.DivIcon {
-  const size = active ? 22 : 15;
-  const colour = active ? AMBER : ACCENT;
+export type MapProvider = { kind: "carto"; key: string } | { kind: "osm" };
+
+export type MapPlace = Pick<LocationGroup, "id" | "name" | "lat" | "lng"> &
+  Partial<Pick<LocationGroup, "count" | "photos">> & { stacked?: number };
+
+function pin(active: boolean, stacked?: number): L.DivIcon {
+  const size = active || stacked ? 29 : 23;
   return L.divIcon({
-    className: "kx-mappin",
+    className: `kx-mappin${active ? " is-active" : ""}`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -size / 2],
-    html: `<span style="display:block;width:${size}px;height:${size}px;border-radius:999px;background:${colour};box-shadow:0 0 0 3px rgba(204,127,97,.28),0 2px 8px rgba(0,0,0,.45);"></span>`,
+    html: `<span style="background:${active ? GOLD : ACCENT};">${stacked ?? ""}</span>`,
   });
 }
 
-function FitBounds({ locations }: { locations: LocationGroup[] }) {
+function FitBounds({ locations }: { locations: MapPlace[] }) {
   const map = useMap();
   const fitted = useRef(false);
 
@@ -64,33 +67,38 @@ function FlyToSelected({
   locations,
   selectedLocation,
 }: {
-  locations: LocationGroup[];
+  locations: MapPlace[];
   selectedLocation: string | null;
 }) {
   const map = useMap();
+  const location = locations.find((place) => (place.id ?? place.name) === selectedLocation);
+  const latitude = location?.lat;
+  const longitude = location?.lng;
 
   useEffect(() => {
-    if (!selectedLocation) return;
-    const location = locations.find((l) => (l.id ?? l.name) === selectedLocation);
-    if (location) map.flyTo([location.lat, location.lng], 13, { duration: 0.8 });
-  }, [selectedLocation, locations, map]);
+    if (latitude === undefined || longitude === undefined) return;
+    map.flyTo([latitude, longitude], Math.max(map.getZoom(), 13), { duration: 0.55 });
+  }, [selectedLocation, latitude, longitude, map]);
 
   return null;
 }
 
 export default function LocationMap({
-  cartoKey,
+  provider,
   locations,
   selectedLocation,
   onSelect,
+  renderPopup,
 }: {
-  cartoKey: string;
-  locations: LocationGroup[];
+  provider: MapProvider;
+  locations: MapPlace[];
   selectedLocation: string | null;
   onSelect: (name: string) => void;
+  renderPopup?: (id: string) => ReactNode;
 }) {
   const { theme } = useTheme();
-  const tiles = TILES[theme] ?? TILES.dark;
+  const tiles = provider.kind === "osm" ? OSM_TILES : TILES[theme] ?? TILES.dark;
+  const tilesURL = provider.kind === "osm" ? tiles.url : `${tiles.url}?key=${encodeURIComponent(provider.key)}`;
 
   const center = useMemo<[number, number]>(
     () => [
@@ -110,33 +118,32 @@ export default function LocationMap({
       style={{ height: "100%", width: "100%" }}
       scrollWheelZoom
     >
-      {/* Keyed so a theme change swaps the basemap rather than layering one
-          over the other. */}
-      <TileLayer key={theme} attribution={tiles.attribution} url={`${tiles.url}?key=${encodeURIComponent(cartoKey)}`} />
+      <TileLayer key={tilesURL} attribution={tiles.attribution} url={tilesURL} />
       <FitBounds locations={locations} />
       <FlyToSelected locations={locations} selectedLocation={selectedLocation} />
       {locations.map((location) => (
         <Marker
           key={location.id ?? location.name}
           title={location.name}
+          alt={location.name}
           position={[location.lat, location.lng]}
-          icon={pin(selectedLocation === (location.id ?? location.name))}
+          icon={pin(selectedLocation === (location.id ?? location.name), location.stacked)}
           eventHandlers={{ click: () => onSelect(location.id ?? location.name) }}
         >
           <Popup>
-            <div style={{ fontFamily: "inherit", minWidth: 140 }}>
+            {renderPopup ? renderPopup(location.id ?? location.name) : <div style={{ fontFamily: "inherit", minWidth: 140 }}>
               <strong style={{ fontSize: 14 }}>{location.name}</strong>
               <div style={{ color: "#666", fontSize: 12, marginTop: 2 }}>
-                {fmt.format(location.count)} {location.count === 1 ? "item" : "items"}
+                {fmt.format(location.count ?? 0)} {location.count === 1 ? "item" : "items"}
               </div>
-              {location.photos[0] && (
+              {location.photos?.[0] && (
                 <img
                   src={photoThumb(location.photos[0])}
                   alt=""
                   style={{ width: "100%", borderRadius: 6, marginTop: 8 }}
                 />
               )}
-            </div>
+            </div>}
           </Popup>
         </Marker>
       ))}

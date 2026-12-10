@@ -5322,6 +5322,7 @@ async def list_albums(
         False,
         description="Also list Flickr photosets Kindred hasn't adopted yet",
     ),
+    include_locations: bool = False,
     user=Depends(get_current_user),
 ):
     """List albums by the date of their latest photographed moment."""
@@ -5345,6 +5346,13 @@ async def list_albums(
         """
     )
     albums = [_album_response(row, int(row["photo_count"])) for row in rows if show_in_album_list(row)]
+
+    if include_locations:
+        from location_catalog import album_locations
+
+        locations = album_locations(db_query, [album["id"] for album in albums], user.get("user_id"))
+        for album in albums:
+            album["location"] = locations.get(album["id"])
 
     if include_flickr:
         known = {row["flickr_photoset_id"] for row in rows if row["flickr_photoset_id"]}

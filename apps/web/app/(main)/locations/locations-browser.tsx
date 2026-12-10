@@ -13,16 +13,51 @@ import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonRows } from "@/components/kx/states";
 import { tileSpan } from "@/components/kx/photos";
 import { ScrollLoad } from "@/components/kx/scroll-load";
+import type { MapProvider } from "./map";
+import { EventLocations } from "./event-locations";
 
 // Leaflet touches window on import, so it stays out of the server render.
 const LocationMap = dynamic(() => import("./map"), { ssr: false });
 
-export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
-  const { openLightbox } = useLightbox();
+export function LocationsBrowser({ mapProvider }: { mapProvider: MapProvider | null }) {
   const filters = useSearchParams();
-  const active = filters.get("place");
+  const place = filters.get("place");
+  const event = filters.get("event");
+  const showPlaces = filters.get("view") === "places" || Boolean(place);
   const from = dateParam(filters.get("date_from"));
   const to = dateParam(filters.get("date_to"));
+
+  return (
+    <main className="kx-page">
+      <h1 className="kx-title">Locations</h1>
+      <div className="kx-chiprow" role="group" aria-label="Locations view">
+        <button className={`kx-chip${!showPlaces ? " is-active" : ""}`} aria-pressed={!showPlaces}
+          onClick={() => replaceFilterParams({ view: null, place: null })}>Events</button>
+        <button className={`kx-chip${showPlaces ? " is-active" : ""}`} aria-pressed={showPlaces}
+          onClick={() => replaceFilterParams({ view: "places", event: null })}>Photo locations</button>
+      </div>
+      <div className="kx-date-filter" role="group" aria-label="Location dates">
+        <label>From<input className="kx-input" type="date" value={from} max={to || undefined}
+          onChange={e => replaceFilterParams({ date_from: e.target.value, event: null })} /></label>
+        <label>To<input className="kx-input" type="date" value={to} min={from || undefined}
+          onChange={e => replaceFilterParams({ date_to: e.target.value, event: null })} /></label>
+        {(from || to) && <button className="kx-button"
+          onClick={() => replaceFilterParams({ date_from: null, date_to: null })}>Show all dates</button>}
+      </div>
+      {showPlaces
+        ? <PhotoLocations mapProvider={mapProvider} active={place} from={from} to={to} />
+        : <EventLocations key={`${from}:${to}`} mapProvider={mapProvider} active={event} from={from} to={to} />}
+    </main>
+  );
+}
+
+function PhotoLocations({ mapProvider, active, from, to }: {
+  mapProvider: MapProvider | null;
+  active: string | null;
+  from: string;
+  to: string;
+}) {
+  const { openLightbox } = useLightbox();
   const setActive = (place: string | null) => replaceFilterParams({ place });
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -63,13 +98,13 @@ export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
     return current?.id ? [] : current?.photos ?? [];
   }, [current, selectedArea.data]);
   const mapped = useMemo(() => {
-    if (!cartoKey) return [];
+    if (!mapProvider) return [];
     const visible = places.filter(place => Number.isFinite(place.lat) && Number.isFinite(place.lng));
     if (current && Number.isFinite(current.lat) && Number.isFinite(current.lng) &&
         !visible.some(place => (place.id ?? place.name) === active)) return [...visible, current];
     return visible;
-  }, [active, cartoKey, current, places]);
-  const showMap = cartoKey !== null && mapped.length > 0;
+  }, [active, mapProvider, current, places]);
+  const showMap = mapProvider !== null && mapped.length > 0;
 
   const lightboxPhotos = useMemo<LightboxPhoto[]>(
     () =>
@@ -86,17 +121,7 @@ export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
   );
 
   return (
-    <main className="kx-page">
-      <h1 className="kx-title">Locations</h1>
-      <div className="kx-date-filter" role="group" aria-label="Location dates">
-        <label>From<input className="kx-input" type="date" value={from} max={to || undefined}
-          onChange={event => replaceFilterParams({ date_from: event.target.value })} /></label>
-        <label>To<input className="kx-input" type="date" value={to} min={from || undefined}
-          onChange={event => replaceFilterParams({ date_to: event.target.value })} /></label>
-        {(from || to) && <button className="kx-button"
-          onClick={() => replaceFilterParams({ date_from: null, date_to: null })}>Show all dates</button>}
-      </div>
-
+    <>
       {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}
       {!error && isPending && <KxSkeletonRows count={6} height={64} />}
       {!error && !isPending && places.length === 0 && (
@@ -111,7 +136,8 @@ export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
           {showMap && (
             <section className="kx-mappane" aria-label="Map of photo locations">
               <LocationMap
-                cartoKey={cartoKey}
+                key={`${from}:${to}`}
+                provider={mapProvider}
                 locations={mapped}
                 selectedLocation={hovered ?? active}
                 onSelect={setActive}
@@ -184,6 +210,6 @@ export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
             <ScrollLoad onReach={() => void selectedArea.fetchNextPage()} />}
         </>
       )}
-    </main>
+    </>
   );
 }

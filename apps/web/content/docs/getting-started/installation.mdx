@@ -13,8 +13,6 @@ For an optional hosted web frontend, see [Vercel deployment](/docs/self-hosting/
 
 ## Enable the Locations map
 
-1. Request a [CARTO Basemaps browser key](https://carto.com/basemaps/apikey/).
-2. Set `CARTO_BASEMAPS_KEY` in the NAS Compose project's `.env`, or in the web project's Vercel environment. Recreate the web container or redeploy the Vercel project.
-3. Open **Categories → Locations**. Select a pin to browse photos from that place.
+For household use, set `LOCATIONS_MAP_PROVIDER=osm` in the NAS Compose project's `.env` or the web project's Vercel environment. This uses [OpenStreetMap’s public basemap](https://operations.osmfoundation.org/policies/tiles/) without a key. For CARTO, leave `LOCATIONS_MAP_PROVIDER` unset and set `CARTO_BASEMAPS_KEY` to a [CARTO browser key](https://carto.com/basemaps/apikey/) restricted to your website. Recreate the web container or redeploy the Vercel project.
 
-The browser sends the key with each map tile request. Restrict it to your website in the CARTO dashboard. The Places list and its photo galleries work with the key unset.
+Open **Categories → Locations** and select an event pin to see a photo preview and open its album. Pins are based on GPS saved with the event’s photos or videos. Switch to **Photo locations** to browse the library by GPS area. The event list and photo locations remain available with the map disabled.

@@ -1,4 +1,4 @@
-"""Browse catalog locations by approximate GPS area."""
+"""Browse GPS areas and locate albums from their catalog photos."""
 from datetime import date
 import re
 
@@ -8,6 +8,35 @@ from library_junk import visibility
 PLACE = re.compile(r"gps:(-?\d{1,5}):(-?\d{1,5})")
 LAT_CELL = "round(p.latitude * 100)::integer"
 LNG_CELL = "round(p.longitude * 100)::integer"
+
+
+_VALID_GPS = """p.latitude BETWEEN -90 AND 90 AND p.longitude BETWEEN -180 AND 180
+                AND NOT (p.latitude = 0 AND p.longitude = 0)"""
+_AVAILABLE = """EXISTS (SELECT 1 FROM photo_copies c WHERE c.photo_id = p.id
+                        AND c.status = 'available' AND c.provider IN ('nas', 'flickr'))"""
+
+
+def album_locations(query, album_ids, user_id=None):
+    """Use a real photo from each album's most photographed GPS area."""
+    if not album_ids:
+        return {}
+    visible, params = visibility("default", user_id)
+    rows = query(f"""
+        WITH located AS (
+            SELECT ap.album_id, p.id AS photo_id, p.latitude, p.longitude, p.media_kind, p.taken_at,
+                   count(*) OVER (PARTITION BY ap.album_id, {LAT_CELL}, {LNG_CELL}) AS area_count
+            FROM album_photos ap
+            JOIN photos p ON p.id = ap.photo_id
+            WHERE ap.album_id = ANY(%s::uuid[]) AND {visible} AND {_VALID_GPS} AND {_AVAILABLE}
+        )
+        SELECT DISTINCT ON (album_id) album_id, photo_id::text, latitude, longitude, media_kind
+        FROM located
+        ORDER BY album_id, area_count DESC, (media_kind = 'photo') DESC, taken_at DESC NULLS LAST, photo_id
+    """, (album_ids, *params))
+    return {
+        str(row["album_id"]): {key: value for key, value in row.items() if key != "album_id"}
+        for row in rows
+    }
 
 
 def _area(lat, lng, count, photos):
@@ -26,10 +55,8 @@ def browse(query, limit, offset, place=None, date_from: date | None = None,
     visible, params = visibility("default", user_id)
     filters = [
         visible,
-        "p.latitude BETWEEN -90 AND 90 AND p.longitude BETWEEN -180 AND 180",
-        "NOT (p.latitude = 0 AND p.longitude = 0)",
-        """EXISTS (SELECT 1 FROM photo_copies c WHERE c.photo_id = p.id
-           AND c.status = 'available' AND c.provider IN ('nas', 'flickr'))""",
+        _VALID_GPS,
+        _AVAILABLE,
     ]
     if date_from is not None:
         filters.append("p.taken_at >= %s::date")

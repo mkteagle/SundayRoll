@@ -11292,6 +11292,69 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
 
 .kx-placerow .kx-cardmeta.tail { margin-left: auto; flex: none; }
 
+.kx-mappin span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #fff8e8;
+  border-radius: 50%;
+  color: #15110c;
+  font: 700 12px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 7px #0007;
+}
+
+.kx-mappin.is-active span { box-shadow: 0 0 0 3px #583a19, 0 2px 7px #0007; }
+
+.kx-event-map-popup {
+  display: grid;
+  gap: 10px;
+  min-width: 150px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.kx-event-map-option { display: grid; gap: 3px; }
+
+.kx-event-map-option + .kx-event-map-option {
+  padding-top: 8px;
+  border-top: 1px solid #e8e2d9;
+}
+
+.kx-event-map-option button {
+  display: grid;
+  gap: 2px;
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kx-event-map-option button[aria-pressed="true"] strong { text-decoration: underline; }
+
+.kx-event-location-panel { display: grid; gap: 12px; min-width: 0; }
+
+.kx-event-location-detail { overflow: hidden; }
+
+.kx-event-location-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  padding: 0;
+  background: var(--tile-bg);
+  cursor: zoom-in;
+}
+
+.kx-event-location-photo .kx-photo-thumbnail,
+.kx-event-location-photo img { width: 100%; height: 100%; object-fit: cover; }
+
+.kx-event-location-heading { padding: 14px 16px 16px; }
+.kx-event-location-heading h2 { font: 600 21px/1.2 var(--display); margin: 0 0 8px; }
+.kx-event-location-heading p { margin: 0 0 10px; color: var(--ink-3); }
+
 @media (max-width: 900px) {
   .kx-locations.has-map { grid-template-columns: minmax(0, 1fr); }
   .kx-mappane { height: 360px; }
