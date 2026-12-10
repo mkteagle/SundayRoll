@@ -1,0 +1,5 @@
+Bring your family photo library to the big screen with SundayRoll for Apple TV. Browse familiar faces, replay favorite videos, and pull up the vacation album while everyone is together.
+
+Use the Siri Remote to browse Library, Albums, and People. Jump through your timeline by date, search for a person or moment, and find favorites from your account. Open photos full screen, watch videos, or start a slideshow. Choose a favorite photo for the Home screen and set the display theme for your room.
+
+To sign in, open the address shown on your Apple TV in a browser and approve the displayed code with your SundayRoll account. You'll need access to a SundayRoll library. You can also connect to a compatible self-hosted SundayRoll server.

@@ -1,0 +1,28 @@
+name: SundayRoll
+repo: .
+locales: [en-US]
+
+# Build and upload an Apple TV beta:
+#   storeship testflight --config storeship.tvos.yml --platform tvos --variants release
+tvos:
+  bundle_id: com.kindlingsignal.kindred
+  app_id: "6763926175"
+  team_id: L2T2KBN2GC
+  scheme: SundayRollTV
+  configuration: Release
+  release_group: Internal Testing
+  build_settings:
+    CODE_SIGNING_ALLOWED: "NO"
+  project_path: apps/tvos/SundayRollTV.xcodeproj
+  metadata_dir: apps/tvos/storeship/metadata/en-US
+  copyright: "2026 Kindling Signal"
+  screenshots:
+    - screenshots/appstore/tvos
+  asc:
+    key_id: "${ASC_KEY_ID}"
+    issuer_id: "${ASC_ISSUER_ID}"
+    key_path: ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+  what_to_test: >-
+    On Apple TV, approve the code in a browser, then browse the Library,
+    Albums, and People. Scroll through multiple pages, try Search,
+    and play a video or start a slideshow.

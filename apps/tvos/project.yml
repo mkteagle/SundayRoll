@@ -6,8 +6,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: L2T2KBN2GC
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: 172
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: 2
 targets:
   SundayRollTV:
     type: application
