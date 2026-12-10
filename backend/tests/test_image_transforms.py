@@ -166,6 +166,7 @@ class TransformTests(unittest.TestCase):
     def test_flickr_preview_never_selects_original_and_is_cached(self):
         fetched = []
         def respond(request):
+            self.assertEqual(request.headers['user-agent'], 'Kindred/1.0')
             fetched.append(str(request.url))
             return httpx.Response(200, content=self.source.read_bytes(), headers={'content-type': 'image/jpeg'})
         transport = httpx.MockTransport(respond)
@@ -173,9 +174,9 @@ class TransformTests(unittest.TestCase):
             {'label': 'Small', 'width': 240, 'source': 'https://live.staticflickr.com/1/small.jpg'},
             {'label': 'Original', 'width': 4000, 'source': 'https://live.staticflickr.com/1/original.jpg'}]}}
         overrides = {'_catalog_photo': lambda _: {'flickr_id': 'known'}, 'FLICKR_API_KEY': 'fixture',
-            'get_flickr_credentials': lambda: {}, 'flickr_api': AsyncMock(return_value=sizes),
+            'FLICKR_USER_AGENT': 'Kindred/1.0',
+            'get_flickr_credentials': lambda: {'token': 'fixture'}, 'flickr_api': AsyncMock(return_value=sizes),
             'httpx': SimpleNamespace(AsyncClient=lambda **kwargs: httpx.AsyncClient(transport=transport, **kwargs))}
-        overrides['get_flickr_credentials'] = lambda: {'token': 'fixture'}
         with self.client(overrides) as client:
             headers = {'x-session-token': 'valid'}
             for _ in range(2):

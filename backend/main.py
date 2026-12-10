@@ -7274,7 +7274,7 @@ async def proxy_photo_image(photo_id: str, size: str = "b", user=Depends(get_cur
             return image_transforms.image_response(key, cached, format, request)
     async with image_transforms.REMOTE_FETCHES:
         async with httpx.AsyncClient(timeout=60) as client:
-            async with client.stream("GET", image_url) as response:
+            async with client.stream("GET", image_url, headers={"User-Agent": FLICKR_USER_AGENT}) as response:
                 if response.status_code != 200:
                     raise HTTPException(502, "Failed to fetch image from Flickr")
                 content = bytearray()
