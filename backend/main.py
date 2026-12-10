@@ -6492,6 +6492,13 @@ def get_library_discovery(user=Depends(get_current_user)):
     return progress()
 
 
+@app.get("/library/seasonal")
+def get_seasonal_events(user=Depends(get_current_user)):
+    from seasonal_events import christmas_collections
+
+    return {"christmas": christmas_collections(db_query, user.get("user_id"))}
+
+
 @app.get("/library/photos")
 def get_library_photos(response: Response, sort: str = "newest",
                        media: str = Query("all", description="all, photo, or video"),
@@ -6501,6 +6508,7 @@ def get_library_photos(response: Response, sort: str = "newest",
                        min_duration: float | None = Query(None, ge=0, description="Seconds; videos only"),
                        album_id: str | None = Query(None), junk: JunkMode = "default",
                        professional: bool = False, signed_thumbnails: bool = False,
+                       christmas_year: int | None = Query(None, ge=1900, le=9998),
                        limit: int = Query(48, ge=1, le=100), user=Depends(get_current_user)):
     from library_api import gallery
     if album_id:
@@ -6512,7 +6520,9 @@ def get_library_photos(response: Response, sort: str = "newest",
     page = gallery(db_query, sort, limit, media=media, cursor=cursor,
                    date_from=date_from, date_to=date_to, min_duration=min_duration, album_id=album_id,
                    junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
-                   thumbnail_bucket=thumbnail_bucket, professional=professional)
+                   thumbnail_bucket=thumbnail_bucket, professional=professional, christmas_year=christmas_year)
+    if christmas_year is not None:
+        page["christmas_year"] = christmas_year
     if professional:
         page["professional"] = True
     if thumbnail_bucket:

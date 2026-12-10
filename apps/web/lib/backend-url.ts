@@ -16,7 +16,7 @@ export function isThumbnailRequest(path: string, query: URLSearchParams) {
     : ["s", "q", "t", "m", "n", "z"].includes(query.get("size") || "");
 }
 
-const CATALOG_READ = /^(?:health|app-config|stats|locations|albums(?:\/[^/]+(?:\/concert)?)?|favorites(?:\/count)?|library\/(?:photos|years|counts|day-labels|junk-settings)|photos\/[^/]+\/(?:metadata|detections)|clusters\/(?:named|[^/]+\/summary)|ugreen\/(?:categories(?:\/photos)?|people(?:\/[^/]+\/photos)?|together))$/;
+const CATALOG_READ = /^(?:health|app-config|stats|locations|albums(?:\/[^/]+(?:\/concert)?)?|favorites(?:\/count)?|library\/(?:photos|years|counts|day-labels|junk-settings|seasonal)|photos\/[^/]+\/(?:metadata|detections)|clusters\/(?:named|[^/]+\/summary)|ugreen\/(?:categories(?:\/photos)?|people(?:\/[^/]+\/photos)?|together))$/;
 
 export function catalogRequest(method: string, path: string, query: URLSearchParams) {
   if (path.startsWith("auth/")) return true;

@@ -153,7 +153,7 @@ def is_favorite(query, photo_id, user_id):
 
 def gallery(query, sort, limit, media="all", cursor=None,
             date_from=None, date_to=None, min_duration=None, favorited_by=None, album_id=None,
-            junk="all", viewer_id=None, thumbnail_bucket=None, professional=False):
+            junk="all", viewer_id=None, thumbnail_bucket=None, professional=False, christmas_year=None):
     """One page of the catalog, ordered by `sort` and filtered by `media`.
 
     Pages by keyset rather than OFFSET: the cursor carries the last row's sort
@@ -179,6 +179,13 @@ def gallery(query, sort, limit, media="all", cursor=None,
 
     if professional:
         kind_sql += f" AND {PROFESSIONAL_PHOTO}"
+
+    if christmas_year is not None:
+        from seasonal_events import christmas_matches
+
+        matches, holiday_params = christmas_matches(christmas_year)
+        kind_sql += f" AND p.id IN (SELECT photo_id FROM ({matches}) christmas)"
+        params += holiday_params
 
     junk_sql, junk_params = visibility(junk, viewer_id)
     params += junk_params
