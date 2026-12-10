@@ -1,13 +1,13 @@
 ---
 title: Introduction
-description: Kindred is a self-hosted family photo library with automatic face recognition, clustering, and organization.
+description: Sunday Roll is a self-hosted family photo library with automatic face recognition, clustering, and organization.
 ---
 
-## What is Kindred?
+## What is Sunday Roll?
 
-Kindred turns your Flickr photo library into something a household can actually use. It automatically detects faces, pets, and vehicles in your photos, clusters them into people and animals, and lets you browse by person, location, event, or timeline.
+Sunday Roll turns your Flickr photo library into something a household can actually use. It automatically detects faces, pets, and vehicles in your photos, clusters them into people and animals, and lets you browse by person, location, event, or timeline.
 
-Unlike cloud photo services, Kindred runs on your own server. Your photos stay on Flickr — Kindred just indexes and organizes them. No photo data is stored on the Kindred server itself.
+Unlike cloud photo services, Sunday Roll runs on your own server. Your photos stay on Flickr — Sunday Roll just indexes and organizes them. No photo data is stored on the Sunday Roll server itself.
 
 ## Features
 
@@ -29,17 +29,17 @@ Unlike cloud photo services, Kindred runs on your own server. Your photos stay o
 Flickr (photo storage)
    |
    v
-Kindred Backend (FastAPI + PostgreSQL/pgvector)
+Sunday Roll Backend (FastAPI + PostgreSQL/pgvector)
    |                    |
    v                    v
-Kindred Web (Next.js)   Kindred iOS (SwiftUI)
+Sunday Roll Web (Next.js)   Sunday Roll iOS (SwiftUI)
 ```
 
 - **Backend** — Python FastAPI service with InsightFace, YOLOv8, and CLIP models. Runs in Docker.
 - **Database** — PostgreSQL with pgvector for embedding similarity search
 - **Web frontend** — Next.js app, can be deployed on Vercel or self-hosted
 - **iOS app** — Native SwiftUI app connecting to your backend
-- **Photo storage** — Flickr. Kindred never stores your photos, only metadata and embeddings.
+- **Photo storage** — Flickr. Sunday Roll never stores your photos, only metadata and embeddings.
 
 ## Quick start
 
@@ -47,6 +47,10 @@ Kindred Web (Next.js)   Kindred iOS (SwiftUI)
 2. [Install and deploy](/docs/getting-started/installation)
 3. [Set up Flickr API access](/docs/getting-started/flickr-setup)
 
+## Support
+
+For help with Sunday Roll, email [sayhello@bykindling.com](mailto:sayhello@bykindling.com).
+
 ## License
 
-Kindred is open source under the [AGPL-3.0 license](https://www.gnu.org/licenses/agpl-3.0.en.html).
+Sunday Roll is open source under the [AGPL-3.0 license](https://www.gnu.org/licenses/agpl-3.0.en.html).

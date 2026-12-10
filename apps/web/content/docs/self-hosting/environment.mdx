@@ -1,6 +1,6 @@
 ---
 title: Environment Variables
-description: All configuration options for Kindred Photos.
+description: All configuration options for Sunday Roll.
 ---
 
 ## Backend (`backend/.env`)
@@ -15,13 +15,13 @@ description: All configuration options for Kindred Photos.
 | `FLICKR_USER_ID` | No | Legacy fallback. Automatically stored in the database when you connect Flickr via the web UI |
 | `API_KEY` | Recommended | API key for authenticating requests. Generate with `openssl rand -hex 32` |
 | `RESEND_API_KEY` | No | API key from [Resend](https://resend.com) for sending email invites |
-| `RESEND_FROM_EMAIL` | No | Sender address for invite emails (e.g. `invites@kindredphotos.app`). Requires a verified Resend domain. |
+| `RESEND_FROM_EMAIL` | No | Sender address for invite emails (e.g. `invites@your-domain.com`). Requires a verified Resend domain. |
 
 ## Frontend (`.env` or `.env.local`)
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `BACKEND_URL` | Yes | URL of your Kindred backend (e.g. `https://api.your-domain.com`) |
+| `BACKEND_URL` | Yes | URL of your Sunday Roll backend (e.g. `https://api.your-domain.com`) |
 | `API_KEY` | Yes | Must match the `API_KEY` in backend config |
 | `COOKIE_SECRET` | Yes | Encryption key for auth cookies. Generate with `openssl rand -hex 32` |
 | `NEXT_PUBLIC_BASE_URL` | No | Public URL of the web app (for OpenGraph metadata) |
@@ -37,7 +37,7 @@ FLICKR_API_KEY=abc123
 FLICKR_SECRET=def456
 API_KEY=a1b2c3d4e5f6...
 RESEND_API_KEY=re_xxxxxxxxxxxx
-RESEND_FROM_EMAIL=invites@kindredphotos.app
+RESEND_FROM_EMAIL=invites@your-domain.com
 ```
 
 ### Frontend

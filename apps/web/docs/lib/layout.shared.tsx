@@ -5,7 +5,7 @@ export function baseOptions(): BaseLayoutProps {
     nav: {
       title: (
         <span className="text-base font-bold tracking-tight">
-          Kindred
+          Sunday Roll
           <span className="ml-1.5 text-xs font-normal text-fd-muted-foreground">Docs</span>
         </span>
       ),

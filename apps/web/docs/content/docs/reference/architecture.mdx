@@ -1,11 +1,11 @@
 ---
 title: Architecture
-description: How Kindred's components fit together.
+description: How Sunday Roll's components fit together.
 ---
 
 ## System overview
 
-The web and iOS apps send requests to the household's Kindred API. PostgreSQL
+The web and iOS apps send requests to the household's Sunday Roll API. PostgreSQL
 with pgvector holds accounts, permissions, and the catalog. The NAS keeps
 originals and runs the indexers. Flickr can mirror supported uploads, and
 Cloudflare R2 can serve generated thumbnails when configured.
@@ -48,5 +48,5 @@ over HTTPS.
 ## Photo storage
 
 NAS originals, provider copies, and catalog data have separate lifecycles.
-Deleting a household in Kindred removes its accounts and catalog. The server
+Deleting a household in Sunday Roll removes its accounts and catalog. The server
 operator manages the files held on the NAS, in R2, and in Flickr.

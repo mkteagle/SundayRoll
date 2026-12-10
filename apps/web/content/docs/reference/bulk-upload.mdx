@@ -1,13 +1,13 @@
 ---
 title: Bulk Upload CLI
-description: Command-line tool for importing Google Takeout photo archives into Kindred Photos.
+description: Command-line tool for importing Google Takeout photo archives into Sunday Roll.
 ---
 
 ## Overview
 
-The bulk upload tool migrates a Google Takeout photo archive directly to Flickr with OAuth 1.0a, then optionally triggers Kindred Photos AI processing for each photo. It is designed for one-time bulk migrations of large archives and has been tested with archives up to 7 TB.
+The bulk upload tool migrates a Google Takeout photo archive directly to Flickr with OAuth 1.0a, then optionally triggers Sunday Roll AI processing for each photo. It is designed for one-time bulk migrations of large archives and has been tested with archives up to 7 TB.
 
-The tool lives in the `tools/` directory of the Kindred Photos repository.
+The tool lives in the `tools/` directory of the Sunday Roll repository.
 
 ## Requirements
 
@@ -16,7 +16,7 @@ The tool lives in the `tools/` directory of the Kindred Photos repository.
 
 ## Credentials
 
-You need four Flickr credentials and optionally a Kindred Photos API key:
+You need four Flickr credentials and optionally a Sunday Roll API key:
 
 | Credential | What it is | Where to find it |
 |---|---|---|
@@ -24,11 +24,11 @@ You need four Flickr credentials and optionally a Kindred Photos API key:
 | `FLICKR_SECRET` | Consumer secret | Same app page, under "Secret" |
 | `FLICKR_OAUTH_TOKEN` | User access token | Database query or backend env vars (see below) |
 | `FLICKR_OAUTH_SECRET` | User access token secret | Database query or backend env vars (see below) |
-| `KINDRED_API_KEY` | Kindred Photos API key | Settings page or `POST /api-keys` |
+| `KINDRED_API_KEY` | Sunday Roll API key | Settings page or `POST /api-keys` |
 
 ### Getting OAuth tokens
 
-If you have a running Kindred Photos instance with Flickr connected, query the tokens from the database:
+If you have a running Sunday Roll instance with Flickr connected, query the tokens from the database:
 
 ```sql
 SELECT flickr_oauth_token, flickr_oauth_secret
@@ -38,7 +38,7 @@ WHERE role = 'admin' AND flickr_oauth_token IS NOT NULL;
 
 Or check your backend environment variables: `FLICKR_OAUTH_TOKEN` and `FLICKR_OAUTH_SECRET`.
 
-### Getting a Kindred Photos API key
+### Getting a Sunday Roll API key
 
 Generate one from the Settings page in the web app, or via the API:
 
@@ -62,7 +62,7 @@ python3 bulk-upload.py /path/to/Takeout \
   --oauth-secret YOUR_TOKEN_SECRET
 ```
 
-### With Kindred Photos processing
+### With Sunday Roll processing
 
 ```bash
 python3 bulk-upload.py /path/to/Takeout \
@@ -107,12 +107,12 @@ This scans the directory, shows the first 20 files with metadata, and estimates 
 | `--api-secret` | env `FLICKR_SECRET` | Flickr consumer secret |
 | `--oauth-token` | env `FLICKR_OAUTH_TOKEN` | Flickr OAuth access token |
 | `--oauth-secret` | env `FLICKR_OAUTH_SECRET` | Flickr OAuth access token secret |
-| `--backend` | env `KINDRED_BACKEND` | Kindred Photos backend URL |
-| `--backend-key` | env `KINDRED_API_KEY` | Kindred Photos API key |
+| `--backend` | env `KINDRED_BACKEND` | Sunday Roll backend URL |
+| `--backend-key` | env `KINDRED_API_KEY` | Sunday Roll API key |
 | `--workers N` | 3 | Number of parallel upload threads |
 | `--delay N` | 2.0 | Seconds between uploads per worker |
 | `--dry-run` | off | Preview mode, no actual uploads |
-| `--skip-backend` | off | Upload to Flickr but skip Kindred Photos notification |
+| `--skip-backend` | off | Upload to Flickr but skip Sunday Roll notification |
 | `--verbose` / `-v` | off | Enable debug logging |
 
 ## How it works
@@ -121,7 +121,7 @@ This scans the directory, shows the first 20 files with metadata, and estimates 
 2. **Resume** -- Loads `upload_progress.json` from the source directory. Files already tracked are skipped.
 3. **Parse metadata** -- For each file, reads the Google Takeout JSON sidecar (e.g., `IMG_1234.jpg.json`) and extracts title, description, date taken, and geo coordinates.
 4. **Upload** -- Sends the file to Flickr with OAuth 1.0a signing. Photos are set to private, family-visible.
-5. **Notify** -- Calls `POST /process-photo` on the Kindred Photos backend so the photo enters the AI pipeline.
+5. **Notify** -- Calls `POST /process-photo` on the Sunday Roll backend so the photo enters the AI pipeline.
 6. **Track** -- Updates `upload_progress.json` after every batch. Failed files are logged to `upload_errors.log`.
 
 ### Interrupt and resume

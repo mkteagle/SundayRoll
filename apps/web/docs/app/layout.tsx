@@ -4,10 +4,10 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Kindred Docs',
-    template: '%s | Kindred Docs',
+    default: 'Sunday Roll Docs',
+    template: '%s | Sunday Roll Docs',
   },
-  description: 'Documentation for Kindred — self-hosted family photo library with face recognition',
+  description: 'Documentation for Sunday Roll — self-hosted family photo library with face recognition',
   icons: {
     icon: '/icon.svg',
   },

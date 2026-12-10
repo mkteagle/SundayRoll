@@ -1,20 +1,20 @@
 ---
 title: Photo Upload
-description: Upload photos to Kindred or bulk-import Google Takeout archives.
+description: Upload photos to Sunday Roll or bulk-import Google Takeout archives.
 ---
 
 ## Overview
 
-Kindred Photos supports two ways to get photos into your library: the upload proxy for everyday uploads and the bulk upload CLI for large migrations.
+Sunday Roll supports two ways to get photos into your library: the upload proxy for everyday uploads and the bulk upload CLI for large migrations.
 
 ## Upload proxy
 
-Any household member -- admin or regular member -- can upload photos directly through the Kindred Photos backend. The backend acts as a proxy, forwarding photos to Flickr using the admin's credentials so members never need their own Flickr account.
+Any household member -- admin or regular member -- can upload photos directly through the Sunday Roll backend. The backend acts as a proxy, forwarding photos to Flickr using the admin's credentials so members never need their own Flickr account.
 
 ### How it works
 
 1. A member selects photos in the web or iOS app
-2. The photos are sent to the Kindred Photos backend
+2. The photos are sent to the Sunday Roll backend
 3. The backend uploads them to Flickr via the admin's OAuth tokens
 4. Each photo enters the AI processing pipeline (face detection, embeddings, etc.)
 5. The photo appears in the shared library

@@ -1,15 +1,15 @@
 ---
 title: Invites
-description: Invite family members to your Kindred Photos household via email or manual codes.
+description: Invite family members to your Sunday Roll household via email or manual codes.
 ---
 
 ## Overview
 
-Kindred Photos makes it easy to bring family members into your shared photo library. Admins can send email invites through the Resend integration or share manual invite codes.
+Sunday Roll makes it easy to bring family members into your shared photo library. Admins can send email invites through the Resend integration or share manual invite codes.
 
 ## Email invites (Resend)
 
-With the Resend integration configured, admins can invite members by email address. Kindred Photos sends a branded invitation email with a one-click join link.
+With the Resend integration configured, admins can invite members by email address. Sunday Roll sends a branded invitation email with a one-click join link.
 
 ### Setting up Resend
 
@@ -20,7 +20,7 @@ With the Resend integration configured, admins can invite members by email addre
 
 ```bash
 RESEND_API_KEY=re_xxxxxxxxxxxx
-RESEND_FROM_EMAIL=invites@kindredphotos.app
+RESEND_FROM_EMAIL=invites@your-domain.com
 ```
 
 5. Restart the backend
@@ -45,7 +45,7 @@ If you prefer not to set up email, or need to invite someone in person, you can 
 They can join at `/join` and enter the code, or use the direct link:
 
 ```
-https://your-kindred.com/join?code=ABC12345
+https://photos.your-domain.com/join?code=ABC12345
 ```
 
 Invite codes expire after 7 days and can only be used once.
