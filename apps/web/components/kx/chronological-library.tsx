@@ -18,8 +18,16 @@ import { useLibraryDayLabels } from "@/components/kx/day-labels";
 import { formatDuration, groupByDay, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
 import { eventCategoryURL, eventSection, type Album } from "@/components/kx/album-card";
 import { ConcertDetails } from "@/components/kx/concert-details";
+import { HOLIDAYS, seasonalEventsURL, type Holiday } from "@/lib/seasonal";
 
-type Page = { photos: LibraryPhoto[]; next_cursor: string | null; thumbnailScope?: string; professional?: boolean; christmas_year?: number };
+type Page = {
+  photos: LibraryPhoto[];
+  next_cursor: string | null;
+  thumbnailScope?: string;
+  professional?: boolean;
+  holiday?: Holiday;
+  seasonal_year?: number;
+};
 
 /** Movement in px before a mouse-down turns into a marquee sweep. */
 const DRAG_THRESHOLD = 8;
@@ -46,7 +54,13 @@ interface Marquee {
   height: number;
 }
 
-type LibraryProps = { timeline?: boolean; albumId?: string; junkOnly?: boolean; professionalOnly?: boolean; christmasYear?: number };
+type LibraryProps = {
+  timeline?: boolean;
+  albumId?: string;
+  junkOnly?: boolean;
+  professionalOnly?: boolean;
+  seasonal?: { holiday: Holiday; year: number };
+};
 
 export function ChronologicalLibrary(props: LibraryProps) {
   return <Suspense fallback={<main className="kx-page"><KxSkeletonGrid count={18} /></main>}>
@@ -54,11 +68,11 @@ export function ChronologicalLibrary(props: LibraryProps) {
   </Suspense>;
 }
 
-function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professionalOnly = false, christmasYear }: LibraryProps) {
+function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professionalOnly = false, seasonal }: LibraryProps) {
   const { selecting, setSelecting, selected, setSelected, toggleSelected, setUploadOpen, tile, zoomIn, zoomOut } = useKxUi();
   const { openLightbox } = useLightbox();
-  const mainLibrary = !albumId && !timeline && !junkOnly && !professionalOnly && !christmasYear;
-  const { data: counts } = useLibraryMediaCounts(junkOnly ? "junk" : "library", !albumId && !professionalOnly && !christmasYear);
+  const mainLibrary = !albumId && !timeline && !junkOnly && !professionalOnly && !seasonal;
+  const { data: counts } = useLibraryMediaCounts(junkOnly ? "junk" : "library", !albumId && !professionalOnly && !seasonal);
 
 
 
@@ -107,14 +121,17 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
 
   const { data, error, isPending, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } =
     useInfiniteQuery<Page>({
-      queryKey: ["library-mosaic", media, seekYear, dateFrom, dateTo, albumId, junkOnly, professional, christmasYear],
+      queryKey: ["library-mosaic", media, seekYear, dateFrom, dateTo, albumId, junkOnly, professional, seasonal],
       initialPageParam: null as string | null,
       queryFn: async ({ pageParam, signal }) => {
         const params = new URLSearchParams({ sort: "newest", media, limit: "96", signed_thumbnails: "true" });
         if (junkOnly) params.set("junk", "only");
         if (pageParam) params.set("cursor", pageParam as string);
         if (albumId) params.set("album_id", albumId);
-        if (christmasYear) params.set("christmas_year", String(christmasYear));
+        if (seasonal) {
+          params.set("holiday", seasonal.holiday);
+          params.set("seasonal_year", String(seasonal.year));
+        }
         if (professional) params.set("professional", "true");
         if (dateFrom) params.set("date_from", dateFrom);
         if (dateTo || seekYear) params.set("date_to", dateTo || `${seekYear}-12-31`);
@@ -122,7 +139,9 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
         if (!response.ok) throw new Error("The library could not be loaded.");
         const page: Page = await response.json();
         if (professional && !page.professional) throw new Error("The catalog API needs an update to filter professional photos.");
-        if (christmasYear && page.christmas_year !== christmasYear) throw new Error("This seasonal collection could not be loaded.");
+        if (seasonal && (page.holiday !== seasonal.holiday || page.seasonal_year !== seasonal.year)) {
+          throw new Error("This seasonal collection could not be loaded.");
+        }
         return { ...page, thumbnailScope: response.headers.get("X-Kindred-Thumbnail-Scope") ?? undefined };
       },
       getNextPageParam: (page) => page.next_cursor ?? undefined,
@@ -173,7 +192,7 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
   // scrubber exists to avoid; /library/years answers it in a single group-by.
   const { data: yearRows } = useQuery<{ years: { year: number; count: number }[] }>({
     queryKey: ["library-years", media, junkOnly, Boolean(albumId), professional],
-    enabled: !christmasYear,
+    enabled: !seasonal,
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ media, junk: junkOnly ? "only" : albumId ? "all" : "default" });
       if (professional) params.set("professional", "true");
@@ -382,8 +401,8 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
           {albumId && <Link href={albumBack.href} className="kx-connection-help">← {albumBack.label}</Link>}
           {junkOnly && <Link href="/gallery" className="kx-connection-help">← Library</Link>}
           {professionalOnly && <Link href="/categories" className="kx-connection-help">← Categories</Link>}
-          {christmasYear && <Link href={eventCategoryURL("seasonal")} className="kx-connection-help">← Seasonal</Link>}
-          <h1 className="kx-title">{christmasYear ? `Christmas ${christmasYear}` : albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : professionalOnly ? "Professional Photos" : "Library"}</h1>
+          {seasonal && <Link href={seasonalEventsURL(seasonal.holiday)} className="kx-connection-help">← Seasonal</Link>}
+          <h1 className="kx-title">{seasonal ? `${HOLIDAYS[seasonal.holiday]} ${seasonal.year}` : albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : professionalOnly ? "Professional Photos" : "Library"}</h1>
         </div>
         {mainLibrary && (
           <Link href="/search?focus=1" className="kx-library-search">
@@ -395,7 +414,7 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
           <button className="kx-button" onClick={() => setSelecting(!selecting)} aria-pressed={selecting}>
             {selecting ? "Cancel" : "Select"}
           </button>
-          {!junkOnly && !christmasYear && <button className="kx-button primary" onClick={() => setUploadOpen(true)}>
+          {!junkOnly && !seasonal && <button className="kx-button primary" onClick={() => setUploadOpen(true)}>
             <NavIcon d="M12 5v14M5 12h14" size={18} /> Add photos
           </button>}
         </div>

@@ -34,6 +34,7 @@ from pgvector.psycopg2 import register_vector
 from datetime import date, datetime, timedelta, timezone
 from db_migrations import apply_migrations
 from library_junk import JunkMode
+from seasonal_events import Holiday
 from storage import LocalStorageProvider
 from storage.local import managed_originals
 from backup_status import build_backup_status_items
@@ -6493,14 +6494,15 @@ def get_library_discovery(user=Depends(get_current_user)):
 
 
 @app.get("/library/seasonal")
-def get_seasonal_events(response: Response, user=Depends(get_current_user)):
+def get_seasonal_events(response: Response, holiday: Holiday | None = None, user=Depends(get_current_user)):
     from r2_thumbnails import attach_published_urls
-    from seasonal_events import christmas_collections
+    from seasonal_events import holiday_collections
 
-    collections = christmas_collections(db_query, user.get("user_id"), os.environ.get("KINDRED_R2_BUCKET"))
+    collections = holiday_collections(db_query, user.get("user_id"), holiday or "christmas",
+                                      os.environ.get("KINDRED_R2_BUCKET"))
     attach_published_urls(collections)
     response.headers["Cache-Control"] = "private, no-store"
-    return {"christmas": collections}
+    return {"holiday": holiday, "collections": collections} if holiday else {"christmas": collections}
 
 
 @app.get("/library/photos")
@@ -6513,8 +6515,15 @@ def get_library_photos(response: Response, sort: str = "newest",
                        album_id: str | None = Query(None), junk: JunkMode = "default",
                        professional: bool = False, signed_thumbnails: bool = False,
                        christmas_year: int | None = Query(None, ge=1900, le=9998),
+                       holiday: Holiday | None = None,
+                       seasonal_year: int | None = Query(None, ge=1900, le=9998),
                        limit: int = Query(48, ge=1, le=100), user=Depends(get_current_user)):
     from library_api import gallery
+    if (holiday is None) != (seasonal_year is None) or (holiday is not None and christmas_year is not None):
+        raise HTTPException(400, "Supply either a holiday and seasonal year or a Christmas year.")
+    seasonal = (holiday, seasonal_year) if holiday is not None else (
+        ("christmas", christmas_year) if christmas_year is not None else None
+    )
     if album_id:
         try:
             album_id = str(uuid.UUID(album_id))
@@ -6524,9 +6533,12 @@ def get_library_photos(response: Response, sort: str = "newest",
     page = gallery(db_query, sort, limit, media=media, cursor=cursor,
                    date_from=date_from, date_to=date_to, min_duration=min_duration, album_id=album_id,
                    junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
-                   thumbnail_bucket=thumbnail_bucket, professional=professional, christmas_year=christmas_year)
+                   thumbnail_bucket=thumbnail_bucket, professional=professional, seasonal=seasonal)
     if christmas_year is not None:
         page["christmas_year"] = christmas_year
+    if holiday is not None:
+        page["holiday"] = holiday
+        page["seasonal_year"] = seasonal_year
     if professional:
         page["professional"] = True
     if thumbnail_bucket:
