@@ -111,7 +111,7 @@ export function useSearchResults(params: string, limit: number, enabled: boolean
   });
   const direct = quick.data?.results ?? EMPTY_RESULTS;
   // The full search page can show either result set as soon as it arrives.
-  // In the overlay, avoid running visual search while direct suggestions are available.
+  // In the popover, avoid running visual search while direct suggestions are available.
   const runVisual = enabled && canSearchVisually && (expand
     ? !quick.data || quick.isPlaceholderData || !!quick.data.visual_pending
     : !!quick.data?.visual_pending && direct.length === 0);

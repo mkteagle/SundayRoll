@@ -1,8 +1,11 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ClearSearchButton } from "@/components/kx/clear-search-button";
+import { SearchIcon } from "@/components/kx/icons";
+import { SearchPopoverFrame, SearchSuggestions } from "@/components/kx/search-popover-frame";
 import { DEMO_CATEGORIES, DEMO_STATS, DEMO_USER, searchDemoPhotos } from "./demo-data";
 
 const fmt = new Intl.NumberFormat();
@@ -25,8 +28,6 @@ function NavIcon({ d, size = 18 }: { d: string; size?: number }) {
 
 export function DemoTopbar() {
   const pathname = usePathname();
-  const router = useRouter();
-  const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const userRef = useRef<HTMLDivElement>(null);
@@ -41,18 +42,6 @@ export function DemoTopbar() {
     };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
-  }, []);
-
-  // Cmd+K shortcut
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
   }, []);
 
   /* Category map: frontend "pets" -> backend stats key "pets" */
@@ -124,14 +113,7 @@ export function DemoTopbar() {
 
           {/* Right actions */}
           <div className="nb-actions">
-            {/* Search trigger */}
-            <button className="nb-icon-btn" onClick={() => setSearchOpen(true)}
-              aria-label="Search photos" title="Search (Cmd+K)">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-            </button>
+            <DemoSearch />
 
             {/* Notifications bell (static) */}
             <button className="nb-icon-btn" aria-label="Notifications" title="Notifications">
@@ -183,63 +165,70 @@ export function DemoTopbar() {
           </div>
         </div>
       </header>
-
-      {searchOpen && <DemoSearchOverlay onClose={() => setSearchOpen(false)} />}
     </>
   );
 }
 
-/* ── Demo Search Overlay ─────────────────────────────────────────── */
+const DEMO_SUGGESTIONS = ["beach", "birthday party", "campfire", "dogs"];
 
-function DemoSearchOverlay({ onClose }: { onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+function DemoSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [debounced, setDebounced] = useState("");
 
-  useEffect(() => { dialogRef.current?.showModal(); setTimeout(() => inputRef.current?.focus(), 50); }, []);
-  useEffect(() => { const t = setTimeout(() => setDebounced(query.trim()), 300); return () => clearTimeout(t); }, [query]);
+  const changeOpen = useCallback((next: boolean) => {
+    setOpen(next);
+    if (!next) setQuery("");
+  }, []);
 
-  const tryClose = () => {
-    if (query.trim()) {
-      setQuery("");
-    }
-    onClose();
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (inputRef.current) inputRef.current.focus();
+        else setOpen(true);
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, []);
+
+  const selectSuggestion = (suggestion: string) => {
+    setQuery(suggestion);
+    inputRef.current?.focus({ preventScroll: true });
   };
 
-  const results = debounced.length > 2 ? searchDemoPhotos(debounced) : null;
+  const term = query.trim();
+  const live = term.length > 2;
+  const results = live ? searchDemoPhotos(term) : null;
+  const resultsHref = `/demo/search?${new URLSearchParams({ q: term })}`;
 
   return (
-    <dialog ref={dialogRef} className="so"
-      onClose={tryClose}
-      onClick={(e) => { if (e.target === dialogRef.current) tryClose(); }}>
-      <div className="so-search">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--mist)"
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search people, places, or things..."
+    <SearchPopoverFrame
+      open={open}
+      onOpenChange={changeOpen}
+      className="kx-search-anchor-demo"
+      triggerClassName="nb-icon-btn"
+      triggerLabel="Search photos"
+      trigger={<SearchIcon size={18} />}
+    >
+      <div className="kx-search-popover-head">
+        <SearchIcon size={20} />
+        <input ref={inputRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search people, places, or things…"
+          aria-label="Search demo photos"
           onKeyDown={(e) => {
-            if (e.key === "Escape") tryClose();
-            if (e.key === "Enter" && debounced.length > 2) {
-              onClose();
-              router.push(`/demo/search?q=${encodeURIComponent(debounced)}`);
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && live) {
+              changeOpen(false);
+              router.push(resultsHref);
             }
           }} />
-        {query && (
-          <button className="so-clear" onClick={() => setQuery("")} aria-label="Clear">&times;</button>
-        )}
-        <kbd className="so-kbd">esc</kbd>
+        {query && <ClearSearchButton onClear={() => selectSuggestion("")} />}
       </div>
 
-      <div className="so-body">
-        {debounced.length <= 2 && (
-          <p className="so-hint">
-            Try &ldquo;beach&rdquo;, &ldquo;birthday party&rdquo;, or &ldquo;mountains&rdquo;
-          </p>
-        )}
+      <div className="kx-search-popover-body">
+        {!live && <SearchSuggestions suggestions={DEMO_SUGGESTIONS} onSelect={selectSuggestion} />}
         {results && results.photos.length > 0 && (
           <>
             <div className="so-grid">
@@ -253,16 +242,16 @@ function DemoSearchOverlay({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
-            <Link href={`/demo/search?q=${encodeURIComponent(debounced)}`} onClick={onClose}
+            <Link href={resultsHref} onClick={() => changeOpen(false)}
               className="so-viewall">
               See all results &rarr;
             </Link>
           </>
         )}
-        {debounced.length > 2 && (!results || results.photos.length === 0) && (
-          <p className="so-hint">Nothing found for &ldquo;{debounced}&rdquo;</p>
+        {live && (!results || results.photos.length === 0) && (
+          <p className="kx-status" role="status">Nothing found for &ldquo;{term}&rdquo;.</p>
         )}
       </div>
-    </dialog>
+    </SearchPopoverFrame>
   );
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { dateParam, replaceFilterParams } from "@/lib/filter-url";
 import { VirtualPhotoRows } from "./virtual-photo-rows";
-import { ChevronDownIcon, NavIcon, SearchIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
+import { KxSearchPopover } from "./search-popover";
+import { ChevronDownIcon, NavIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
 
 import { Fragment, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -404,12 +405,7 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
           {seasonal && <Link href={seasonalEventsURL(seasonal.holiday)} className="kx-connection-help">← Seasonal</Link>}
           <h1 className="kx-title">{seasonal ? `${HOLIDAYS[seasonal.holiday]} ${seasonal.year}` : albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : professionalOnly ? "Professional Photos" : "Library"}</h1>
         </div>
-        {mainLibrary && (
-          <Link href="/search?focus=1" className="kx-library-search">
-            <SearchIcon size={20} />
-            Search your library
-          </Link>
-        )}
+        {mainLibrary && <KxSearchPopover library />}
         <div className="kx-pagehead-pills">
           <button className="kx-button" onClick={() => setSelecting(!selecting)} aria-pressed={selecting}>
             {selecting ? "Cancel" : "Select"}
