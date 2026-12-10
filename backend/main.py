@@ -4352,6 +4352,16 @@ class BirthdayRequest(BaseModel):
     birthday: BirthdayDate | None
 
 
+class BirthStoryRangeRequest(BaseModel):
+    start_date: date
+    end_date: date
+
+
+class BirthStoryPhotosRequest(BaseModel):
+    photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    action: Literal["add", "remove"]
+
+
 @app.get("/ugreen/people/{album_id}")
 def get_ugreen_person_profile(album_id: uuid.UUID, user=Depends(get_current_user)):
     from ugreen_people import person_profile
@@ -4377,6 +4387,61 @@ def update_ugreen_person_birthday(album_id: uuid.UUID, body: BirthdayRequest, ad
     if profile is None:
         raise HTTPException(404, "Named person not found")
     return profile
+
+
+@app.get("/ugreen/people/{album_id}/birth-story")
+def get_ugreen_birth_story(album_id: uuid.UUID, user=Depends(get_current_user)):
+    from birth_stories import get_story
+
+    story = get_story(db_query, str(album_id))
+    if story is None or (story["start_date"] is None and user["role"] != "admin"):
+        raise HTTPException(404, "Birth story not found")
+    return story
+
+
+@app.put("/ugreen/people/{album_id}/birth-story")
+def save_ugreen_birth_story(album_id: uuid.UUID, body: BirthStoryRangeRequest, admin=Depends(require_admin)):
+    from birth_stories import save_story
+
+    if body.start_date > body.end_date:
+        raise HTTPException(422, "The story end date must be on or after the start date")
+    story = save_story(db_query, str(album_id), body.start_date, body.end_date)
+    if story is None:
+        raise HTTPException(404, "A named person with a full birthday is needed to start a birth story")
+    return story
+
+
+@app.get("/ugreen/people/{album_id}/birth-story/photos")
+def get_ugreen_birth_story_photos(
+    album_id: uuid.UUID, response: Response, cursor: str | None = None,
+    limit: int = Query(48, ge=1, le=96), user=Depends(get_current_user),
+):
+    from library_api import gallery
+    from r2_thumbnails import attach_published_urls
+
+    page = gallery(
+        db_query, "oldest", limit, cursor=cursor, birth_story_person=str(album_id),
+        thumbnail_bucket=os.environ.get("KINDRED_R2_BUCKET"),
+    )
+    attach_published_urls(page["photos"])
+    response.headers["Cache-Control"] = "private, no-store"
+    return page
+
+
+@app.put("/ugreen/people/{album_id}/birth-story/photos")
+def edit_ugreen_birth_story_photos(
+    album_id: uuid.UUID, body: BirthStoryPhotosRequest, admin=Depends(require_admin),
+):
+    from birth_stories import add_photos, remove_photos
+
+    photo_ids = list(dict.fromkeys(map(str, body.photo_ids)))
+    edit = add_photos if body.action == "add" else remove_photos
+    result = edit(db_query, str(album_id), photo_ids)
+    if not result["found"]:
+        raise HTTPException(404, "Birth story not found")
+    if body.action == "add" and result["available"] != len(photo_ids):
+        raise HTTPException(409, "Some selected photos are no longer in the library")
+    return {"changed": result["changed"]}
 
 
 @app.get("/ugreen/people/{album_id}/photos")

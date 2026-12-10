@@ -44,6 +44,7 @@ def supports_route(route):
     if route.path.startswith("/auth/") or route.path in {
         "/photos/{photo_id}/favorite", "/library/junk-settings", "/photos/{photo_id}/keep-in-library",
         "/ugreen/people/{album_id}/photos/{photo_id}/mismatch", "/ugreen/people/{album_id}/birthday",
+        "/ugreen/people/{album_id}/birth-story", "/ugreen/people/{album_id}/birth-story/photos",
     }:
         return True
     return route.path in CATALOG_ROUTES and route.methods <= READ_ONLY

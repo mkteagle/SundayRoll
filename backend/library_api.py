@@ -153,7 +153,8 @@ def is_favorite(query, photo_id, user_id):
 
 def gallery(query, sort, limit, media="all", cursor=None,
             date_from=None, date_to=None, min_duration=None, favorited_by=None, album_id=None,
-            junk="all", viewer_id=None, thumbnail_bucket=None, professional=False, seasonal=None):
+            junk="all", viewer_id=None, thumbnail_bucket=None, professional=False, seasonal=None,
+            birth_story_person=None):
     """One page of the catalog, ordered by `sort` and filtered by `media`.
 
     Pages by keyset rather than OFFSET: the cursor carries the last row's sort
@@ -176,6 +177,14 @@ def gallery(query, sort, limit, media="all", cursor=None,
     if album_id:
         kind_sql += " AND EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = %s)"
         params.append(album_id)
+
+    if birth_story_person:
+        kind_sql += """ AND EXISTS (
+            SELECT 1 FROM person_birth_story_photos story JOIN ugreen_people_albums person
+                ON person.album_id = story.person_id
+            WHERE story.photo_id = p.id AND story.person_id = %s
+        )"""
+        params.append(birth_story_person)
 
     if professional:
         kind_sql += f" AND {PROFESSIONAL_PHOTO}"
