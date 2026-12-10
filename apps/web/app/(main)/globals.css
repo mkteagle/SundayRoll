@@ -9293,7 +9293,7 @@ button.kx-avatar { cursor: pointer; }
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.2;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
   animation: kx-fade .12s ease both;
 }
@@ -11229,6 +11229,11 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
 
 .kx-locations.has-map {
   grid-template-columns: minmax(0, 1.4fr) minmax(300px, .8fr);
+}
+
+.kx-places-list {
+  max-height: 520px;
+  overflow-y: auto;
 }
 
 .kx-mappane {

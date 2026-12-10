@@ -160,7 +160,7 @@ function NavRow({
   const ref = useRef<HTMLAnchorElement | null>(null);
 
   const reveal = useCallback(() => {
-    if (collapsed && ref.current) onShowTip(label, ref.current);
+    if (collapsed && ref.current && window.matchMedia("(width > 640px)").matches) onShowTip(label, ref.current);
   }, [collapsed, label, onShowTip]);
 
   // Focus only counts when the browser would have drawn a ring for it, so a
@@ -198,11 +198,13 @@ function NavRow({
   );
 }
 
-function PeopleShortcuts({ open, collapsed, enabled, onNavigate }: {
+function PeopleShortcuts({ open, collapsed, enabled, onNavigate, onShowTip, onHideTip }: {
   open: boolean;
   collapsed: boolean;
   enabled: boolean;
   onNavigate: () => void;
+  onShowTip: (label: string, el: HTMLElement) => void;
+  onHideTip: () => void;
 }) {
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -216,20 +218,34 @@ function PeopleShortcuts({ open, collapsed, enabled, onNavigate }: {
   const { data } = useSidebarPeople(enabled && visible);
   if (!visible || !data?.albums.length) return null;
 
+  const tipHandlers = (label: string) => ({
+    "aria-label": label,
+    onPointerEnter: (event: React.PointerEvent<HTMLAnchorElement>) => {
+      if (event.pointerType !== "touch") onShowTip(label, event.currentTarget);
+    },
+    onPointerLeave: onHideTip,
+    onFocus: (event: React.FocusEvent<HTMLAnchorElement>) => {
+      if (event.currentTarget.matches(":focus-visible")) onShowTip(label, event.currentTarget);
+    },
+    onBlur: onHideTip,
+    onClick: () => {
+      onHideTip();
+      onNavigate();
+    },
+  });
+
   return (
     <nav className="kx-sidebar-people" aria-label="People shortcuts">
       <span className="kx-sidebar-people-heading" aria-hidden="true">People</span>
       <div className="kx-sidebar-avatars">
         {data.albums.slice(0, 4).map(person => (
           <Link key={person.album_id} href={`/people?person=${encodeURIComponent(person.album_id)}`}
-            prefetch={false} onClick={onNavigate} className="kx-sidebar-avatar"
-            aria-label={person.display_name ?? "Person"} title={person.display_name ?? undefined}>
+            prefetch={false} className="kx-sidebar-avatar" {...tipHandlers(person.display_name ?? "Person")}>
             <span aria-hidden="true">{person.display_name?.trim().slice(0, 1).toLocaleUpperCase() ?? "?"}</span>
             {person.cover_photo_id && <OptimizedPhoto photoId={person.cover_photo_id} video={person.cover_media_kind === "video"} />}
           </Link>
         ))}
-        <Link href="/people" prefetch={false} onClick={onNavigate} className="kx-sidebar-avatar"
-          aria-label="Show all people" title="Show all people">
+        <Link href="/people" prefetch={false} className="kx-sidebar-avatar" {...tipHandlers("Show all people")}>
           <span aria-hidden="true">…</span>
         </Link>
       </div>
@@ -271,9 +287,9 @@ export function KxSidebar({ user, open, closeButtonRef, onClose }: {
   // Measured off the row itself rather than assumed from the 64px rail, so the
   // tooltip stays put if the rail's metrics ever change.
   const showTip = useCallback((label: string, el: HTMLElement) => {
-    if (!window.matchMedia("(width > 640px)").matches) return;
     const rect = el.getBoundingClientRect();
-    setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 });
+    const left = Math.min(rect.right + 10, window.innerWidth - 96);
+    setTip({ label, top: rect.top + rect.height / 2, left });
   }, []);
 
   // Expanding the rail (or opening the drawer) has to take the tooltip with it.
@@ -288,7 +304,10 @@ export function KxSidebar({ user, open, closeButtonRef, onClose }: {
       role={open ? "dialog" : "complementary"}
       aria-modal={open || undefined}
       aria-label={open ? "Navigation" : undefined}
-      onKeyDown={open ? keepFocusInDrawer : undefined}
+      onKeyDown={event => {
+        if (event.key === "Escape") hideTip();
+        if (open) keepFocusInDrawer(event);
+      }}
     >
       {!railCollapsed && <SidebarResizeHandle />}
       <div className="kx-brandbar">
@@ -315,7 +334,8 @@ export function KxSidebar({ user, open, closeButtonRef, onClose }: {
             />
           ))}
         </nav>
-        <PeopleShortcuts open={open} collapsed={railCollapsed} enabled={Boolean(user)} onNavigate={onClose} />
+        <PeopleShortcuts open={open} collapsed={railCollapsed} enabled={Boolean(user)} onNavigate={onClose}
+          onShowTip={showTip} onHideTip={hideTip} />
       </div>
       <div className="kx-sidebar-account">
         <div className="kx-account-row"><KxUserMenu user={user} placement="sidebar" />
@@ -330,7 +350,7 @@ export function KxSidebar({ user, open, closeButtonRef, onClose }: {
           overflow cannot clip it, and `aria-hidden` because the row it names
           already carries that name as its own `aria-label`. */}
       {tip && (
-        <div className="kx-navtip" style={{ top: tip.top, left: tip.left }} aria-hidden="true">
+        <div className="kx-navtip" style={{ top: tip.top, left: tip.left, maxWidth: `min(240px, calc(100vw - ${tip.left + 8}px))` }} aria-hidden="true">
           {tip.label}
         </div>
       )}

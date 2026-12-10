@@ -22,6 +22,17 @@ class PasskeyAuthTests(TestCase):
         with self.assertRaises(HTTPException):
             passkey_auth.relying_party(legacy, "https://api.sunday.example", (current,))
 
+    def test_old_passkey_id_can_only_be_requested_from_the_new_host(self):
+        legacy = "https://www.kindredphotos.app"
+        current = "https://sundayroll.app"
+        self.assertEqual(
+            passkey_auth.relying_party(legacy, current, (current,), legacy=True),
+            (current, "www.kindredphotos.app"),
+        )
+        for origin in (legacy, "https://other.example"):
+            with self.assertRaises(HTTPException):
+                passkey_auth.relying_party(legacy, origin, (current,), legacy=True)
+
     def test_registration_challenge_is_consumed_with_origin_and_user(self):
         query = Mock(return_value=[{"challenge": memoryview(b"fixture")}])
         origin = "https://kindred.example"

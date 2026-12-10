@@ -31,7 +31,7 @@ import bcrypt
 import psycopg2
 from psycopg2.extras import RealDictCursor, execute_values
 from pgvector.psycopg2 import register_vector
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from db_migrations import apply_migrations
 from library_junk import JunkMode
 from storage import LocalStorageProvider
@@ -926,7 +926,10 @@ class PasskeyRequest(BaseModel):
 
 @app.post("/auth/passkeys/{action}")
 def passkeys(
-    action: Literal["list", "register-options", "register-verify", "login-options", "login-verify", "remove"],
+    action: Literal[
+        "list", "register-options", "register-verify", "login-options", "login-verify",
+        "login-legacy-options", "login-legacy-verify", "remove",
+    ],
     body: PasskeyRequest,
     request: FastAPIRequest,
     user=Depends(get_current_user),
@@ -937,6 +940,7 @@ def passkeys(
         os.environ.get("AUTH_ORIGIN") or PUBLIC_WEB_URL,
         request.headers.get("X-Kindred-Origin"),
         os.environ.get("PASSKEY_EXTRA_ORIGINS", "").split(","),
+        legacy=action.startswith("login-legacy-"),
     )
     user_id = user.get("user_id")
     if action.startswith("login-"):
@@ -944,7 +948,7 @@ def passkeys(
             request.headers.get("X-API-Key", "").encode(), API_KEY.encode(),
         ):
             raise HTTPException(403, "Use Kindred's web sign-in to continue.")
-        if action == "login-options":
+        if action.endswith("-options"):
             return passkey_auth.authentication_options(db_query, origin, rp_id)
         return passkey_auth.authenticate(
             db_query, get_db, create_confirmed_session, origin, rp_id, body.challenge_id, body.credential,
@@ -7014,8 +7018,33 @@ def get_local_photo(photo_id: str, variant: str = "original", user=Depends(get_c
 
 
 @app.get("/locations")
-def get_locations():
-    """Return photos grouped by location_name from photo_metadata."""
+def get_locations(
+    limit: int | None = Query(None, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    place: str | None = Query(None, max_length=150),
+    date_from: date | None = Query(None),
+    date_to: date | None = Query(None),
+    user=Depends(get_current_user),
+):
+    """List named places or approximate catalog GPS areas."""
+    from location_catalog import browse
+
+    if not date_from and not date_to and not (place or "").startswith("gps:"):
+        legacy = _legacy_locations()
+        if legacy["locations"]:
+            if place is not None:
+                matches = [item for item in legacy["locations"] if item["name"] == place]
+                return {"locations": matches, "next_offset": None}
+            if limit is None:
+                return legacy
+            locations = legacy["locations"]
+            next_offset = offset + limit if offset + limit < len(locations) else None
+            return {"locations": locations[offset:offset + limit], "next_offset": next_offset}
+    return browse(db_query, limit or 24, offset, place, date_from, date_to, user.get("user_id"))
+
+
+def _legacy_locations():
+    """Keep named locations from existing indexes available to older clients."""
     cached = get_cached("locations", ttl_seconds=3600)
     if cached:
         return cached

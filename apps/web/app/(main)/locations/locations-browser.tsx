@@ -5,68 +5,104 @@ import { OptimizedPhoto } from "@/components/optimized-photo";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { replaceFilterParams } from "@/lib/filter-url";
-import { useQuery } from "@tanstack/react-query";
+import { dateParam, replaceFilterParams } from "@/lib/filter-url";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import type { LocationGroup, LocationsResponse } from "@/types";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonRows } from "@/components/kx/states";
 import { tileSpan } from "@/components/kx/photos";
-import { photoThumb } from "@/lib/photo-url";
+import { ScrollLoad } from "@/components/kx/scroll-load";
 
 // Leaflet touches window on import, so it stays out of the server render.
 const LocationMap = dynamic(() => import("./map"), { ssr: false });
 
 export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
   const { openLightbox } = useLightbox();
-  const active = useSearchParams().get("place");
+  const filters = useSearchParams();
+  const active = filters.get("place");
+  const from = dateParam(filters.get("date_from"));
+  const to = dateParam(filters.get("date_to"));
   const setActive = (place: string | null) => replaceFilterParams({ place });
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const { data, error, isPending, refetch } = useQuery<LocationsResponse>({
-    queryKey: ["kx-locations"],
-    queryFn: async () => {
-      const response = await fetch(`${BACKEND}/locations`);
-      if (!response.ok) throw new Error("Your places could not be loaded.");
-      return response.json();
-    },
+  async function queryLocations(page: number, signal: AbortSignal, selection?: string): Promise<LocationsResponse> {
+    const params = new URLSearchParams({ limit: selection ? "48" : "24", offset: String(page) });
+    if (selection) params.set("place", selection);
+    if (from) params.set("date_from", from);
+    if (to) params.set("date_to", to);
+    const response = await fetch(`${BACKEND}/locations?${params}`, { signal });
+    if (!response.ok) throw new Error("Your places could not be loaded.");
+    return response.json();
+  }
+
+  const { data, error, isPending, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    useInfiniteQuery({
+      queryKey: ["kx-locations", from, to],
+      queryFn: ({ pageParam, signal }) => queryLocations(pageParam, signal),
+      initialPageParam: 0,
+      getNextPageParam: page => page.next_offset ?? undefined,
+      staleTime: 5 * 60 * 1000,
+    });
+
+  const places = useMemo<LocationGroup[]>(() => data?.pages.flatMap(page => page.locations) ?? [], [data]);
+  const selectedArea = useInfiniteQuery({
+    queryKey: ["kx-location-photos", active, from, to],
+    queryFn: ({ pageParam, signal }) => queryLocations(pageParam, signal, active ?? undefined),
+    initialPageParam: 0,
+    getNextPageParam: page => page.next_offset ?? undefined,
+    enabled: active !== null && (active.startsWith("gps:") || (Boolean(data) && !places.some(place => place.name === active))),
     staleTime: 5 * 60 * 1000,
   });
 
-  const places = useMemo<LocationGroup[]>(
-    () => (data?.locations ?? []).slice().sort((a, b) => b.count - a.count),
-    [data],
-  );
-
-  const mapped = useMemo(
-    () => cartoKey ? places.filter((place) => Number.isFinite(place.lat) && Number.isFinite(place.lng)) : [],
-    [cartoKey, places],
-  );
+  const current = active
+    ? selectedArea.data?.pages[0]?.locations[0] ?? places.find(place => (place.id ?? place.name) === active)
+    : undefined;
+  const currentPhotos = useMemo(() => {
+    if (selectedArea.data) return selectedArea.data.pages.flatMap(page => page.locations.flatMap(place => place.photos));
+    return current?.id ? [] : current?.photos ?? [];
+  }, [current, selectedArea.data]);
+  const mapped = useMemo(() => {
+    if (!cartoKey) return [];
+    const visible = places.filter(place => Number.isFinite(place.lat) && Number.isFinite(place.lng));
+    if (current && Number.isFinite(current.lat) && Number.isFinite(current.lng) &&
+        !visible.some(place => (place.id ?? place.name) === active)) return [...visible, current];
+    return visible;
+  }, [active, cartoKey, current, places]);
   const showMap = cartoKey !== null && mapped.length > 0;
-
-  const current = active ? places.find((place) => place.name === active) ?? null : null;
 
   const lightboxPhotos = useMemo<LightboxPhoto[]>(
     () =>
-      (current?.photos ?? []).map((photo) => ({
+      currentPhotos.map((photo) => ({
         photo_id: photo.photo_id,
         thumb_url: photo.thumb_url,
         flickr_url: photo.flickr_url,
         photo_title: photo.photo_title,
+        media_kind: photo.media_kind,
+        duration_seconds: photo.duration_seconds,
+        date_taken: photo.date_taken,
       })),
-    [current],
+    [currentPhotos],
   );
 
   return (
     <main className="kx-page">
       <h1 className="kx-title">Locations</h1>
+      <div className="kx-date-filter" role="group" aria-label="Location dates">
+        <label>From<input className="kx-input" type="date" value={from} max={to || undefined}
+          onChange={event => replaceFilterParams({ date_from: event.target.value })} /></label>
+        <label>To<input className="kx-input" type="date" value={to} min={from || undefined}
+          onChange={event => replaceFilterParams({ date_to: event.target.value })} /></label>
+        {(from || to) && <button className="kx-button"
+          onClick={() => replaceFilterParams({ date_from: null, date_to: null })}>Show all dates</button>}
+      </div>
 
       {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}
       {!error && isPending && <KxSkeletonRows count={6} height={64} />}
       {!error && !isPending && places.length === 0 && (
         <KxEmpty
-          title="Nothing here yet."
-          body="Places come from the GPS a camera writes into each photo. Once the library carries that, they appear here."
+          title={from || to ? "No locations match these dates." : "Nothing here yet."}
+          body="Locations come from the GPS data saved with your photos and videos."
         />
       )}
 
@@ -83,39 +119,41 @@ export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
             </section>
           )}
 
-          <div className="kx-card">
+          <div className="kx-card kx-places-list">
             <div className="kx-cardhead">
-              <h2>Places</h2>
-              <span className="kx-mono">{fmt.format(places.length)}</span>
+              <h2>{data?.pages[0]?.grouping === "gps" ? "GPS areas" : "Places"}</h2>
             </div>
-            {places.map((place) => (
-              <button
-                key={place.name}
-                className={`kx-placerow ${active === place.name ? "is-active" : ""}`.trim()}
-                onMouseEnter={() => setHovered(place.name)}
-                onMouseLeave={() => setHovered(null)}
-                onFocus={() => setHovered(place.name)}
-                onBlur={() => setHovered(null)}
-                onClick={() => setActive(active === place.name ? null : place.name)}
-                aria-pressed={active === place.name}
-              >
-                {place.photos[0]?.thumb_url && (
-                  <img src={photoThumb(place.photos[0])} alt="" loading="lazy" />
-                )}
-                <span className="kx-placerow-body">
-                  <strong>{place.name}</strong>
-                  <span className="kx-cardmeta">
-                    {Number.isFinite(place.lat) && Number.isFinite(place.lng)
-                      ? `${place.lat.toFixed(2)}, ${place.lng.toFixed(2)}`
-                      : "No coordinates"}
-                  </span>
-                </span>
-                <span className="kx-cardmeta tail">{fmt.format(place.count)}</span>
-              </button>
-            ))}
+            {places.map(place => {
+              const key = place.id ?? place.name;
+              const cover = place.photos[0];
+              return (
+                <button
+                  key={key}
+                  className={`kx-placerow${active === key ? " is-active" : ""}`}
+                  onMouseEnter={() => setHovered(key)}
+                  onMouseLeave={() => setHovered(null)}
+                  onFocus={() => setHovered(key)}
+                  onBlur={() => setHovered(null)}
+                  onClick={() => setActive(active === key ? null : key)}
+                  aria-pressed={active === key}
+                >
+                  {cover && <OptimizedPhoto photoId={cover.photo_id} />}
+                  <span className="kx-placerow-body"><strong>{place.name}</strong></span>
+                  <span className="kx-cardmeta tail">{fmt.format(place.count)}</span>
+                </button>
+              );
+            })}
+            {hasNextPage && !isFetchingNextPage && <ScrollLoad onReach={() => void fetchNextPage()} />}
           </div>
         </div>
       )}
+
+      {active && selectedArea.isFetching && !currentPhotos.length && <p role="status">Opening photos…</p>}
+      {active && selectedArea.error && <KxErrorBanner detail={selectedArea.error.message} onRetry={() => void selectedArea.refetch()} />}
+      {active && selectedArea.isSuccess && !current && <KxEmpty
+        title="No photos match this location."
+        body="Choose another area or clear the date filter."
+      />}
 
       {current && (
         <>
@@ -124,24 +162,26 @@ export function LocationsBrowser({ cartoKey }: { cartoKey: string | null }) {
               {current.name}
             </span>
             <span className="kx-cardmeta" style={{ alignSelf: "center" }}>
-              {fmt.format(current.count)} {current.count === 1 ? "photo" : "photos"}
+              {fmt.format(current.count)} {current.count === 1 ? "item" : "items"}
             </span>
             <button className="kx-chip" style={{ marginLeft: "auto" }} onClick={() => setActive(null)}>
               Clear
             </button>
           </div>
           <div className="kx-daygrid">
-            {current.photos.map((photo, index) => (
+            {currentPhotos.map((photo, index) => (
               <button
                 key={photo.photo_id}
                 className={`kx-tile ${tileSpan(index)}`.trim()}
                 aria-label={photo.photo_title || "Open photo"}
                 onClick={() => openLightbox(photo.photo_id, lightboxPhotos)}
               >
-                <OptimizedPhoto photoId={photo.photo_id} />
+                <OptimizedPhoto photoId={photo.photo_id} video={photo.media_kind === "video"} />
               </button>
             ))}
           </div>
+          {selectedArea.hasNextPage && !selectedArea.isFetchingNextPage &&
+            <ScrollLoad onReach={() => void selectedArea.fetchNextPage()} />}
         </>
       )}
     </main>

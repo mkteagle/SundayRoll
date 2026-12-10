@@ -30,6 +30,7 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/demo/") ||
     pathname === "/login" ||
     pathname === "/pair" ||
+    pathname === "/.well-known/webauthn" ||
     pathname.startsWith("/join") ||
     pathname.startsWith("/reset") ||
     pathname === "/privacy" ||

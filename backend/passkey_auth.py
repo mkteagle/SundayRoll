@@ -9,12 +9,16 @@ from fastapi import HTTPException
 from psycopg2.extras import RealDictCursor
 
 
-def relying_party(configured_url, request_origin, extra_origins=()):
+def relying_party(configured_url, request_origin, extra_origins=(), legacy=False):
     for address in (configured_url, *extra_origins):
         url = urlsplit(address.strip())
         origin = f"{url.scheme}://{url.netloc}"
         secure = url.scheme == "https" or (url.scheme == "http" and url.hostname == "localhost")
         if secure and url.hostname and request_origin == origin:
+            if legacy:
+                if origin != "https://sundayroll.app":
+                    break
+                return origin, "www.kindredphotos.app"
             return origin, url.hostname
     raise HTTPException(400, "Passkeys are available on the configured Sunday Roll sign-in address.")
 
@@ -57,7 +61,7 @@ def registration_options(query, origin, rp_id, user):
     user_id = str(user["user_id"])
     known = list_passkeys(query, user_id, rp_id)
     options = generate_registration_options(
-        rp_id=rp_id, rp_name="Kindred", user_id=UUID(user_id).bytes,
+        rp_id=rp_id, rp_name="Sunday Roll", user_id=UUID(user_id).bytes,
         user_name=user["username"], user_display_name=user.get("display_name") or user["username"],
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,

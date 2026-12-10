@@ -13,6 +13,26 @@ export function usePasskeySupport() {
   return supported;
 }
 
+export function useLegacyPasskeySupport(supported: boolean) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!supported || window.location.origin !== "https://sundayroll.app") return;
+    let active = true;
+    const capability = PublicKeyCredential.getClientCapabilities?.();
+    if (capability) {
+      void capability.then(result => {
+        if (active) setVisible(result.relatedOrigins !== false);
+      }).catch(() => {
+        if (active) setVisible(true);
+      });
+    } else {
+      setVisible(true);
+    }
+    return () => { active = false; };
+  }, [supported]);
+  return visible;
+}
+
 export async function passkeyRequest<T>(action: string, body: object = {}): Promise<T> {
   const response = await fetch(`/api/auth/passkeys/${action}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -22,13 +42,14 @@ export async function passkeyRequest<T>(action: string, body: object = {}): Prom
   return data;
 }
 
-export async function signInWithPasskey() {
-  const { options } = await passkeyRequest<{ options: PublicKeyCredentialRequestOptionsJSON }>("login-options");
+export async function signInWithPasskey(legacy = false) {
+  const method = legacy ? "login-legacy" : "login";
+  const { options } = await passkeyRequest<{ options: PublicKeyCredentialRequestOptionsJSON }>(`${method}-options`);
   const credential = await navigator.credentials.get({
     publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
   });
   if (!(credential instanceof PublicKeyCredential)) throw new Error("No passkey was selected.");
-  await passkeyRequest("login-verify", { credential: credential.toJSON() });
+  await passkeyRequest(`${method}-verify`, { credential: credential.toJSON() });
 }
 
 export async function addPasskey() {

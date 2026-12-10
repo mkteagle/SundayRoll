@@ -71,7 +71,7 @@ function FlyToSelected({
 
   useEffect(() => {
     if (!selectedLocation) return;
-    const location = locations.find((l) => l.name === selectedLocation);
+    const location = locations.find((l) => (l.id ?? l.name) === selectedLocation);
     if (location) map.flyTo([location.lat, location.lng], 13, { duration: 0.8 });
   }, [selectedLocation, locations, map]);
 
@@ -117,17 +117,17 @@ export default function LocationMap({
       <FlyToSelected locations={locations} selectedLocation={selectedLocation} />
       {locations.map((location) => (
         <Marker
-          key={location.name}
+          key={location.id ?? location.name}
           title={location.name}
           position={[location.lat, location.lng]}
-          icon={pin(selectedLocation === location.name)}
-          eventHandlers={{ click: () => onSelect(location.name) }}
+          icon={pin(selectedLocation === (location.id ?? location.name))}
+          eventHandlers={{ click: () => onSelect(location.id ?? location.name) }}
         >
           <Popup>
             <div style={{ fontFamily: "inherit", minWidth: 140 }}>
               <strong style={{ fontSize: 14 }}>{location.name}</strong>
               <div style={{ color: "#666", fontSize: 12, marginTop: 2 }}>
-                {fmt.format(location.count)} photo{location.count !== 1 ? "s" : ""}
+                {fmt.format(location.count)} {location.count === 1 ? "item" : "items"}
               </div>
               {location.photos[0] && (
                 <img

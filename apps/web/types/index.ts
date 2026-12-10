@@ -139,6 +139,7 @@ export interface TimelineResponse {
 }
 
 export interface LocationGroup {
+  id?: string;
   name: string;
   count: number;
   lat: number;
@@ -148,11 +149,16 @@ export interface LocationGroup {
     thumb_url: string;
     flickr_url: string;
     photo_title: string;
+    date_taken?: string;
+    media_kind?: "photo" | "video";
+    duration_seconds?: number | null;
   }>;
 }
 
 export interface LocationsResponse {
   locations: LocationGroup[];
+  grouping?: "gps";
+  next_offset?: number | null;
 }
 
 export interface DuplicateGroup {

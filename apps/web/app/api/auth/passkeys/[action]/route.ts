@@ -4,7 +4,10 @@ import { encryptToken, getSessionFromRequest } from "@/lib/oauth";
 import { authOrigin } from "@/lib/social-auth";
 
 const PATH = "/api/auth/passkeys";
-const ACTIONS = new Set(["list", "register-options", "register-verify", "login-options", "login-verify", "remove"]);
+const ACTIONS = new Set([
+  "list", "register-options", "register-verify", "login-options", "login-verify",
+  "login-legacy-options", "login-legacy-verify", "remove",
+]);
 const COOKIE = { path: PATH, httpOnly: true, sameSite: "strict" as const };
 
 function json(data: unknown, status = 200) {
@@ -19,7 +22,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ action
   if (!process.env.API_KEY || !process.env.COOKIE_SECRET) return json({ detail: "Passkeys are unavailable on this server." }, 503);
 
   const login = action.startsWith("login-");
-  const cookie = login ? "kindred_passkey_login" : "kindred_passkey_register";
+  const legacy = action.startsWith("login-legacy-");
+  if (legacy && origin !== "https://sundayroll.app") return json({ detail: "Open sundayroll.app to use a Kindred passkey." }, 403);
+  const cookie = legacy ? "kindred_passkey_legacy_login" : login ? "kindred_passkey_login" : "kindred_passkey_register";
   const secure = origin.startsWith("https:");
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -60,7 +65,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ action
       if (response.status >= 500 || response.status === 404) return json({ detail: "Passkeys are unavailable on this server." }, 503);
       return json({ detail: typeof data.detail === "string" ? data.detail : "Kindred could not verify that passkey." }, response.status);
     }
-    if (action === "login-verify") {
+    if (login && verifying) {
       const user = data.user;
       const result = json({ ok: true });
       result.cookies.set("kindred_session", encryptToken({
