@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useUser } from "@/lib/use-user";
@@ -10,6 +10,80 @@ import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states"
 import { fetchUgreenPeople, useSidebarPeople, type UgreenPerson } from "@/components/kx/use-people";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { UgreenPhotoGallery, ugreenPhotoGalleryKey, type UgreenPhotoPage } from "@/components/ugreen-categories";
+
+type Birthday = { month: number; day: number };
+type PersonProfile = { display_name: string | null; birthday: Birthday | null };
+
+const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" });
+const birthdayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", timeZone: "UTC" });
+
+function PersonBirthday({ albumId, birthday, isAdmin }: { albumId: string; birthday: Birthday | null; isAdmin: boolean }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [month, setMonth] = useState(0);
+  const [day, setDay] = useState(0);
+  const daysInMonth = month ? new Date(Date.UTC(2000, month, 0)).getUTCDate() : 31;
+  const update = useMutation({
+    mutationFn: async (nextBirthday: Birthday | null): Promise<PersonProfile> => {
+      const response = await fetch(`${BACKEND}/ugreen/people/${albumId}/birthday`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ birthday: nextBirthday }),
+      });
+      if (!response.ok) throw new Error("The birthday could not be saved. Try again.");
+      return response.json();
+    },
+    onSuccess: (profile) => {
+      queryClient.setQueryData(["ugreen-person-profile", albumId], profile);
+      setEditing(false);
+    },
+  });
+
+  if (editing && isAdmin) return (
+    <form onSubmit={event => {
+      event.preventDefault();
+      if (month && day) update.mutate({ month, day });
+    }}>
+      <fieldset className="kx-people-birthday-editor" disabled={update.isPending}>
+        <legend>Birthday</legend>
+        <label>Month
+          <select value={month} onChange={event => {
+            const next = Number(event.target.value);
+            setMonth(next);
+            if (next && day > new Date(Date.UTC(2000, next, 0)).getUTCDate()) setDay(0);
+          }}>
+            <option value={0}>Choose month</option>
+            {Array.from({ length: 12 }, (_, index) =>
+              <option key={index} value={index + 1}>{monthFormat.format(Date.UTC(2000, index, 1))}</option>)}
+          </select>
+        </label>
+        <label>Day
+          <select value={day} onChange={event => setDay(Number(event.target.value))}>
+            <option value={0}>Choose day</option>
+            {Array.from({ length: daysInMonth }, (_, index) =>
+              <option key={index} value={index + 1}>{index + 1}</option>)}
+          </select>
+        </label>
+        <button className="kx-button" type="submit" disabled={!month || !day}>
+          {update.isPending ? "Saving…" : "Save birthday"}
+        </button>
+        {birthday && <button className="kx-chip" type="button" onClick={() => update.mutate(null)}>Clear birthday</button>}
+        <button className="kx-chip" type="button" onClick={() => setEditing(false)}>Cancel</button>
+      </fieldset>
+      {update.error && <p className="kx-cardmeta" role="alert">{update.error.message}</p>}
+    </form>
+  );
+
+  return <div className="kx-people-birthday">
+    {birthday && <span>Birthday: {birthdayFormat.format(Date.UTC(2000, birthday.month - 1, birthday.day))}</span>}
+    {isAdmin && <button className="kx-chip" type="button" onClick={() => {
+      update.reset();
+      setMonth(birthday?.month ?? 0);
+      setDay(birthday?.day ?? 0);
+      setEditing(true);
+    }}>{birthday ? "Edit birthday" : "Add birthday"}</button>}
+  </div>;
+}
 
 function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: string; display_name: null; photo_count: null }; onBack: () => void }) {
   const { isAdmin } = useUser();
@@ -20,6 +94,15 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
   const endpoint = `/people/${album.album_id}/photos`;
   const removedEndpoint = `${endpoint}?removed=true`;
   const viewingRemoved = isAdmin && mode === "removed";
+  const profile = useQuery({
+    queryKey: ["ugreen-person-profile", album.album_id],
+    queryFn: async ({ signal }): Promise<PersonProfile> => {
+      const response = await fetch(`${BACKEND}/ugreen/people/${album.album_id}`, { signal });
+      if (!response.ok) throw new Error("Person details could not be loaded.");
+      return response.json();
+    },
+  });
+  const displayName = profile.data ? profile.data.display_name : album.display_name;
   const correction = useMutation({
     mutationFn: async ({ photoId, remove }: { photoId: string; remove: boolean }): Promise<{ changed: boolean }> => {
       const response = await fetch(`${BACKEND}/ugreen${endpoint}/${photoId}/mismatch`, {
@@ -56,7 +139,7 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
       </button>
       <div className="kx-people-album-heading">
         <div className="kx-pagehead-copy">
-          <h1 className="kx-title">{album.display_name || (album.photo_count === null ? "Person" : "Unnamed person")}</h1>
+          <h1 className="kx-title">{displayName || (profile.isPending && album.photo_count === null ? "Person" : "Unnamed person")}</h1>
           {count !== null && <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>}
         </div>
         {isAdmin && <div className="kx-people-album-actions" role="group" aria-label="Manage album matches">
@@ -66,6 +149,10 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
             onClick={() => setMode(viewingRemoved ? "browse" : "removed")}>Removed photos</button>
         </div>}
       </div>
+      {profile.data && displayName?.trim() && (isAdmin || profile.data.birthday) && (
+        <PersonBirthday albumId={album.album_id} birthday={profile.data.birthday} isAdmin={isAdmin} />
+      )}
+      {profile.isError && <KxErrorBanner detail={profile.error.message} onRetry={() => void profile.refetch()} />}
     </header>
     {lastRemoved && !viewingRemoved && <div className="kx-chiprow" role="status">
       <span>Photo removed from this album.</span>

@@ -4342,6 +4342,42 @@ def list_ugreen_people(
     return list_people(db_query, name_state, q.strip(), limit, offset)
 
 
+class BirthdayDate(BaseModel):
+    month: int = Field(ge=1, le=12, strict=True)
+    day: int = Field(ge=1, le=31, strict=True)
+
+
+class BirthdayRequest(BaseModel):
+    birthday: BirthdayDate | None
+
+
+@app.get("/ugreen/people/{album_id}")
+def get_ugreen_person_profile(album_id: uuid.UUID, user=Depends(get_current_user)):
+    from ugreen_people import person_profile
+
+    profile = person_profile(db_query, str(album_id))
+    if profile is None:
+        raise HTTPException(404, "Person not found")
+    return profile
+
+
+@app.put("/ugreen/people/{album_id}/birthday")
+def update_ugreen_person_birthday(album_id: uuid.UUID, body: BirthdayRequest, admin=Depends(require_admin)):
+    from ugreen_people import set_person_birthday
+
+    month = day = None
+    if body.birthday is not None:
+        month, day = body.birthday.month, body.birthday.day
+        try:
+            date(2000, month, day)
+        except ValueError as exc:
+            raise HTTPException(422, "Choose a valid birthday") from exc
+    profile = set_person_birthday(db_query, str(album_id), month, day)
+    if profile is None:
+        raise HTTPException(404, "Named person not found")
+    return profile
+
+
 @app.get("/ugreen/people/{album_id}/photos")
 def get_ugreen_people_photos(
     album_id: uuid.UUID,

@@ -16,13 +16,14 @@ export function isThumbnailRequest(path: string, query: URLSearchParams) {
     : ["s", "q", "t", "m", "n", "z"].includes(query.get("size") || "");
 }
 
-const CATALOG_READ = /^(?:health|app-config|stats|locations|albums(?:\/[^/]+(?:\/concert)?)?|favorites(?:\/count)?|library\/(?:photos|years|counts|day-labels|junk-settings|seasonal)|photos\/[^/]+\/(?:metadata|detections)|clusters\/(?:named|[^/]+\/summary)|ugreen\/(?:categories(?:\/photos)?|people(?:\/[^/]+\/photos)?|together))$/;
+const CATALOG_READ = /^(?:health|app-config|stats|locations|albums(?:\/[^/]+(?:\/concert)?)?|favorites(?:\/count)?|library\/(?:photos|years|counts|day-labels|junk-settings|seasonal)|photos\/[^/]+\/(?:metadata|detections)|clusters\/(?:named|[^/]+\/summary)|ugreen\/(?:categories(?:\/photos)?|people(?:\/[^/]+(?:\/photos)?)?|together))$/;
 
 export function catalogRequest(method: string, path: string, query: URLSearchParams) {
   if (path.startsWith("auth/")) return true;
   if (method === "GET" && /^users\/me\/avatar\/(?:google|sources)$/.test(path)) return true;
   if (/^photos\/[^/]+\/favorite$/.test(path) && ["PUT", "DELETE"].includes(method)) return true;
   if (/^ugreen\/people\/[^/]+\/photos\/[^/]+\/mismatch$/.test(path) && ["PUT", "DELETE"].includes(method)) return true;
+  if (method === "PUT" && /^ugreen\/people\/[^/]+\/birthday$/.test(path)) return true;
   if (path === "library/junk-settings" && method === "PATCH") return true;
   if (method === "PUT" && /^photos\/[^/]+\/keep-in-library$/.test(path)) return true;
   if (method !== "GET") return false;

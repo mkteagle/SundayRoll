@@ -57,6 +57,29 @@ def people_photos(query, album_id, cursor, limit, removed=False, *, media=None):
     """, params, cursor, limit)
 
 
+def person_profile(query, album_id):
+    rows = query("""
+        SELECT display_name, CASE WHEN birthday_month IS NOT NULL
+            THEN json_build_object('month', birthday_month, 'day', birthday_day)
+            END AS birthday
+        FROM ugreen_people_albums
+        WHERE album_id = %s
+    """, (album_id,))
+    return rows[0] if rows else None
+
+
+def set_person_birthday(query, album_id, month, day):
+    rows = query("""
+        UPDATE ugreen_people_albums
+        SET birthday_month = %s, birthday_day = %s
+        WHERE album_id = %s AND btrim(display_name) <> ''
+        RETURNING display_name, CASE WHEN birthday_month IS NOT NULL
+            THEN json_build_object('month', birthday_month, 'day', birthday_day)
+            END AS birthday
+    """, (month, day, album_id))
+    return rows[0] if rows else None
+
+
 def people_together(query, album_ids, cursor, limit):
     # Start from the smallest album so the other albums are checked by their primary keys.
     return matched_photo_page(query, f"""
