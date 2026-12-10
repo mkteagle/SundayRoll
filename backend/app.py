@@ -19,7 +19,8 @@ CATALOG_ROUTES = {
     "/photos/{photo_id}/metadata", "/photos/{photo_id}/detections",
     "/photos/{photo_id}/image", "/photos/{photo_id}/local",
     "/clusters/named", "/clusters/{category}/summary", "/search",
-    "/ugreen/categories", "/ugreen/categories/photos", "/ugreen/people", "/ugreen/people/{album_id}/photos",
+    "/ugreen/categories", "/ugreen/categories/photos", "/ugreen/people", "/ugreen/people/{album_id}",
+    "/ugreen/people/{album_id}/photos",
     "/ugreen/together",
 }
 READ_ONLY = {"GET", "HEAD"}
@@ -42,7 +43,7 @@ def supports_route(route):
         return False
     if route.path.startswith("/auth/") or route.path in {
         "/photos/{photo_id}/favorite", "/library/junk-settings", "/photos/{photo_id}/keep-in-library",
-        "/ugreen/people/{album_id}/photos/{photo_id}/mismatch",
+        "/ugreen/people/{album_id}/photos/{photo_id}/mismatch", "/ugreen/people/{album_id}/birthday",
     }:
         return True
     return route.path in CATALOG_ROUTES and route.methods <= READ_ONLY
