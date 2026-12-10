@@ -27,6 +27,7 @@ def progress(root='/app/data'):
         ('flickr_match', 'worker-status/flickr-match-status.json'),
         ('flickr_backup', 'worker-status/flickr-nas-backup-status.json'),
         ('flickr_recent_backup', 'worker-status/flickr-recent-backup-status.json'),
+        ('flickr_scoped_backup', 'worker-status/flickr-scoped-backup-status.json'),
     ):
         try:
             path = root / filename

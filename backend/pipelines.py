@@ -8,7 +8,7 @@ from library_progress import previews_finished
 
 
 PIPELINE_PRIORITY = (
-    'flickr_recent_backup', 'flickr_backup', 'flickr_match', 'discovery', 'previews', 'r2',
+    'flickr_scoped_backup', 'flickr_recent_backup', 'flickr_backup', 'flickr_match', 'discovery', 'previews', 'r2',
 )
 
 
@@ -110,6 +110,8 @@ def build(rows: dict, disk: dict | None = None, workers: dict | None = None) -> 
          'Privately mirrors eligible NAS originals to the household Flickr account'),
         ('flickr_recent_backup', 'flickr_recent_backup', 'New NAS files to Flickr', 0, None,
          'Privately backs up recent additions while older Flickr originals are matched'),
+        ('flickr_scoped_backup', 'flickr_scoped_backup', 'Selected NAS folders to Flickr', 0, None,
+         'Privately backs up selected folders while Flickr original matching runs separately'),
     ]
     result = []
     for key, worker_key, label, done, total, detail in specifications:
@@ -175,7 +177,7 @@ def build(rows: dict, disk: dict | None = None, workers: dict | None = None) -> 
             if done:
                 detail = (f"{worker.get('matched', 0):,} linked · {worker.get('unmatched', 0):,} without a match"
                           f" · {skipped + failed:,} need review")
-        if key in ('flickr_backup', 'flickr_recent_backup'):
+        if key in ('flickr_backup', 'flickr_recent_backup', 'flickr_scoped_backup'):
             done = worker.get('matched', 0)
             if done:
                 detail = f'{done:,} linked to Flickr · {skipped + failed:,} need review or retry'
