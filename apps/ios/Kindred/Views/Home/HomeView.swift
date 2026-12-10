@@ -301,6 +301,7 @@ struct CollectionTile: View {
     let title: String
     let photo: LibraryPhoto?
     var expanded = false
+    var subtitle: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: expanded ? 9 : 5) {
@@ -316,8 +317,14 @@ struct CollectionTile: View {
                 .font(.body(16, weight: .semibold, relativeTo: .body))
                 .foregroundStyle(KindredTheme.ink)
                 .lineLimit(2)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.kindredCaption)
+                    .foregroundStyle(KindredTheme.inkSecondary)
+            }
         }
         .accessibilityLabel(title)
+        .accessibilityValue(subtitle ?? "")
     }
 }
 

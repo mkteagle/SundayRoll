@@ -93,6 +93,8 @@ struct LibraryPhoto: Codable, Identifiable, Hashable, Sendable {
 struct LibraryPage: Codable, Sendable {
     let photos: [LibraryPhoto]
     let next_cursor: String?
+    var holiday: SeasonalHoliday? = nil
+    var seasonal_year: Int? = nil
 }
 
 /// A day's worth of photos, the unit the mosaic is grouped by.
@@ -276,6 +278,7 @@ struct Album: Codable, Identifiable, Hashable, Sendable {
         case performances = "Performances"
         case comedy = "Comedy Shows"
         case theater = "Plays & Musicals"
+        case seasonal = "Seasonal"
     }
 
     var eventSection: EventSection? {
@@ -296,6 +299,48 @@ struct Album: Codable, Identifiable, Hashable, Sendable {
 
     /// The path segment `/albums/{reference}/photos` accepts: id or slug.
     var reference: String? { id ?? slug }
+}
+
+enum SeasonalHoliday: String, CaseIterable, Codable, Identifiable, Sendable {
+    case christmas
+    case halloween
+    case newYears = "new-years"
+    case valentinesDay = "valentines-day"
+    case easter
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .christmas: "Christmas"
+        case .halloween: "Halloween"
+        case .newYears: "New Year’s"
+        case .valentinesDay: "Valentine’s Day"
+        case .easter: "Easter"
+        }
+    }
+}
+
+struct SeasonalCollection: Decodable, Identifiable, Sendable {
+    let year: Int
+    let count: Int
+    let cover_photo_id: String
+    let cover_media_kind: MediaKind?
+    let thumbnail_url: String?
+
+    var id: Int { year }
+
+    var coverPhoto: LibraryPhoto {
+        let isDemo = thumbnail_url?.hasPrefix("demo://") == true
+        return LibraryPhoto(photo_id: cover_photo_id, photo_title: nil, date_taken: nil,
+                            media_kind: cover_media_kind, duration_seconds: nil, flickr_url: nil,
+                            thumb_url: isDemo ? thumbnail_url : nil, thumbnail_url: isDemo ? nil : thumbnail_url)
+    }
+}
+
+struct SeasonalCollectionsResponse: Decodable, Sendable {
+    let holiday: SeasonalHoliday
+    let collections: [SeasonalCollection]
 }
 
 enum LibraryCategoryGroup: String, Sendable {

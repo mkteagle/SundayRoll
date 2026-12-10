@@ -158,6 +158,113 @@ struct LibraryCollectionsView<Header: View>: View {
     }
 }
 
+struct SeasonalCollectionsView<Header: View>: View {
+    @ViewBuilder var header: () -> Header
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @State private var holiday: SeasonalHoliday = .christmas
+    @State private var collections: [SeasonalHoliday: [SeasonalCollection]] = [:]
+    @State private var failed: Set<SeasonalHoliday> = []
+
+    private var expanded: Bool { KindredTabletLayout.isExpanded(widthClass) }
+    private var gutter: CGFloat { expanded ? KindredTabletLayout.gutter : KindredTheme.gutter }
+    private var grid: [GridItem] { [GridItem(.adaptive(minimum: expanded ? 190 : 144), spacing: 14)] }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                Text("Seasonal")
+                    .font(.display(34, weight: .bold, relativeTo: .largeTitle))
+                    .foregroundStyle(KindredTheme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, gutter)
+                header()
+                VStack(alignment: .leading, spacing: 16) {
+                    holidayPicker
+                    holidayAlbums
+                }
+                .padding(.horizontal, gutter)
+            }
+            .padding(.vertical, 8)
+        }
+        .task(id: holiday) {
+            let selected = holiday
+            if collections[selected] == nil { await load(selected) }
+        }
+        .refreshable { await load(holiday) }
+    }
+
+    private var holidayPicker: some View {
+        HStack {
+            Text("Holiday")
+                .font(.kindredLabel)
+                .foregroundStyle(KindredTheme.ink)
+                .accessibilityHidden(true)
+            Spacer()
+            Picker("Holiday", selection: $holiday) {
+                ForEach(SeasonalHoliday.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(KindredTheme.ink)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("library.seasonal.holiday")
+        }
+        .padding(.leading, 12)
+        .background(KindredTheme.sheet, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(KindredTheme.hairline).allowsHitTesting(false))
+    }
+
+    @ViewBuilder
+    private var holidayAlbums: some View {
+        if let albums = collections[holiday], !albums.isEmpty {
+            LazyVGrid(columns: grid, alignment: .leading, spacing: 14) {
+                ForEach(albums) { album in
+                    let title = "\(holiday.title) \(album.year)"
+                    NavigationLink {
+                        HomeGalleryView(title: title, source: .seasonal(holiday: holiday, year: album.year))
+                    } label: {
+                        CollectionTile(title: title, photo: album.coverPhoto, expanded: expanded,
+                                       subtitle: album.count == 1 ? "1 item" : "\(album.count.formatted()) items")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("library.seasonal.\(holiday.id).\(album.year)")
+                }
+            }
+            .id(holiday)
+        }
+
+        if failed.contains(holiday) {
+            ContentUnavailableView {
+                Label("Couldn’t load \(holiday.title) albums", systemImage: "photo")
+            } actions: {
+                Button("Try again") { Task { await load(holiday) } }
+            }
+        } else if collections[holiday] == nil {
+            ProgressView()
+                .accessibilityLabel("Loading holiday albums")
+                .frame(maxWidth: .infinity)
+                .padding(24)
+        } else if collections[holiday]?.isEmpty == true {
+            ContentUnavailableView("No \(holiday.title) albums yet", systemImage: "calendar")
+        }
+    }
+
+    private func load(_ selection: SeasonalHoliday) async {
+        failed.remove(selection)
+        do {
+            let demo = DemoDataProvider.shared
+            let result = demo.isActive
+                ? demo.seasonalCollections(holiday: selection)
+                : try await APIClient.shared.seasonalCollections(holiday: selection)
+            guard !Task.isCancelled else { return }
+            collections[selection] = result
+        } catch {
+            if !Task.isCancelled { failed.insert(selection) }
+        }
+    }
+}
+
 struct OtherLibraryEventsView: View {
     @State private var events: [LibraryEvent] = []
     @State private var count = 0

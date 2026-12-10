@@ -73,6 +73,7 @@ extension APIClient {
         minDuration: Double? = nil,
         albumID: String? = nil,
         professional: Bool = false,
+        seasonal: (holiday: SeasonalHoliday, year: Int)? = nil,
         sort: String = "newest",
         limit: Int = 60
     ) async throws -> LibraryPage {
@@ -87,10 +88,18 @@ extension APIClient {
         if let dateTo { items.append(URLQueryItem(name: "date_to", value: dateTo)) }
         if let albumID { items.append(URLQueryItem(name: "album_id", value: albumID)) }
         if professional { items.append(URLQueryItem(name: "professional", value: "true")) }
+        if let seasonal {
+            items.append(URLQueryItem(name: "holiday", value: seasonal.holiday.rawValue))
+            items.append(URLQueryItem(name: "seasonal_year", value: String(seasonal.year)))
+        }
         if let minDuration {
             items.append(URLQueryItem(name: "min_duration", value: String(minDuration)))
         }
-        return try await get(path("/library/photos", items))
+        let page: LibraryPage = try await get(path("/library/photos", items))
+        if let seasonal, page.holiday != seasonal.holiday || page.seasonal_year != seasonal.year {
+            throw APIError.invalidResponse
+        }
+        return page
     }
 
     func libraryCounts() async throws -> LibraryCounts {
@@ -216,6 +225,14 @@ extension APIClient {
     func albums() async throws -> [Album] {
         let response: AlbumsResponse = try await get("/albums")
         return response.albums
+    }
+
+    func seasonalCollections(holiday: SeasonalHoliday) async throws -> [SeasonalCollection] {
+        let response: SeasonalCollectionsResponse = try await get(
+            path("/library/seasonal", [URLQueryItem(name: "holiday", value: holiday.rawValue)])
+        )
+        guard response.holiday == holiday else { throw APIError.invalidResponse }
+        return response.collections
     }
 
     func professionalPhotoCount(albumID: String) async throws -> Int {

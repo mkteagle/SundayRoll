@@ -69,19 +69,11 @@ struct LibraryView: View {
                     case .animals:
                         ClusterGridView(category: .pets) { chipHeader }
                     case .events:
-                        if let eventSection {
-                            LibraryCollectionsView(kind: .events(eventSection)) {
-                                chipHeader
-                                Button {
-                                    self.eventSection = nil
-                                } label: {
-                                    Label("All event types", systemImage: "chevron.left")
-                                        .font(.kindredBody)
-                                        .frame(minHeight: 44)
-                                }
-                                .padding(.horizontal, gutter)
-                            }
-                            .id(eventSection)
+                        if eventSection == .seasonal {
+                            SeasonalCollectionsView { eventHeader }
+                        } else if let eventSection {
+                            LibraryCollectionsView(kind: .events(eventSection)) { eventHeader }
+                                .id(eventSection)
                         } else {
                             categoryBrowser(eventsOnly: true)
                         }
@@ -322,6 +314,19 @@ struct LibraryView: View {
 
     private var categoryColumns: [GridItem] {
         [GridItem(.adaptive(minimum: 145), spacing: 9)]
+    }
+
+    @ViewBuilder
+    private var eventHeader: some View {
+        chipHeader
+        Button {
+            eventSection = nil
+        } label: {
+            Label("All event types", systemImage: "chevron.left")
+                .font(.kindredBody)
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, gutter)
     }
 
     private func categoryBrowser(eventsOnly: Bool) -> some View {

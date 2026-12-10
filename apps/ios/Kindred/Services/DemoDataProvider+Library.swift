@@ -58,6 +58,27 @@ extension DemoDataProvider {
         return LibraryPage(photos: libraryPage(media: media).photos.filter { ids.contains($0.id) }, next_cursor: nil)
     }
 
+    func seasonalCollections(holiday: SeasonalHoliday) -> [SeasonalCollection] {
+        seasonalPhotosByYear(holiday: holiday).sorted { $0.key > $1.key }.compactMap { year, photos in
+            guard let cover = photos.first else { return nil }
+            return SeasonalCollection(year: year, count: photos.count, cover_photo_id: cover.id,
+                                      cover_media_kind: cover.media_kind, thumbnail_url: cover.thumb_url)
+        }
+    }
+
+    func seasonalPage(holiday: SeasonalHoliday, year: Int, media: MediaFilter) -> LibraryPage {
+        let photos = seasonalPhotosByYear(holiday: holiday, media: media)[year, default: []]
+        return LibraryPage(photos: photos, next_cursor: nil, holiday: holiday, seasonal_year: year)
+    }
+
+    private func seasonalPhotosByYear(holiday: SeasonalHoliday, media: MediaFilter = .all) -> [Int: [LibraryPhoto]] {
+        libraryPage(media: media).photos.reduce(into: [:]) { years, photo in
+            guard photo.photo_title?.localizedCaseInsensitiveContains(holiday.title) == true,
+                  let captured = photo.date_taken, let year = Int(captured.prefix(4)) else { return }
+            years[year, default: []].append(photo)
+        }
+    }
+
     func favoritesPage(media: MediaFilter = .all) -> LibraryPage {
         let choices = ["demo_tp05", "demo_tp06", "demo_tp02", "demo_tp07"]
         let photos = libraryPage(media: media).photos

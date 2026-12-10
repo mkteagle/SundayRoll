@@ -18,6 +18,7 @@ final class GalleryViewModel {
         case cluster(id: String, category: String)
         case album(id: String)
         case category(label: String)
+        case seasonal(holiday: SeasonalHoliday, year: Int)
         case collection([LibraryPhoto])
     }
 
@@ -141,6 +142,8 @@ final class GalleryViewModel {
                 return DemoDataProvider.shared.favoritesPage(media: media)
             case .album(let id):
                 return DemoDataProvider.shared.albumPage(id: id, media: media, professional: professional)
+            case .seasonal(let holiday, let year):
+                return DemoDataProvider.shared.seasonalPage(holiday: holiday, year: year, media: media)
             case .collection(let photos):
                 return LibraryPage(photos: photos, next_cursor: nil)
             default:
@@ -173,6 +176,8 @@ final class GalleryViewModel {
             return try await APIClient.shared.libraryCategoryPhotos(label: label, cursor: cursor)
         case .album(let id):
             return try await APIClient.shared.libraryPhotos(media: media, cursor: cursor, albumID: id, professional: professional)
+        case .seasonal(let holiday, let year):
+            return try await APIClient.shared.libraryPhotos(media: media, cursor: cursor, seasonal: (holiday, year))
         }
     }
 

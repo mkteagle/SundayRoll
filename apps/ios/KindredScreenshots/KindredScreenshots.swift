@@ -14,7 +14,7 @@ final class KindredScreenshots: XCTestCase {
         app = XCUIApplication()
         if !name.contains("testLibraryRetriesThenLoadsAfterRelaunch") && !name.contains("testHomeShowsFavoritesBeforeSlowAlbums")
             && !name.contains("testSearchPaginatesCaptureMonth") && !name.contains("testSelectionExportsOriginals")
-            && !name.contains("testAdminSettingsHandsOffToWeb") {
+            && !name.contains("testAdminSettingsHandsOffToWeb") && !name.contains("testSeasonalAlbumsUseTheSelectedHoliday") {
             app.launch()
         }
     }
@@ -88,6 +88,47 @@ final class KindredScreenshots: XCTestCase {
         XCTAssertTrue(app.navigationBars["Professional Photos"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo")).firstMatch
             .waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testSeasonalAlbumsUseTheSelectedHoliday() throws {
+        continueAfterFailure = false
+        let fixture = try LibraryFixture()
+        fixture.restoreLibrary()
+        try signIn(to: fixture)
+
+        let library = app.buttons["Library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 8))
+        library.tap()
+        let events = app.buttons["Events"]
+        XCTAssertTrue(events.waitForExistence(timeout: 5))
+        events.tap()
+        let seasonal = app.buttons["library.eventType.Seasonal"]
+        XCTAssertTrue(seasonal.waitForExistence(timeout: 5))
+        seasonal.tap()
+
+        let christmas = app.buttons["library.seasonal.christmas.2026"]
+        XCTAssertTrue(christmas.waitForExistence(timeout: 8))
+        let holidayPicker = app.descendants(matching: .any)["library.seasonal.holiday"].firstMatch
+        XCTAssertTrue(holidayPicker.isHittable)
+        holidayPicker.tap()
+        let halloween = app.buttons["Halloween"].firstMatch
+        XCTAssertTrue(halloween.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["New Year’s"].exists)
+        XCTAssertTrue(app.buttons["Valentine’s Day"].exists)
+        XCTAssertTrue(app.buttons["Easter"].exists)
+        halloween.tap()
+
+        let halloweenAlbum = app.buttons["library.seasonal.halloween.2026"]
+        XCTAssertTrue(halloweenAlbum.waitForExistence(timeout: 8))
+        XCTAssertFalse(christmas.exists)
+        halloweenAlbum.tap()
+        XCTAssertTrue(app.navigationBars["Halloween 2026"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["collection.photo.seasonal-first"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["collection.photo.seasonal-next"].waitForExistence(timeout: 8))
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(halloweenAlbum.waitForExistence(timeout: 5))
+        try signOutOfFixture()
     }
 
     @MainActor func testAdminSettingsHandsOffToWeb() throws {
@@ -994,6 +1035,7 @@ private final class LibraryFixture {
         let authenticated = headers.lowercased().contains("\r\nx-session-token: \(token.lowercased())")
         let avatarURL = target.hasPrefix("/users/fixture/avatar?")
         let mediaURL = avatarURL || target.hasPrefix("/photos/fixture-photo/image?")
+            || target.hasPrefix("/photos/seasonal-")
             || (exerciseDateSearch && target.hasPrefix("/photos/november-"))
             || (exerciseExport && target.hasPrefix("/photos/export-"))
         guard authenticated || (mediaURL && target.contains("session_token=\(token)")) else {
@@ -1027,6 +1069,18 @@ private final class LibraryFixture {
         if target == "/integrations/flickr" { return json(#"{"configured":true,"connected":true,"verified":false}"#) }
         if target == "/albums" {
             return json(#"{"albums":[{"id":"12345678-1234-1234-1234-123456789abc","name":"Fixture album","photo_count":1,"cover_photo_id":"fixture-photo","cover_media_kind":"photo"}]}"#)
+        }
+        let query = URLComponents(string: target)?.queryItems ?? []
+        if target.hasPrefix("/library/seasonal?"),
+           let holiday = query.first(where: { $0.name == "holiday" })?.value {
+            return json(#"{"holiday":"\#(holiday)","collections":[{"year":2026,"count":2,"cover_photo_id":"fixture-photo","cover_media_kind":"photo"}]}"#)
+        }
+        if target.hasPrefix("/library/photos?"), query.contains(URLQueryItem(name: "holiday", value: "halloween")),
+           query.contains(URLQueryItem(name: "seasonal_year", value: "2026")) {
+            if query.contains(URLQueryItem(name: "cursor", value: "more-halloween")) {
+                return json(#"{"holiday":"halloween","seasonal_year":2026,"photos":[{"photo_id":"seasonal-next","photo_title":"Earlier Halloween photo","media_kind":"photo"}],"next_cursor":null}"#)
+            }
+            return json(#"{"holiday":"halloween","seasonal_year":2026,"photos":[{"photo_id":"seasonal-first","photo_title":"Halloween photo","media_kind":"photo"}],"next_cursor":"more-halloween"}"#)
         }
         if exerciseExport, target.hasPrefix("/library/photos?") {
             return json(#"""
