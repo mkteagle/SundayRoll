@@ -241,6 +241,12 @@ class FfprobeTests(unittest.TestCase):
     def test_an_empty_container_yields_nothing_rather_than_raising(self):
         self.assertIsNone(capture_from_ffprobe({}, NOW).taken_at)
 
+    def test_video_duration_is_available_even_without_a_capture_date(self):
+        capture = capture_from_ffprobe({"format": {"duration": "73.5"}}, NOW)
+        self.assertEqual(capture.duration_seconds, 73.5)
+        self.assertIsNone(capture.taken_at)
+        self.assertIsNone(capture_from_ffprobe({"format": {"duration": "inf"}}, NOW).duration_seconds)
+
     def test_a_failing_ffprobe_is_recorded_not_raised(self):
         run = Mock(return_value=subprocess.CompletedProcess(
             args=[], returncode=1, stdout="", stderr="moov atom not found"))

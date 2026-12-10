@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
+import math
 import subprocess
 
 # Deliberately small: these are grid tiles, never the viewing experience.
@@ -30,7 +31,15 @@ class VideoPreviewError(RuntimeError):
     """ffmpeg or ffprobe could not read the source."""
 
 
-def probe_duration(source: Path, run=subprocess.run) -> float | None:
+def duration_from_ffprobe(payload: dict) -> float | None:
+    try:
+        duration = float(payload["format"]["duration"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return duration if math.isfinite(duration) and duration > 0 else None
+
+
+def probe_duration(source: Path, run=subprocess.run, *, timeout=FFMPEG_TIMEOUT) -> float | None:
     """Duration in seconds, or None when the container does not report one."""
     completed = run(
         [
@@ -38,15 +47,15 @@ def probe_duration(source: Path, run=subprocess.run) -> float | None:
             "-show_entries", "format=duration",
             "-of", "json", str(source),
         ],
-        capture_output=True, text=True, timeout=FFMPEG_TIMEOUT,
+        capture_output=True, text=True, timeout=timeout,
     )
     if completed.returncode != 0:
         raise VideoPreviewError(f"ffprobe failed: {(completed.stderr or '').strip()[:300]}")
     try:
-        duration = float(json.loads(completed.stdout)["format"]["duration"])
-    except (ValueError, KeyError, TypeError):
+        payload = json.loads(completed.stdout)
+    except (ValueError, TypeError):
         return None
-    return duration if duration > 0 else None
+    return duration_from_ffprobe(payload)
 
 
 def seek_for(duration: float | None) -> float:
