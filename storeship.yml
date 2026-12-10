@@ -5,11 +5,12 @@
 # Validate without publishing:
 #   storeship ship --config storeship.yml --platform ios --dry-run
 #
-# Refresh screenshots and publish the listing (no binary):
+# Capture screenshots and publish the metadata while the version is editable:
 #   storeship ship --config storeship.yml --platform ios --shoot
 #
-# Build and upload only after the release checklist passes:
-#   storeship ship --config storeship.yml --platform ios --build --tag 1.0.0
+# Build and upload a new binary independently of the listing:
+#   storeship build --config storeship.yml --platform ios --next-build
+#   storeship upload --config storeship.yml --platform ios --artifact <ipa-path>
 
 name: Sunday Roll
 repo: .
@@ -22,9 +23,8 @@ ios:
   configuration: Release
   project_path: apps/ios/Kindred.xcodeproj
   screenshot_test: KindredScreenshots/KindredScreenshots
-  # Kindred owns a richer, device-aware screenshot renderer. StoreShip invokes
-  # it for `ship --shoot`, then publishes the generated StoreShip-configured dirs.
-  screenshot_command: ["./tools/screenshot-pipeline.sh"]
+  # Capture and render the same display folders that StoreShip uploads.
+  screenshot_command: ["python3", "tools/render-store-gallery.py", "--capture"]
   devices: ["iPhone 17 Pro Max", "iPad Pro 13-inch (M5)"]
   metadata_dir: apps/ios/storeship/metadata/en-US
   screenshots:
@@ -76,11 +76,12 @@ ios:
       Services and regional availability
       Core functionality uses the household's own Kindred HTTPS server, PostgreSQL catalog, and storage such as a NAS. iOS PhotoKit is used after the user grants photo access. Flickr is optional for secondary backup. Google and Sign in with Apple are optional on installations configured for those sign-in methods. Face grouping and photo indexing run on the household's server. App features and sample content are the same across storefronts. The review media depict fictional examples, and ordinary households supply their own library content.
   what_to_test: >-
+    Open Library, then Events and Seasonal. Switch between holidays and open a
+    year album. Start a backup, check the batch progress, and verify that queued
+    items resume after reconnecting with the app open.
     Browse Library and open the photo viewer on iPad in portrait and landscape.
-    Check light and dark mode, search for photos by month, and open Backup & Sync
-    from Settings. Use Manage on the web to change your profile photo, then
-    return to the app and check that it updates. Try pairing from the sign-in screen.
-    The review account opens a sample library.
+    Check light and dark mode, search by month, and try pairing from the sign-in
+    screen. The review account opens a sample library.
 
 brand:
   paper: "#FBF4E7"

@@ -310,8 +310,20 @@ final class KindredScreenshots: XCTestCase {
         XCTAssertTrue(app.buttons["settings.manageOnWeb"].waitForExistence(timeout: 5))
         takeScreenshot(named: "06_device_settings")
 
+        app.buttons["Library"].tap()
+        let events = app.buttons["Events"]
+        XCTAssertTrue(events.waitForExistence(timeout: 5))
+        events.tap()
+        app.buttons["library.eventType.Seasonal"].tap()
+        let holiday = app.descendants(matching: .any)["library.seasonal.holiday"].firstMatch
+        XCTAssertTrue(holiday.waitForExistence(timeout: 5))
+        holiday.tap()
+        app.buttons["Easter"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["library.seasonal.easter.2026"].waitForExistence(timeout: 8))
+        takeScreenshot(named: "seasonal-albums")
+
         app.terminate()
-        app.launchArguments = ["--ui-test-fresh-session", "-hasSeenOnboarding", "YES", "-kindred_server_url", "https://api.kindredphotos.app"]
+        app.launchArguments = ["--ui-test-fresh-session", "-hasSeenOnboarding", "YES", "-kindred_server_url", "https://sundayroll.app"]
         app.launch()
         XCTAssertTrue(app.buttons["Scan a pairing code"].waitForExistence(timeout: 8))
         takeScreenshot(named: "09_login")

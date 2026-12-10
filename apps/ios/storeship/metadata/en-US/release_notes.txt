@@ -1,3 +1,5 @@
 • Meet Sunday Roll, the new name for Kindred Photos.
 • Library and album thumbnails load faster and stay cached as you scroll.
 • Browse events and professional photography from the library on iPhone and iPad.
+• Find Christmas, Halloween, New Year’s, Valentine’s Day, and Easter albums by year under Library → Events → Seasonal.
+• Follow progress for an entire iPhone backup, see when it’s waiting for Wi-Fi or an iCloud original, and resume queued backups when a connection returns while the app is open.

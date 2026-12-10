@@ -4,7 +4,7 @@ BROWSE YOUR LIBRARY
 Scroll through photos by date, open a photo full screen, and return to your favorites and albums. iPad shows more of your collection on a larger screen and supports both light and dark mode.
 
 FIND A PHOTO
-Search by subject or narrow results by month. Browse groups of people and pets, then open the photos you want to keep, share, or export.
+Search by subject or narrow results by month. Browse people and animals, or revisit holidays in Seasonal albums grouped by year. Open the photos you want to keep, share, or export.
 
 BACK UP TO YOUR SERVER
 Back up photos and videos from your devices. Resumable uploads pick up after interruptions. See what has reached your NAS and check your Flickr copy if your household uses Flickr.
