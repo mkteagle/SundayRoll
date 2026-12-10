@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kindlingsignal.kindred.R
+import com.kindlingsignal.kindred.data.model.LibraryCategory
 import com.kindlingsignal.kindred.ui.auth.AuthViewModel
 import com.kindlingsignal.kindred.ui.auth.JoinScreen
 import com.kindlingsignal.kindred.ui.auth.LoginScreen
@@ -58,6 +59,7 @@ import com.kindlingsignal.kindred.ui.components.UploadFab
 import com.kindlingsignal.kindred.ui.gallery.FavoritesScreen
 import com.kindlingsignal.kindred.ui.gallery.SharesScreen
 import com.kindlingsignal.kindred.ui.home.HomeScreen
+import com.kindlingsignal.kindred.ui.library.AnimalCategoriesScreen
 import com.kindlingsignal.kindred.ui.library.LibraryScreen
 import com.kindlingsignal.kindred.ui.people.PeopleScreen
 import com.kindlingsignal.kindred.ui.people.PersonDetailScreen
@@ -82,6 +84,7 @@ import kotlinx.coroutines.launch
  */
 private sealed interface Pushed {
     data class People(val category: String, val title: String) : Pushed
+    data class Animals(val category: LibraryCategory? = null) : Pushed
     data class Person(val category: String, val clusterId: String) : Pushed
     data class Review(val category: String) : Pushed
     data object Videos : Pushed
@@ -200,7 +203,7 @@ fun KindredNavigation() {
                 )
                 listOf(
                     "People" to { push(Pushed.People("people", "People")) },
-                    "Animals" to { push(Pushed.People("pets", "Animals")) },
+                    "Animals" to { push(Pushed.Animals()) },
                     "Videos" to { push(Pushed.Videos) },
                     "Favorites" to { push(Pushed.Favorites) },
                     "Shared links" to { push(Pushed.Shares) },
@@ -259,7 +262,7 @@ fun KindredNavigation() {
                         onSearch = { destination = KindredDestination.SEARCH },
                         onLeaveSearch = { destination = KindredDestination.HOME },
                         onOpenPeople = { push(Pushed.People("people", "People")) },
-                        onOpenAnimals = { push(Pushed.People("pets", "Animals")) },
+                        onOpenAnimals = { push(Pushed.Animals()) },
                         onOpenVideos = { push(Pushed.Videos) },
                         onOpenFavorites = { push(Pushed.Favorites) },
                         onOpenShares = { push(Pushed.Shares) },
@@ -413,6 +416,13 @@ private fun PushedScreen(
             onBack = onBack,
             onPersonClick = { cluster -> onPush(Pushed.Person(screen.category, cluster.id)) },
             onReview = { onPush(Pushed.Review(screen.category)) },
+        )
+
+        is Pushed.Animals -> AnimalCategoriesScreen(
+            category = screen.category,
+            onBack = onBack,
+            onCategoryClick = { onPush(Pushed.Animals(it)) },
+            onPhotoClick = { tiles, index -> onPush(Pushed.Viewer(tiles, index)) },
         )
 
         is Pushed.Person -> PersonDetailScreen(

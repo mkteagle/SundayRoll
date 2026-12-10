@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { redirect, useSearchParams } from "next/navigation";
 import { BACKEND, fmt, toBackendCategory } from "@/lib/constants";
 import type { ClusterDetail, ClusterSummary, ClustersSummaryResponse, Detection } from "@/types";
 import { MergeDialog } from "@/components/dialogs";
@@ -21,7 +21,6 @@ const PHOTO_TILES = 12;
 
 const SINGULAR: Record<string, string> = {
   people: "person",
-  animals: "animal",
   vehicles: "vehicle",
 };
 
@@ -36,7 +35,7 @@ export default function ReviewPage() {
   return (
     <main className="kx-page" style={{ maxWidth: 1080 }}>
       <Suspense fallback={<KxSkeletonCards count={4} minWidth={300} height={220} />}>
-        <ReviewScreen />
+        <ReviewCategory />
       </Suspense>
     </main>
   );
@@ -51,9 +50,15 @@ export default function ReviewPage() {
  * X not a person. The shortcuts stand down while a text field has focus, so
  * typing a name that contains an "s" does not skip the group.
  */
-function ReviewScreen() {
-  const searchParams = useSearchParams();
-  const category = searchParams.get("category") || "people";
+function ReviewCategory() {
+  const category = useSearchParams().get("category") || "people";
+  if (toBackendCategory(category) === "pets") {
+    redirect("/animals");
+  }
+  return <ReviewScreen category={category} />;
+}
+
+function ReviewScreen({ category }: { category: string }) {
   const backendCat = toBackendCategory(category);
   const singular = SINGULAR[category] ?? "person";
 

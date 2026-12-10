@@ -9,31 +9,38 @@ SCENES = {
     "聚会": "Party", "草原": "Grassland", "雪景": "Snow",
 }
 
+ANIMALS = {
+    "狗": "Dogs", "猫": "Cats", "兔": "Rabbits", "鸟": "Birds", "龟": "Turtles",
+    "刺猬": "Hedgehogs", "猪": "Pigs", "猴": "Monkeys", "虾": "Shrimp", "蛇": "Snakes",
+    "蜥蜴": "Lizards", "蟹": "Crabs", "貂": "Minks", "鱼": "Fish", "鼠": "Rodents",
+    "动物": "Animals", "宠物": "Pets",
+}
+
 OBJECTS = {
-    "二维码": "QR codes", "兔": "Rabbits", "公交车": "Buses", "出租车发票": "Taxi receipts",
-    "刺猬": "Hedgehogs", "单据": "Documents", "发票": "Invoices", "学生证": "Student IDs",
+    **ANIMALS,
+    "二维码": "QR codes", "公交车": "Buses", "出租车发票": "Taxi receipts",
+    "单据": "Documents", "发票": "Invoices", "学生证": "Student IDs",
     "小轿车": "Cars", "截图": "Screenshots", "打乒乓球": "Table tennis", "打排球": "Volleyball",
     "打棒球": "Baseball", "打橄榄球": "Football", "打篮球": "Basketball", "打网球": "Tennis",
     "打羽毛球": "Badminton", "打高尔夫球": "Golf", "护照": "Passports", "摩托车": "Motorcycles",
     "支票": "Checks", "收据": "Receipts", "文本": "Text", "条形码": "Barcodes",
     "汽车票": "Bus tickets", "游泳": "Swimming", "滑雪": "Skiing", "火车": "Trains",
-    "狗": "Dogs", "猪": "Pigs", "猫": "Cats", "猴": "Monkeys", "税单": "Tax forms",
-    "美食": "Food", "自拍": "Selfies", "自行车": "Bicycles", "虾": "Shrimp", "蛇": "Snakes",
-    "蜥蜴": "Lizards", "蟹": "Crabs", "貂": "Minks", "购物小票": "Shopping receipts",
-    "踢足球": "Soccer", "银行卡": "Bank cards", "飞机": "Airplanes", "驾驶证": "Driver’s licenses",
-    "鱼": "Fish", "鸟": "Birds", "鼠": "Rodents", "龟": "Turtles",
+    "税单": "Tax forms", "美食": "Food", "自拍": "Selfies", "自行车": "Bicycles",
+    "购物小票": "Shopping receipts", "踢足球": "Soccer", "银行卡": "Bank cards", "飞机": "Airplanes",
+    "驾驶证": "Driver’s licenses",
 }
 
 
 def list_categories(query, group):
+    names = {"animals": ANIMALS, "scenes": SCENES, "objects": OBJECTS}[group]
+    included_labels = ANIMALS if group == "animals" else SCENES
     rows = query("""
         SELECT source_label, count(*) AS photo_count, min(photo_id::text) AS cover_photo_id
         FROM ugreen_category_photos
         WHERE (source_label = ANY(%s)) = %s
         GROUP BY source_label
         ORDER BY photo_count DESC, source_label
-    """, (list(SCENES), group == "scenes"))
-    names = SCENES if group == "scenes" else OBJECTS
+    """, (list(included_labels), group != "objects"))
     return [dict(row, name=names.get(row["source_label"], row["source_label"])) for row in rows]
 
 

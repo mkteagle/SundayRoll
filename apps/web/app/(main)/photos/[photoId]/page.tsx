@@ -74,7 +74,6 @@ const CATEGORY_LABEL_BG: Record<string, string> = {
 
 const CATEGORY_OPTIONS = [
   { value: "people", label: "People" },
-  { value: "pets", label: "Animals" },
   { value: "vehicles", label: "Vehicles" },
 ];
 

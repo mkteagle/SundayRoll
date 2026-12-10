@@ -34,6 +34,15 @@ data class LibraryPage(
     @SerializedName("next_cursor") val nextCursor: String? = null,
 )
 
+data class LibraryCategory(
+    @SerializedName("source_label") val sourceLabel: String,
+    val name: String,
+    @SerializedName("photo_count") val photoCount: Int,
+    @SerializedName("cover_photo_id") val coverPhotoId: String,
+)
+
+data class LibraryCategoriesResponse(val categories: List<LibraryCategory> = emptyList())
+
 /** `/library/counts` — the whole-catalog totals behind the stat cards. */
 data class LibraryCounts(
     @SerializedName("total_files") val totalFiles: Int = 0,
