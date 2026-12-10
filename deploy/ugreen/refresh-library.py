@@ -14,6 +14,7 @@ def main():
     parser.add_argument('--runtime', type=Path, required=True)
     parser.add_argument('--library', type=Path, required=True)
     parser.add_argument('--flickr-since')
+    parser.add_argument('--flickr-registered-since')
     args = parser.parse_args()
 
     backend = Path(__file__).resolve().parents[2] / 'backend'
@@ -44,6 +45,8 @@ def main():
                    '--status', str(status / 'worker-status' / 'flickr-recent-backup-status.json'),
                    '--comparison', str(status / 'worker-status' / 'flickr-match-status.json'),
                    '--checkpoint', str(Path.home() / '.kindred-library' / 'flickr' / 'backup.sqlite')]
+        if args.flickr_registered_since:
+            options += ['--registered-since', args.flickr_registered_since]
     return subprocess.call([sys.executable, '-u', str(backend / script), *options], env=environment)
 
 

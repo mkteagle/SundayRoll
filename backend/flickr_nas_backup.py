@@ -39,17 +39,21 @@ def comparison_complete(path):
             and state.get("remote_total", 0) > 0 and state.get("completed") == state["remote_total"])
 
 
-def pending(query, cursor, limit, new_since=None):
-    # Keep the pre-comparison pass limited to files both added and modified
-    # after its cutoff. The historical archive still needs original matching.
+def pending(query, cursor, limit, new_since=None, registered_since=None):
+    # Keep the existing recent backlog scoped by file mtime. After a known
+    # catalog baseline, newly discovered files also qualify with preserved mtimes.
     if new_since is None:
         source = ""
         fresh = ""
         parameters = (cursor, limit)
     else:
         source = "JOIN nas_source_files source ON source.photo_id = n.photo_id"
-        fresh = "AND p.created_at >= %s AND source.mtime_ns >= %s AND n.provider_key LIKE 'library/%%'"
-        parameters = (cursor, new_since, int(new_since.timestamp()) * 1_000_000_000, limit)
+        fresh = """
+            AND n.provider_key LIKE 'library/%%' AND p.created_at >= %s
+            AND (source.mtime_ns >= %s OR p.created_at >= %s)
+        """
+        parameters = (cursor, new_since, int(new_since.timestamp()) * 1_000_000_000,
+                      registered_since, limit)
     return query(f"""
         SELECT n.photo_id::text, n.provider_key, n.byte_size, n.updated_at,
                p.media_kind, p.original_filename, p.title, p.description
@@ -131,7 +135,7 @@ async def copy_to_flickr(main, storage, creds, row, attempts):
     return "linked" if saved else "link_needs_review"
 
 
-async def back_up(main, args, checkpoint, cursor, counters, wait_for_indexing):
+async def back_up(main, args, checkpoint, cursor, counters, report, wait_for_indexing):
     connected = main.get_flickr_credentials()
     if not connected or not connected.get("verified"):
         raise RuntimeError("The household Flickr destination must be verified")
@@ -140,7 +144,7 @@ async def back_up(main, args, checkpoint, cursor, counters, wait_for_indexing):
     if (await main.flickr_api({"method": "flickr.test.login"}, connected))["user"]["id"] != owner:
         raise RuntimeError("The verified Flickr owner changed")
     storage = LocalStorageProvider(os.environ["PHOTO_STORAGE_ROOT"], os.environ["PHOTO_LIBRARY_ROOT"])
-    rows = pending(main.db_query, cursor, args.batch_size, args.new_since)
+    rows = pending(main.db_query, cursor, args.batch_size, args.new_since, args.registered_since)
     for row in rows:
         photo_id, stamp = row["photo_id"], row["updated_at"].isoformat()
         previous = checkpoint.execute("""
@@ -174,13 +178,15 @@ async def back_up(main, args, checkpoint, cursor, counters, wait_for_indexing):
             with checkpoint:
                 checkpoint.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?,?,?,?)",
                                    (*receipt, outcome, attempts, retry_after))
+            report("backing_up")
     return cursor if rows else None
 
 
 async def run(args):
     import main
 
-    priority = IndexingPriority(args.status.parent.parent)
+    # Recent copies use existing originals and do not need generated previews.
+    priority = IndexingPriority(args.status.parent.parent) if args.new_since is None else None
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with args.checkpoint.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -204,11 +210,10 @@ async def run(args):
                 ))
 
             async def wait_for_indexing():
-                if await priority.wait_async(lambda phase: report(phase, waiting=True)):
+                if priority and await priority.wait_async(lambda phase: report(phase, waiting=True)):
                     report("backing_up")
 
             while True:
-                await priority.wait_async(lambda phase: report(phase, waiting=True))
                 historical_ready = comparison_complete(args.comparison)
                 if args.new_since and historical_ready:
                     report('caught_up')
@@ -216,19 +221,27 @@ async def run(args):
                 ready = not args.apply or historical_ready or args.new_since is not None
                 phase = "backing_up" if ready else "waiting_for_flickr_match"
                 if ready:
+                    await wait_for_indexing()
                     report(phase)
-                    cursor = await back_up(main, args, checkpoint, cursor, counts, wait_for_indexing)
+                    cursor = await back_up(main, args, checkpoint, cursor, counts, report, wait_for_indexing)
                     if cursor is None:
                         phase = "caught_up"
                 report(phase)
-                if not args.watch:
+                if not args.watch and (args.new_since is None or cursor is None):
                     print(dict(counts), flush=True)
                     return
                 if cursor is None:
                     cursor = ZERO_UUID
-                    await asyncio.sleep(3600)
+                    await asyncio.sleep(300)
                 elif not ready:
                     await asyncio.sleep(60)
+
+
+def parse_cutoff(value):
+    cutoff = datetime.fromisoformat(value)
+    if cutoff.tzinfo is None:
+        raise argparse.ArgumentTypeError("Include a time zone in the cutoff")
+    return cutoff.astimezone(timezone.utc)
 
 
 if __name__ == "__main__":
@@ -240,9 +253,13 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint", type=Path, default=Path("/app/flickr-backup/backup.sqlite"))
     parser.add_argument("--status", type=Path, default=Path("/app/data") / STATUS_FILE)
     parser.add_argument("--comparison", type=Path, default=Path("/app/data") / MATCH_STATUS)
-    parser.add_argument("--new-since", type=lambda value: datetime.fromisoformat(value).astimezone(timezone.utc),
+    parser.add_argument("--new-since", type=parse_cutoff,
                         help="Back up newly registered NAS files after this ISO 8601 cutoff during original matching")
+    parser.add_argument("--registered-since", type=parse_cutoff,
+                        help="Include NAS originals first registered after this catalog baseline, regardless of file mtime")
     options = parser.parse_args()
+    if options.registered_since and (not options.new_since or options.registered_since < options.new_since):
+        parser.error("--registered-since requires --new-since and cannot precede it")
     if not 1 <= options.batch_size <= 128 or options.item_delay < 0:
         parser.error("Invalid batch size or item delay")
     asyncio.run(run(options))
