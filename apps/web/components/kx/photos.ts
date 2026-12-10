@@ -1,6 +1,7 @@
 import { photoImageUrl } from "@/lib/image-delivery";
 import type { JunkReason } from "@/lib/library-junk";
 import { BACKEND } from "@/lib/constants";
+import { dateParam } from "@/lib/filter-url";
 
 /** One row of `/library/photos`. */
 export interface LibraryPhoto {
@@ -49,21 +50,15 @@ const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
   day: "numeric",
   month: "long",
+  timeZone: "UTC",
 });
 const DAY_FORMAT_WITH_YEAR = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
   day: "numeric",
   month: "long",
   year: "numeric",
+  timeZone: "UTC",
 });
-
-function parseDate(value: string | null | undefined): Date | null {
-  // The API hands back "2026-06-14 21:48:00" as often as an ISO string, and
-  // null when it never recovered a capture date at all.
-  if (!value) return null;
-  const date = new Date(value.includes("T") ? value : value.replace(" ", "T"));
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 /**
  * Split an ordered photo list into day sections. The list is already sorted by
@@ -74,21 +69,20 @@ export function groupByDay(photos: LibraryPhoto[]): DaySection[] {
   const sections: DaySection[] = [];
 
   for (const photo of photos) {
-    const date = parseDate(photo.date_taken);
-    const key = date
-      ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-      : "undated";
+    // The catalog stores the photographer's calendar day in the ISO date prefix.
+    const day = dateParam(photo.date_taken?.slice(0, 10) ?? null);
+    const key = day || "undated";
     const last = sections[sections.length - 1];
     if (last && last.key === key) {
       last.photos.push(photo);
       continue;
     }
+    const year = day ? Number(day.slice(0, 4)) : 0;
+    const formatter = year === thisYear ? DAY_FORMAT : DAY_FORMAT_WITH_YEAR;
     sections.push({
       key,
-      label: date
-        ? (date.getFullYear() === thisYear ? DAY_FORMAT : DAY_FORMAT_WITH_YEAR).format(date)
-        : "Undated",
-      year: date ? date.getFullYear() : 0,
+      label: day ? formatter.format(new Date(day)) : "Undated",
+      year,
       photos: [photo],
     });
   }
