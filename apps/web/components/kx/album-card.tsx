@@ -49,7 +49,7 @@ export const eventCategories = {
 export type EventCategory = keyof typeof eventCategories;
 
 export function eventCategoryURL(category: string) {
-  return `/events?category=${encodeURIComponent(category)}`;
+  return `/albums/events?category=${encodeURIComponent(category)}`;
 }
 
 export function eventSection({ name, slug, concert }: Album) {

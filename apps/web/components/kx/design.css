@@ -1021,3 +1021,17 @@ body:has(.kx-shell) { overflow:hidden; }
     padding-inline-end: 12px;
   }
 }
+
+.kx-album-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px 18px;
+}
+.kx-album-navigation .kx-chip { display: inline-flex; align-items: center; }
+.kx-event-type-grid { max-width: 960px; }
+.kx-event-type-picker { display: none; }
+@media (width <= 640px) {
+  .kx-event-types { display: none; }
+  .kx-event-type-picker { display: inline-flex; align-items: center; }
+}

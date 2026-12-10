@@ -31,7 +31,7 @@ interface RailTip {
 }
 
 const CATEGORY_DESTINATIONS = [
-  "/events", "/gallery/professional", "/animals", "/vehicles", "/locations", "/colors", "/objects", "/landmarks",
+  "/gallery/professional", "/animals", "/vehicles", "/locations", "/colors", "/objects", "/landmarks",
   "/favorites", "/videos", "/timeline", "/shares", "/together", "/duplicates", "/activity",
 ];
 

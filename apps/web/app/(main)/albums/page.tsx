@@ -1,14 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { BACKEND, fmt } from "@/lib/constants";
 import { KxErrorBanner } from "@/components/kx/states";
 import { useKxUi } from "@/components/kx/ui-state";
-import { AlbumCard, albumsQuery, eventCategoryURL } from "@/components/kx/album-card";
+import { AlbumCard, albumsQuery, eventSection } from "@/components/kx/album-card";
 import { useUser } from "@/lib/use-user";
 import { ScrollLoad } from "@/components/kx/scroll-load";
+import { AlbumNavigation } from "@/components/kx/album-navigation";
 
 const ALBUM_BATCH_SIZE = 24;
 
@@ -32,7 +32,10 @@ export default function AlbumsPage() {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["kx-albums"] }),
   });
-  const albums = query.data?.albums.filter(album => album.name.toLocaleLowerCase().includes(filter.toLocaleLowerCase())) ?? [];
+  const search = filter.trim().toLocaleLowerCase();
+  const albums = query.data?.albums.filter(album =>
+    eventSection(album) === null && album.name.toLocaleLowerCase().includes(search),
+  ) ?? [];
   const imported = flickrImport.data;
   const skippedAlbums = imported?.skipped_small_albums ?? 0;
 
@@ -41,7 +44,6 @@ export default function AlbumsPage() {
       <div className="kx-pagehead">
         <h1 className="kx-title">Albums</h1>
         <div className="kx-pagehead-pills" style={{ marginLeft: "auto" }}>
-          <Link href={eventCategoryURL("concerts")} className="kx-button">Concerts</Link>
           {isAdmin && (
             <button className="kx-button" disabled={flickrImport.isPending} onClick={() => flickrImport.mutate()}>
               {flickrImport.isPending ? "Importing…" : "Import Flickr albums"}
@@ -50,6 +52,7 @@ export default function AlbumsPage() {
           <button className="kx-button primary" onClick={() => setUploadOpen(true)}>Add to an album</button>
         </div>
       </div>
+      <AlbumNavigation active="Albums" />
       {flickrImport.error && <KxErrorBanner detail={flickrImport.error.message} onRetry={() => flickrImport.mutate()} />}
       {imported && (
         <p role="status" className="kx-lede">
@@ -57,7 +60,7 @@ export default function AlbumsPage() {
             ? `Synced ${fmt.format(imported.albums)} Flickr albums with ${fmt.format(imported.matched_items)} matched items.`
             : skippedAlbums === 0 ? "No Flickr albums found." : null}
           {skippedAlbums > 0 && ` ${fmt.format(skippedAlbums)} Flickr ${skippedAlbums === 1 ? "album has" : "albums have"} fewer than two matched items.`}
-          {imported.unmatched_items > 0 && ` ${fmt.format(imported.unmatched_items)} album items have no match in Kindred.`}
+          {imported.unmatched_items > 0 && ` ${fmt.format(imported.unmatched_items)} album items have no match in your library.`}
         </p>
       )}
       <input className="kx-input" aria-label="Find an album" placeholder="Find an album…" value={filter}
