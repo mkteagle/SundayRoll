@@ -174,6 +174,19 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(item['phase'], 'retrying')
         self.assertFalse(item['complete'])
 
+    def test_scoped_flickr_backup_stays_visible_during_a_capacity_pause(self):
+        workers = {
+            'flickr_backup': dict(running=False, stale=False, phase='waiting_for_flickr_match'),
+            'flickr_scoped_backup': dict(running=False, stale=False, phase='waiting_for_capacity',
+                                         matched=120, waiting=True),
+        }
+        scoped, historical = build(self.rows(), workers=workers)
+        self.assertEqual(scoped['key'], 'flickr_scoped_backup')
+        self.assertEqual(scoped['done'], 120)
+        self.assertFalse(scoped['running'])
+        self.assertIn('NAS disk or memory pressure', scoped['detail'])
+        self.assertEqual(historical['phase'], 'waiting_for_flickr_match')
+
 
 if __name__ == "__main__":
     unittest.main()

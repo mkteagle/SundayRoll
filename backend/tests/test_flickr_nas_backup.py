@@ -49,6 +49,7 @@ class RecentFlickrBackupTests(unittest.IsolatedAsyncioTestCase):
             cutoff = datetime(2026, 12, 8, tzinfo=timezone.utc)
             args = argparse.Namespace(
                 apply=True, watch=False, new_since=cutoff, registered_since=cutoff,
+                before_matching=False, source_folder=[],
                 checkpoint=directory / 'backup.sqlite', status=directory / 'recent.json',
                 comparison=directory / 'incomplete-match.json',
             )
@@ -73,3 +74,18 @@ class RecentFlickrBackupTests(unittest.IsolatedAsyncioTestCase):
             return []
 
         self.assertEqual(pending(check_query, ZERO_UUID, 32, recent, baseline), [])
+
+    def test_folder_scope_can_exclude_the_exact_recent_selection(self):
+        cutoff = datetime(2026, 11, 19, tzinfo=timezone.utc)
+        baseline = datetime(2026, 12, 8, tzinfo=timezone.utc)
+
+        def check_query(sql, params):
+            self.assertIn("split_part(n.provider_key, '/', 2) = ANY(%s)", sql)
+            self.assertIn("NOT (n.provider_key LIKE 'library/%%'", sql)
+            self.assertIn('source.mtime_ns >= %s OR p.created_at >= %s', sql)
+            self.assertEqual(params, (ZERO_UUID, ['Camera'], cutoff, int(cutoff.timestamp()) * 1_000_000_000,
+                                      baseline, 32))
+            return []
+
+        self.assertEqual(pending(check_query, ZERO_UUID, 32, registered_since=baseline,
+                                 source_folders=['Camera'], exclude_recent_since=cutoff), [])

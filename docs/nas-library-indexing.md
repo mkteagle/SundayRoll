@@ -28,6 +28,10 @@ Failures remain visible in `nas_source_files.preview_error`. After fixing the un
 
 Back up PostgreSQL and persistent backend data. Thumbnails can be regenerated; identities, albums, labels, and account mappings depend on the database. Flickr remains an optional integration and does not make an unverified NAS pointer a backup.
 
+To back up selected top-level NAS folders, run `refresh-library.py flickr --flickr-source-folder "Folder name"` with the usual runtime and library arguments. Repeat `--flickr-source-folder` for additional folders. Use `--flickr-before-matching` to process only those folders while the full Flickr comparison is still running. Once matching completes, that early pass exits and the full backup can pick up the remaining files.
+
+If you also run the recent-files job, pass its `--flickr-since` timestamp as `--flickr-exclude-recent-since` on the folder job. Give both jobs the same `--flickr-registered-since` timestamp when using that option. This keeps their selections disjoint. The folder job has its own checkpoint and status. Uploads are private and use Flickr’s duplicate check.
+
 For social login, configure the web server's own Google/Apple credentials from `.env.example`, with exact callback URLs `/api/auth/google/callback` and `/api/auth/apple/callback`. Apple requires an HTTPS domain. Owner-approved verified identity mappings attach existing household accounts; matching an email alone does not grant arbitrary access to a household.
 
 An Apple sign-in can attach to an existing Google-linked account when Apple provides the same verified Gmail address and the account has no conflicting Apple connection. Apple relay addresses and third-party Google addresses can be linked explicitly in Settings → Integrations.

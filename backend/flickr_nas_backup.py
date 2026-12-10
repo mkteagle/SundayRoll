@@ -39,29 +39,29 @@ def comparison_complete(path):
             and state.get("remote_total", 0) > 0 and state.get("completed") == state["remote_total"])
 
 
-def pending(query, cursor, limit, new_since=None, registered_since=None):
-    # Keep the existing recent backlog scoped by file mtime. After a known
-    # catalog baseline, newly discovered files also qualify with preserved mtimes.
-    if new_since is None:
-        source = ""
-        fresh = ""
-        parameters = (cursor, limit)
-    else:
-        source = "JOIN nas_source_files source ON source.photo_id = n.photo_id"
-        fresh = """
-            AND n.provider_key LIKE 'library/%%' AND p.created_at >= %s
-            AND (source.mtime_ns >= %s OR p.created_at >= %s)
-        """
-        parameters = (cursor, new_since, int(new_since.timestamp()) * 1_000_000_000,
-                      registered_since, limit)
+def pending(query, cursor, limit, new_since=None, registered_since=None, *,
+            source_folders=(), exclude_recent_since=None):
+    conditions = []
+    parameters = [cursor]
+    if source_folders:
+        conditions.append("split_part(n.provider_key, '/', 1) = 'library' "
+                          "AND split_part(n.provider_key, '/', 2) = ANY(%s)")
+        parameters.append(list(source_folders))
+    cutoff = new_since or exclude_recent_since
+    if cutoff is not None:
+        recent = """n.provider_key LIKE 'library/%%' AND p.created_at >= %s
+            AND EXISTS (SELECT 1 FROM nas_source_files source WHERE source.photo_id = n.photo_id
+                        AND (source.mtime_ns >= %s OR p.created_at >= %s))"""
+        conditions.append(f"{'NOT ' if exclude_recent_since else ''}({recent})")
+        parameters.extend((cutoff, int(cutoff.timestamp()) * 1_000_000_000, registered_since))
+    scope = ''.join(f' AND ({condition})' for condition in conditions)
     return query(f"""
         SELECT n.photo_id::text, n.provider_key, n.byte_size, n.updated_at,
                p.media_kind, p.original_filename, p.title, p.description
         FROM photo_copies n JOIN photos p ON p.id=n.photo_id
-        {source}
         WHERE n.provider='nas' AND n.status='available' AND n.photo_id > %s
           AND n.provider_key IS NOT NULL AND n.byte_size > 0 AND p.legacy_photo_id IS NULL
-          {fresh}
+          {scope}
           AND NOT EXISTS (
               SELECT 1 FROM photo_copies remote
               WHERE remote.photo_id=n.photo_id AND remote.provider='flickr'
@@ -73,7 +73,7 @@ def pending(query, cursor, limit, new_since=None, registered_since=None):
                 AND job.status IN ('pending','running','retry')
           )
         ORDER BY n.photo_id LIMIT %s
-    """, parameters)
+    """, (*parameters, limit))
 
 
 def supported(row):
@@ -144,7 +144,8 @@ async def back_up(main, args, checkpoint, cursor, counters, report, wait_for_ind
     if (await main.flickr_api({"method": "flickr.test.login"}, connected))["user"]["id"] != owner:
         raise RuntimeError("The verified Flickr owner changed")
     storage = LocalStorageProvider(os.environ["PHOTO_STORAGE_ROOT"], os.environ["PHOTO_LIBRARY_ROOT"])
-    rows = pending(main.db_query, cursor, args.batch_size, args.new_since, args.registered_since)
+    rows = pending(main.db_query, cursor, args.batch_size, args.new_since, args.registered_since,
+                   source_folders=args.source_folder, exclude_recent_since=args.exclude_recent_since)
     for row in rows:
         photo_id, stamp = row["photo_id"], row["updated_at"].isoformat()
         previous = checkpoint.execute("""
@@ -186,7 +187,7 @@ async def run(args):
     import main
 
     # Recent copies use existing originals and do not need generated previews.
-    priority = IndexingPriority(args.status.parent.parent) if args.new_since is None else None
+    priority = IndexingPriority(args.status.parent.parent) if not (args.new_since or args.before_matching) else None
     args.checkpoint.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with args.checkpoint.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -215,10 +216,10 @@ async def run(args):
 
             while True:
                 historical_ready = comparison_complete(args.comparison)
-                if args.new_since and historical_ready:
+                if (args.new_since or args.before_matching) and historical_ready:
                     report('caught_up')
                     return
-                ready = not args.apply or historical_ready or args.new_since is not None
+                ready = not args.apply or historical_ready or args.new_since is not None or args.before_matching
                 phase = "backing_up" if ready else "waiting_for_flickr_match"
                 if ready:
                     await wait_for_indexing()
@@ -227,7 +228,7 @@ async def run(args):
                     if cursor is None:
                         phase = "caught_up"
                 report(phase)
-                if not args.watch and (args.new_since is None or cursor is None):
+                if not args.watch and (not ready or not (args.new_since or args.source_folder) or cursor is None):
                     print(dict(counts), flush=True)
                     return
                 if cursor is None:
@@ -253,13 +254,25 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint", type=Path, default=Path("/app/flickr-backup/backup.sqlite"))
     parser.add_argument("--status", type=Path, default=Path("/app/data") / STATUS_FILE)
     parser.add_argument("--comparison", type=Path, default=Path("/app/data") / MATCH_STATUS)
-    parser.add_argument("--new-since", type=parse_cutoff,
+    cutoff = parser.add_mutually_exclusive_group()
+    cutoff.add_argument("--new-since", type=parse_cutoff,
                         help="Back up newly registered NAS files after this ISO 8601 cutoff during original matching")
+    cutoff.add_argument("--exclude-recent-since", type=parse_cutoff,
+                        help="Leave originals selected by the complementary recent worker to that worker")
     parser.add_argument("--registered-since", type=parse_cutoff,
                         help="Include NAS originals first registered after this catalog baseline, regardless of file mtime")
+    parser.add_argument("--source-folder", action="append", default=[],
+                        help="Restrict the backup to this exact top-level NAS library folder. Repeat for more folders.")
+    parser.add_argument("--before-matching", action="store_true",
+                        help="Run the selected folders while the full Flickr comparison is in progress")
     options = parser.parse_args()
-    if options.registered_since and (not options.new_since or options.registered_since < options.new_since):
-        parser.error("--registered-since requires --new-since and cannot precede it")
+    recent_cutoff = options.new_since or options.exclude_recent_since
+    if options.registered_since and (not recent_cutoff or options.registered_since < recent_cutoff):
+        parser.error("--registered-since requires a recent cutoff and cannot precede it")
+    if any(folder in ("", ".", "..") or "/" in folder for folder in options.source_folder):
+        parser.error("--source-folder must name a top-level NAS library folder")
+    if (options.before_matching or options.exclude_recent_since) and not options.source_folder:
+        parser.error("--before-matching and --exclude-recent-since require --source-folder")
     if not 1 <= options.batch_size <= 128 or options.item_delay < 0:
         parser.error("Invalid batch size or item delay")
     asyncio.run(run(options))
