@@ -11,6 +11,9 @@ importers:
 
   .:
     dependencies:
+      '@apple/mapkit-loader':
+        specifier: ^1.0.0
+        version: 1.0.0
       '@tanstack/react-query':
         specifier: ^5.99.2
         version: 5.99.2(react@19.3.1)
@@ -75,6 +78,9 @@ importers:
       '@tailwindcss/vite':
         specifier: 4.2.4
         version: 4.2.4(vite@8.3.5(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.6.1)(terser@5.51.4)(tsx@4.23.15))
+      '@types/apple-mapkit':
+        specifier: 6.1.0
+        version: 6.1.0
       '@types/mdx':
         specifier: ^2.0.13
         version: 2.0.13
@@ -113,6 +119,9 @@ importers:
         version: 8.3.5(@types/node@22.19.17)(esbuild@0.28.0)(jiti@2.6.1)(terser@5.51.4)(tsx@4.23.15)
 
 packages:
+
+  '@apple/mapkit-loader@1.0.0':
+    resolution: {integrity: sha512-sorvAhnH6mIaR0p8uOqf5tTubxFqWxjEsBce+cSMwaf5rpReiu1hJWW865HbY9UcfWvftKYtxN45/j4FD7Q0UA==}
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -1309,6 +1318,9 @@ packages:
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
+
+  '@types/apple-mapkit@6.1.0':
+    resolution: {integrity: sha512-bxH+e2XuAyGiBvi29BChzoeg2T3aByDjIhh1p7C96jOhsMS6zIC953vgZE2mDmpCl7XqL/KGEThZL7Kz+8NO0g==}
 
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
@@ -3052,6 +3064,10 @@ packages:
 
 snapshots:
 
+  '@apple/mapkit-loader@1.0.0':
+    dependencies:
+      '@types/apple-mapkit': 6.1.0
+
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
       '@emnapi/wasi-threads': 2.2.0
@@ -4058,6 +4074,10 @@ snapshots:
     dependencies:
       tslib: 2.8.1
     optional: true
+
+  '@types/apple-mapkit@6.1.0':
+    dependencies:
+      '@types/geojson': 7946.0.16
 
   '@types/debug@4.1.13':
     dependencies:

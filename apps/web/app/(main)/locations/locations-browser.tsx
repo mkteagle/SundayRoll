@@ -3,7 +3,6 @@
 import { OptimizedPhoto } from "@/components/optimized-photo";
 
 import { useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { dateParam, replaceFilterParams } from "@/lib/filter-url";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -13,11 +12,8 @@ import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonRows } from "@/components/kx/states";
 import { tileSpan } from "@/components/kx/photos";
 import { ScrollLoad } from "@/components/kx/scroll-load";
-import type { MapProvider } from "./map";
+import { LocationMap, type MapProvider } from "./location-map";
 import { EventLocations } from "./event-locations";
-
-// Leaflet touches window on import, so it stays out of the server render.
-const LocationMap = dynamic(() => import("./map"), { ssr: false });
 
 export function LocationsBrowser({ mapProvider }: { mapProvider: MapProvider | null }) {
   const filters = useSearchParams();

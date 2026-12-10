@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { LocationGroup } from "@/types";
+import type { MapPlace, MapProps } from "./location-map";
 import { fmt } from "@/lib/constants";
 import { useTheme } from "@/components/kx/theme";
 import { photoThumb } from "@/lib/photo-url";
@@ -13,10 +13,6 @@ import { photoThumb } from "@/lib/photo-url";
  * Tiles follow the chrome. A near-black page with a bright street map on it
  * reads as two applications; the dark basemap is the one the design asks for.
  */
-const OSM_TILES = {
-  url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-};
 const TILES = {
   dark: {
     url: "https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png",
@@ -32,11 +28,6 @@ const TILES = {
 
 const ACCENT = "#bc711f";
 const GOLD = "#f6cb51";
-
-export type MapProvider = { kind: "carto"; key: string } | { kind: "osm" };
-
-export type MapPlace = Pick<LocationGroup, "id" | "name" | "lat" | "lng"> &
-  Partial<Pick<LocationGroup, "count" | "photos">> & { stacked?: number };
 
 function pin(active: boolean, stacked?: number): L.DivIcon {
   const size = active || stacked ? 29 : 23;
@@ -89,16 +80,10 @@ export default function LocationMap({
   selectedLocation,
   onSelect,
   renderPopup,
-}: {
-  provider: MapProvider;
-  locations: MapPlace[];
-  selectedLocation: string | null;
-  onSelect: (name: string) => void;
-  renderPopup?: (id: string) => ReactNode;
-}) {
+}: MapProps & { provider: { kind: "carto"; key: string } }) {
   const { theme } = useTheme();
-  const tiles = provider.kind === "osm" ? OSM_TILES : TILES[theme] ?? TILES.dark;
-  const tilesURL = provider.kind === "osm" ? tiles.url : `${tiles.url}?key=${encodeURIComponent(provider.key)}`;
+  const tiles = TILES[theme] ?? TILES.dark;
+  const tilesURL = `${tiles.url}?key=${encodeURIComponent(provider.key)}`;
 
   const center = useMemo<[number, number]>(
     () => [

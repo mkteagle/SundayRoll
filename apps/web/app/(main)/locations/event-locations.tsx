@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { albumDate, eventSection, newestAlbumFirst, type Album } from "@/components/kx/album-card";
@@ -11,9 +10,8 @@ import { OptimizedPhoto } from "@/components/optimized-photo";
 import { useLightbox } from "@/components/photo-lightbox";
 import { BACKEND, fmt } from "@/lib/constants";
 import { replaceFilterParams } from "@/lib/filter-url";
-import type { MapPlace, MapProvider } from "./map";
+import { LocationMap, type MapPlace, type MapProvider } from "./location-map";
 
-const LocationMap = dynamic(() => import("./map"), { ssr: false });
 const PAGE_SIZE = 12;
 const eventDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 

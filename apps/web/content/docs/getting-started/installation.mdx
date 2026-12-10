@@ -13,6 +13,10 @@ For an optional hosted web frontend, see [Vercel deployment](/docs/self-hosting/
 
 ## Enable the Locations map
 
-For household use, set `LOCATIONS_MAP_PROVIDER=osm` in the NAS Compose project's `.env` or the web project's Vercel environment. This uses [OpenStreetMap’s public basemap](https://operations.osmfoundation.org/policies/tiles/) without a key. For CARTO, leave `LOCATIONS_MAP_PROVIDER` unset and set `CARTO_BASEMAPS_KEY` to a [CARTO browser key](https://carto.com/basemaps/apikey/) restricted to your website. Recreate the web container or redeploy the Vercel project.
+1. [Create a MapKit JS token](https://developer.apple.com/documentation/mapkitjs/creating-a-maps-token) in Apple Developer. Choose the **MapKit JS** token type and restrict it to the domains that host your web app.
+2. Set `APPLE_MAPKIT_TOKEN` in the NAS Compose project's `.env` or the web project's Vercel environment. This is the token meant for the browser. Keep any Apple private key on the server.
+3. Recreate the web container or redeploy the Vercel project.
+
+Installations using CARTO can continue to set `CARTO_BASEMAPS_KEY`. When both providers are configured, Locations uses Apple Maps.
 
 Open **Categories → Locations** and select an event pin to see a photo preview and open its album. Pins are based on GPS saved with the event’s photos or videos. Switch to **Photo locations** to browse the library by GPS area. The event list and photo locations remain available with the map disabled.
