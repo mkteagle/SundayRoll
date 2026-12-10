@@ -24,6 +24,8 @@ struct LibraryCollectionsView<Header: View>: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @State private var albums: [Album] = []
     @State private var categories: [LibraryCategory] = []
+    @State private var pets: [NamedPet]?
+    @State private var session = SessionManager.shared
     @State private var locations: [LocationGroup] = []
     @State private var isLoading = true
     @State private var failed = false
@@ -39,6 +41,10 @@ struct LibraryCollectionsView<Header: View>: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, KindredTheme.gutter)
                 header()
+                if case .categories(.animals) = kind, let pets {
+                    namedPetCollection(pets)
+                        .padding(.horizontal, KindredTheme.gutter)
+                }
                 Group {
                     if isLoading {
                         ProgressView().frame(maxWidth: .infinity).padding(24)
@@ -57,7 +63,11 @@ struct LibraryCollectionsView<Header: View>: View {
             .padding(.vertical, 8)
         }
         .task { await load() }
-        .refreshable { await load() }
+        .task { await loadPets() }
+        .refreshable {
+            await load()
+            await loadPets()
+        }
     }
 
     @ViewBuilder
@@ -91,14 +101,16 @@ struct LibraryCollectionsView<Header: View>: View {
                     }
                 }
             }
-        case .categories:
+        case .categories(let group):
             if categories.isEmpty {
                 ContentUnavailableView("No \(kind.title.lowercased()) yet", systemImage: "photo")
             } else {
                 LazyVGrid(columns: grid, alignment: .leading, spacing: 14) {
                     ForEach(categories) { category in
                         NavigationLink {
-                            HomeGalleryView(title: category.name, source: .category(label: category.id))
+                            HomeGalleryView(title: category.name, source: .category(label: category.id),
+                                            canAssignPet: group == .animals && pets != nil,
+                                            onPetSaved: updatePet)
                         } label: {
                             CollectionTile(title: category.name, photo: category.coverPhoto,
                                            expanded: widthClass == .regular)
@@ -107,6 +119,43 @@ struct LibraryCollectionsView<Header: View>: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func namedPetCollection(_ entries: [NamedPet]) -> some View {
+        Text("Named pets")
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+        if entries.isEmpty {
+            Text(session.currentUser?.role == "admin"
+                 ? "Open an animal category and select photos to name a pet."
+                 : "No named pets yet.")
+                .font(.subheadline)
+                .foregroundStyle(KindredTheme.inkMeta)
+        } else {
+            LazyVGrid(columns: grid, alignment: .leading, spacing: 14) {
+                ForEach(entries) { pet in
+                    NavigationLink {
+                        HomeGalleryView(title: pet.name, source: .pet(id: pet.id),
+                                        namedPet: pet, onPetSaved: updatePet)
+                    } label: {
+                        CollectionTile(title: pet.name, photo: pet.coverPhoto, expanded: widthClass == .regular)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func loadPets() async {
+        guard case .categories(.animals) = kind, !DemoDataProvider.shared.isActive else { return }
+        if let result = try? await APIClient.shared.namedPets(), !Task.isCancelled { pets = result }
+    }
+
+    private func updatePet(_ pet: NamedPet) {
+        pets = ((pets ?? []).filter { $0.id != pet.id } + [pet]).sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
 

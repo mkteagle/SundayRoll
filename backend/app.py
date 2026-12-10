@@ -48,6 +48,7 @@ def supports_route(route):
         "/birthday-events", "/birthday-events/suggestions",
         "/birthday-events/people", "/birthday-events/anniversaries",
         "/birthday-events/{event_id}", "/birthday-events/{event_id}/photos",
+        "/ugreen/pets", "/ugreen/pets/{pet_id}", "/ugreen/pets/{pet_id}/photos",
     }:
         return True
     return route.path in CATALOG_ROUTES and route.methods <= READ_ONLY

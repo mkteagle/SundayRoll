@@ -333,12 +333,25 @@ struct HomeGalleryView: View {
     let source: GalleryViewModel.Source
     var media: MediaFilter = .all
     var eventAlbumID: String?
+    var canAssignPet = false
+    var namedPet: NamedPet?
+    var onPetSaved: ((NamedPet) -> Void)?
+    @State private var session = SessionManager.shared
+    @State private var updatedPet: NamedPet?
+    @State private var petEdit: PetEdit?
     @State private var professionalOnly = false
     @State private var professionalCount = 0
     @State private var gallery = GalleryViewModel()
     @State private var viewing: LibraryPhoto?
     @State private var favoritesChanged = false
     @Environment(\.horizontalSizeClass) private var widthClass
+
+    private let petSelectionLimit = 250
+    private var currentPet: NamedPet? { updatedPet ?? namedPet }
+    private var canEditPets: Bool {
+        (canAssignPet || currentPet != nil) && session.currentUser?.role == "admin"
+            && !DemoDataProvider.shared.isActive
+    }
 
     private var expanded: Bool { KindredTabletLayout.isExpanded(widthClass) }
 
@@ -367,12 +380,28 @@ struct HomeGalleryView: View {
                 LazyVGrid(columns: columns, spacing: expanded ? 10 : 3) {
                     ForEach(gallery.photos) { photo in
                         Button {
-                            viewing = photo
+                            if gallery.isSelecting {
+                                if gallery.selection.count < petSelectionLimit || gallery.selection.contains(photo.photo_id) {
+                                    gallery.toggleSelection(photo)
+                                }
+                            } else {
+                                viewing = photo
+                            }
                         } label: {
                             PhotoTile(photo: photo)
                                 .aspectRatio(1, contentMode: .fit)
+                                .overlay(alignment: .topTrailing) {
+                                    if gallery.isSelecting {
+                                        Image(systemName: gallery.selection.contains(photo.photo_id)
+                                              ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(.white)
+                                            .shadow(radius: 3)
+                                            .padding(6)
+                                    }
+                                }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(gallery.selection.contains(photo.photo_id) ? .isSelected : [])
                         .accessibilityIdentifier("collection.photo.\(photo.id)")
                         .task { await gallery.loadMoreIfNeeded(currentItem: photo) }
                     }
@@ -387,8 +416,50 @@ struct HomeGalleryView: View {
                 }
             }
         }
-        .navigationTitle(title)
+        .navigationTitle(gallery.isSelecting ? gallery.selectionTitle : currentPet?.name ?? title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if canEditPets {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if gallery.isSelecting {
+                        Button("Cancel") { gallery.endSelecting() }
+                    } else if let pet = currentPet {
+                        Menu("Edit pet", systemImage: "ellipsis.circle") {
+                            Button("Rename pet") { petEdit = .rename(pet) }
+                            Button("Remove photos") { gallery.beginSelecting() }
+                                .disabled(gallery.photos.isEmpty)
+                        }
+                    } else if !gallery.photos.isEmpty {
+                        Button("Select") { gallery.beginSelecting() }
+                    }
+                }
+            }
+        }
+        .sheet(item: $petEdit) { edit in
+            PetEditSheet(edit: edit) { pet in
+                updatedPet = currentPet == nil ? nil : pet
+                gallery.endSelecting()
+                onPetSaved?(pet)
+                if currentPet != nil { Task { await gallery.reload() } }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if canEditPets && gallery.isSelecting {
+                Button(currentPet == nil ? "Add to pet" : "Remove from pet") {
+                    let ids = Array(gallery.selection)
+                    if let pet = currentPet {
+                        petEdit = .remove(pet, ids)
+                    } else {
+                        petEdit = .assign(ids)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(gallery.selection.isEmpty)
+                .frame(maxWidth: .infinity)
+                .padding(12)
+                .background(KindredTheme.bg)
+            }
+        }
         .toolbar(.visible, for: .navigationBar)
         .kindredPaperBackground()
         .fullScreenCover(item: $viewing, onDismiss: {
@@ -434,6 +505,128 @@ struct HomeGalleryView: View {
             guard source == .favorites else { return }
             if viewing != nil { favoritesChanged = true }
             else { Task { await gallery.reload() } }
+        }
+    }
+}
+
+private enum PetEdit: Identifiable {
+    case assign([String])
+    case rename(NamedPet)
+    case remove(NamedPet, [String])
+
+    var id: String { title }
+
+    var title: String {
+        switch self {
+        case .assign: "Add to pet"
+        case .rename: "Rename pet"
+        case .remove: "Remove from pet"
+        }
+    }
+}
+
+private struct PetEditSheet: View {
+    let edit: PetEdit
+    let onSaved: (NamedPet) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var pets: [NamedPet]?
+    @State private var target = ""
+    @State private var failure: String?
+    @State private var saving = false
+    @State private var draftID = UUID()
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var canSave: Bool {
+        switch edit {
+        case .assign: pets != nil && (!target.isEmpty || validName)
+        case .rename: validName
+        case .remove: true
+        }
+    }
+
+    private var validName: Bool { !trimmedName.isEmpty && trimmedName.unicodeScalars.count <= 100 }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                switch edit {
+                case .assign:
+                    if let pets {
+                        Picker("Pet", selection: $target) {
+                            Text("New pet").tag("")
+                            ForEach(pets) { Text($0.name).tag($0.id) }
+                        }
+                        if target.isEmpty { TextField("Pet name", text: $name) }
+                    } else if failure == nil {
+                        ProgressView()
+                    } else {
+                        Button("Try again") { Task { await load() } }
+                    }
+                case .rename:
+                    TextField("Pet name", text: $name)
+                case .remove(let pet, let ids):
+                    Text("Remove \(ids.count) selected photos from \(pet.name)?")
+                }
+                if let failure { Text(failure).foregroundStyle(.red) }
+            }
+            .disabled(saving)
+            .navigationTitle(edit.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.disabled(saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { Task { await save() } }.disabled(!canSave || saving)
+                }
+            }
+        }
+        .interactiveDismissDisabled(saving)
+        .task { await load() }
+    }
+
+    private func load() async {
+        switch edit {
+        case .assign:
+            failure = nil
+            do {
+                pets = try await APIClient.shared.namedPets()
+            } catch {
+                failure = "Couldn’t load named pets."
+            }
+        case .rename(let pet):
+            name = pet.name
+        case .remove:
+            break
+        }
+    }
+
+    private func save() async {
+        guard !saving else { return }
+        saving = true
+        failure = nil
+        defer { saving = false }
+        do {
+            let api = APIClient.shared
+            let pet: NamedPet
+            switch edit {
+            case .assign(let ids):
+                if target.isEmpty {
+                    pet = try await api.createNamedPet(id: draftID, name: trimmedName, photoIDs: ids)
+                } else {
+                    pet = try await api.updateNamedPetPhotos(id: target, add: ids)
+                }
+            case .rename(let petToRename):
+                pet = try await api.renameNamedPet(id: petToRename.id, name: trimmedName)
+            case .remove(let petToEdit, let ids):
+                pet = try await api.updateNamedPetPhotos(id: petToEdit.id, remove: ids)
+            }
+            onSaved(pet)
+            dismiss()
+        } catch {
+            failure = "Couldn’t save changes. Try again."
         }
     }
 }
