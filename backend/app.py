@@ -15,7 +15,7 @@ CATALOG_ROUTES = {
     "/health", "/app-config", "/stats", "/locations", "/albums", "/albums/{reference}", "/albums/{reference}/concert",
     "/favorites", "/favorites/count", "/photos/{photo_id}/favorite",
     "/library/photos", "/library/years", "/library/counts", "/library/day-labels",
-    "/library/junk-settings",
+    "/library/junk-settings", "/library/seasonal",
     "/photos/{photo_id}/metadata", "/photos/{photo_id}/detections",
     "/photos/{photo_id}/image", "/photos/{photo_id}/local",
     "/clusters/named", "/clusters/{category}/summary", "/search",
