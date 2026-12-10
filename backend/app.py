@@ -55,7 +55,9 @@ def supports_route(route):
 
 app = FastAPI(title="Kindred Catalog API")
 app.add_middleware(main.AuthMiddleware)
-catalog_routes = [route for route in main.app.router.routes if supports_route(route)]
+catalog_routes = [route for route in main.app.router.routes
+                  if supports_route(route) and not route.path.startswith("/auth/tv/")]
+catalog_routes.extend(main.tv_auth_router.routes)
 app.router.routes.extend(catalog_routes)
 
 

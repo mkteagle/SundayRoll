@@ -1,0 +1,28 @@
+body:has(.tv-activate) { margin: 0; }
+.tv-activate {
+  --paper: #fbf5e7;
+  --ink: #22241c;
+  --line: #c9bda6;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  box-sizing: border-box;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.5 system-ui, sans-serif;
+}
+.tv-activate section { width: min(100%, 29rem); }
+.tv-activate img { width: 12.375rem; height: auto; display: block; }
+.tv-activate h1 { font: bold clamp(2.2rem, 7vw, 3.25rem)/1.05 Georgia, serif; margin: 2rem 0 1rem; }
+.tv-activate form { display: grid; gap: .65rem; margin-top: 1.75rem; }
+.tv-activate form p { margin: .3rem 0; }
+.tv-activate input, .tv-activate button { font: inherit; font-weight: 700; border-radius: .7rem; padding: .75rem 1rem; }
+.tv-activate input { color: var(--ink); background: transparent; border: 1px solid var(--line); letter-spacing: .12em; }
+.tv-activate button { color: #22241c; background: #f8cf51; border: 1px solid transparent; cursor: pointer; }
+.tv-activate button:disabled { opacity: .65; cursor: default; }
+.tv-activate :focus-visible { outline: 3px solid #ad7a16; outline-offset: 3px; }
+.tv-activate [role="alert"] { font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  .tv-activate { --paper: #191913; --ink: #fbf5e7; --line: #847b67; }
+}
