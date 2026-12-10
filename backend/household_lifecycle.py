@@ -8,7 +8,7 @@ from fastapi import HTTPException
 # Dedicated Kindred tables only. PostgreSQL rejects the truncation if a table
 # outside this list references them. No CASCADE and no external file deletion.
 HOUSEHOLD_TABLES = (
-    "album_photos", "albums", "api_keys", "clusters", "detection_clusters",
+    "album_photos", "albums", "api_keys", "birthday_event_photos", "birthday_events", "clusters", "detection_clusters",
     "detections", "dismissed_faces", "endpoint_cache", "event_labels",
     "household_flickr_connection", "household_owners", "identity_link_approvals", "invites",
     "nas_source_files", "notifications", "pairing_codes", "passkey_challenges",

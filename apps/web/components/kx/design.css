@@ -491,7 +491,7 @@ body:has(.kx-shell) { overflow:hidden; }
   font:14px var(--body);
 }
 .kx-people-birth-year { width:7.5em; }
-.kx-birth-story-range, .kx-birth-story-tools {
+.kx-birth-story-range, .kx-collection-tools {
   display:flex;
   flex-wrap:wrap;
   gap:8px 12px;
@@ -501,10 +501,13 @@ body:has(.kx-shell) { overflow:hidden; }
 .kx-birth-story-range { align-items:flex-end; border:0; padding:0; }
 .kx-birth-story-range legend { margin:0 0 8px; font-weight:600; }
 .kx-birth-story-range label { display:grid; gap:4px; color:var(--ink-2); font-size:13px; }
-.kx-birth-story-more { margin-top:16px; }
-.kx-birth-story-grid { --tile:140px; }
-.kx-tile.kx-birth-photo-selected { outline:3px solid var(--accent); outline-offset:-3px; }
-.kx-birth-photo-check {
+.kx-collection-more { margin-top:16px; }
+.kx-birthday-section { margin-block:24px; }
+.kx-birthday-section > h2 { margin:0 0 12px; }
+.kx-album-card > time { padding-inline:18px; margin-top:5px; }
+.kx-collection-grid { --tile:140px; }
+.kx-tile.kx-collection-photo-selected { outline:3px solid var(--accent); outline-offset:-3px; }
+.kx-collection-photo-check {
   position:absolute;
   top:8px;
   right:8px;
@@ -517,7 +520,7 @@ body:has(.kx-shell) { overflow:hidden; }
   color:var(--on-brand-yellow);
   font-weight:700;
 }
-.kx-birth-photo-date {
+.kx-collection-photo-date {
   position:absolute;
   inset:auto 0 0;
   padding:4px 8px;
@@ -969,7 +972,7 @@ body:has(.kx-shell) { overflow:hidden; }
   .kx-tile-size .kx-iconbutton { width:44px; height:44px; }
   .kx-album-cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
   .kx-album-cover { margin-bottom:10px; }
-  .kx-album-card > :is(strong, small, p) { padding-inline:12px; overflow-wrap:anywhere; }
+  .kx-album-card > :is(strong, small, p, time) { padding-inline:12px; overflow-wrap:anywhere; }
   .kx-people-page .kx-reviewbanner { flex-wrap:wrap; }
   .kx-people-page .kx-reviewbanner-copy { min-width:min(180px, 70%); }
   .kx-people-page .kx-peoplegrid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px 12px; }

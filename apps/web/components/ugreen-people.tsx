@@ -160,7 +160,10 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
           <h1 className="kx-title">{displayName || (profile.isPending && album.photo_count === null ? "Person" : "Unnamed person")}</h1>
           {count !== null && <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>}
         </div>
-        {(isAdmin || canOpenStory) && <div className="kx-people-album-actions" role="group" aria-label="Person actions">
+        {(isAdmin || canOpenStory || displayName?.trim()) && <div className="kx-people-album-actions" role="group" aria-label="Person actions">
+          {displayName?.trim() && <Link className="kx-chip" href={`/albums/events?category=birthdays&person=${album.album_id}`}>
+            Birthday events
+          </Link>}
           {canOpenStory && <Link className="kx-chip" href={`/people?person=${album.album_id}&view=birth-story`}>
             {profile.data?.has_birth_story ? "Birth story" : "Start birth story"}
           </Link>}
