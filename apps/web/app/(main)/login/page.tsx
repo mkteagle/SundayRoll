@@ -62,10 +62,15 @@ function LoginForm() {
     finally { setBusy(false); }
   }
   return <div className="kr-login-layout">
-    <aside className="kr-login-story"><Link href="/" aria-label="Sunday Roll home"><img src="/brand/sunday-roll-wordmark-dark.png" width="171" height="46" alt="Sunday Roll" /></Link>
-      <div className="kr-login-story-copy"><h1>Life happens.<br/>Keep it close.</h1><p>A home for the moments you never want to lose.</p></div>
-      <div className="kr-login-photo"><img src="/demo/photos/family-campfire-1.jpg" alt="A family together around a campfire" /><span>Big adventures. Little everyday things.</span></div>
-      <p className="kr-login-privacy">Your server. Your people. Your memories.</p>
+    <aside className="kr-login-story">
+      <img className="kr-login-photo" src="/demo/photos/family-campfire-1.jpg" width="400" height="600" alt="" />
+      <Link className="kr-login-wordmark" href="/" aria-label="Sunday Roll home">
+        <img src="/brand/sunday-roll-wordmark-dark.png" width="188" height="40" alt="" />
+      </Link>
+      <div className="kr-login-story-copy">
+        <h1>Life happens.<br />Keep it close.</h1>
+        <p>A home for the moments you never want to lose.</p>
+      </div>
     </aside>
     <main className="kr-login-main"><Link className="kr-back" href="/">← Back to Sunday Roll</Link><div className="kr-login-form">
       <img className="kr-login-mark" src="/brand/sunday-roll-icon.png" width="46" height="46" alt="" />
