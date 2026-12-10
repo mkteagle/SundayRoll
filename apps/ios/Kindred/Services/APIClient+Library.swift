@@ -254,6 +254,35 @@ extension APIClient {
         return try await get(path("/ugreen/categories/photos", items))
     }
 
+    func namedPets() async throws -> [NamedPet] {
+        struct Response: Decodable { let pets: [NamedPet] }
+        let response: Response = try await get("/ugreen/pets")
+        return response.pets
+    }
+
+    func namedPetPhotos(id: String, cursor: String?) async throws -> LibraryPage {
+        let endpoint = "/ugreen/pets/\(id)/photos"
+        let url = cursor.map { path(endpoint, [URLQueryItem(name: "cursor", value: $0)]) } ?? endpoint
+        return try await get(url)
+    }
+
+    func createNamedPet(id: UUID, name: String, photoIDs: [String]) async throws -> NamedPet {
+        struct Body: Encodable {
+            let id: UUID
+            let name: String
+            let photo_ids: [String]
+        }
+        return try await postJSON("/ugreen/pets", body: Body(id: id, name: name, photo_ids: photoIDs))
+    }
+
+    func renameNamedPet(id: String, name: String) async throws -> NamedPet {
+        try await sendJSON("/ugreen/pets/\(id)", method: "PATCH", body: ["name": name])
+    }
+
+    func updateNamedPetPhotos(id: String, add: [String] = [], remove: [String] = []) async throws -> NamedPet {
+        try await sendJSON("/ugreen/pets/\(id)/photos", method: "PUT", body: ["add": add, "remove": remove])
+    }
+
     func libraryEvents(offset: Int) async throws -> LibraryEventsPage {
         try await get(path("/events", [
             URLQueryItem(name: "limit", value: "24"),

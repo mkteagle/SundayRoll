@@ -33,6 +33,7 @@ from psycopg2.extras import RealDictCursor, execute_values
 from pgvector.psycopg2 import register_vector
 from datetime import date, datetime, timedelta, timezone
 from db_migrations import apply_migrations
+import pet_profiles
 from library_junk import JunkMode
 from seasonal_events import Holiday
 from storage import LocalStorageProvider
@@ -4340,6 +4341,34 @@ def get_ugreen_category_photos(
     import ugreen_categories
 
     return ugreen_categories.category_photos(db_query, label, cursor, limit)
+
+
+@app.get("/ugreen/pets")
+def list_named_pets(user=Depends(get_current_user)):
+    return {"pets": pet_profiles.list_profiles(db_query)}
+
+
+@app.post("/ugreen/pets", status_code=201)
+def create_named_pet(body: pet_profiles.CreatePetRequest, admin=Depends(require_admin)):
+    return pet_profiles.create_profile(get_db, body)
+
+
+@app.patch("/ugreen/pets/{pet_id}")
+def rename_named_pet(pet_id: uuid.UUID, body: pet_profiles.PetNameRequest, admin=Depends(require_admin)):
+    return pet_profiles.rename_profile(get_db, pet_id, body.name)
+
+
+@app.get("/ugreen/pets/{pet_id}/photos")
+def get_named_pet_photos(
+    pet_id: uuid.UUID, cursor: uuid.UUID | None = None,
+    limit: int = Query(32, ge=1, le=96), user=Depends(get_current_user),
+):
+    return pet_profiles.profile_photos(db_query, pet_id, cursor, limit)
+
+
+@app.put("/ugreen/pets/{pet_id}/photos")
+def change_named_pet_photos(pet_id: uuid.UUID, body: pet_profiles.ChangePetPhotosRequest, admin=Depends(require_admin)):
+    return pet_profiles.change_photos(get_db, pet_id, body)
 
 
 @app.get("/ugreen/people")

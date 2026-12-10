@@ -18,6 +18,7 @@ final class GalleryViewModel {
         case cluster(id: String, category: String)
         case album(id: String)
         case category(label: String)
+        case pet(id: String)
         case seasonal(holiday: SeasonalHoliday, year: Int)
         case collection([LibraryPhoto])
     }
@@ -174,6 +175,8 @@ final class GalleryViewModel {
             return LibraryPage(photos: photos, next_cursor: nil)
         case .category(let label):
             return try await APIClient.shared.libraryCategoryPhotos(label: label, cursor: cursor)
+        case .pet(let id):
+            return try await APIClient.shared.namedPetPhotos(id: id, cursor: cursor)
         case .album(let id):
             return try await APIClient.shared.libraryPhotos(media: media, cursor: cursor, albumID: id, professional: professional)
         case .seasonal(let holiday, let year):

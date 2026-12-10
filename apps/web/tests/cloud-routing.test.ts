@@ -41,3 +41,13 @@ test("thumbnail redirects must be signed URLs on the R2 endpoint", () => {
   assert.equal(isR2ThumbnailRedirect(`https://${host}.example.org/${key}?X-Amz-Signature=test`), false);
   assert.equal(isR2ThumbnailRedirect(`https://${host}/originals/321.jpg?X-Amz-Signature=test`), false);
 });
+
+test("routes named pet reads and edits to the catalog", () => {
+  const query = new URLSearchParams();
+  assert.equal(catalogRequest("GET", "ugreen/pets", query), true);
+  assert.equal(catalogRequest("POST", "ugreen/pets", query), true);
+  assert.equal(catalogRequest("PATCH", "ugreen/pets/pet-id", query), true);
+  assert.equal(catalogRequest("GET", "ugreen/pets/pet-id/photos", query), true);
+  assert.equal(catalogRequest("PUT", "ugreen/pets/pet-id/photos", query), true);
+  assert.equal(catalogRequest("DELETE", "ugreen/pets/pet-id", query), false);
+});

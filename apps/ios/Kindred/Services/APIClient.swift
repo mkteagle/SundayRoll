@@ -120,8 +120,12 @@ actor APIClient {
     }
 
     func postJSON<B: Encodable, R: Decodable>(_ path: String, body: B) async throws -> R {
+        try await sendJSON(path, method: "POST", body: body)
+    }
+
+    func sendJSON<B: Encodable, R: Decodable>(_ path: String, method: String, body: B) async throws -> R {
         let data = try JSONEncoder().encode(body)
-        return try await request(path, method: "POST", body: data)
+        return try await request(path, method: method, body: data)
     }
 
     func postJSONNoResponse<B: Encodable>(_ path: String, body: B) async throws {

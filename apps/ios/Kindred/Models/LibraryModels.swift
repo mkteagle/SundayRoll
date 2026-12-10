@@ -366,6 +366,19 @@ struct LibraryCategoriesResponse: Decodable {
     let categories: [LibraryCategory]
 }
 
+struct NamedPet: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let photo_count: Int
+    let cover_photo_id: String?
+
+    var coverPhoto: LibraryPhoto? {
+        guard let cover_photo_id else { return nil }
+        return LibraryPhoto(photo_id: cover_photo_id, photo_title: nil, date_taken: nil, media_kind: .photo,
+                            duration_seconds: nil, flickr_url: nil, thumb_url: nil)
+    }
+}
+
 struct LibraryEvent: Decodable, Identifiable {
     let event_key: String
     let name: String

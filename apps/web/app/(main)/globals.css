@@ -12653,3 +12653,62 @@ body:has(.kx) .lb-overlay .lb-image-area-with-info { padding-right: 344px; }
   .kx-nameprop { flex-wrap: wrap; }
   .kx-nameprop-actions { width: 100%; justify-content: flex-end; }
 }
+
+.kx-named-pets {
+  margin-bottom: 24px;
+}
+
+.kx-named-pets h2 {
+  margin: 0 0 12px;
+}
+
+.kx-pet-card .kx-objectcard-body strong {
+  text-transform: none;
+}
+
+.kx-pet-cover {
+  display: block;
+  height: 120px;
+  background: var(--tile-bg);
+}
+
+.kx-pet-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kx-pet-field {
+  display: grid;
+  gap: 4px;
+}
+
+.kx-pet-form .kx-chiprow {
+  margin: 0;
+}
+
+.kx-pet-form [role="alert"] {
+  flex-basis: 100%;
+}
+
+.kx-pet-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #161616a3;
+  color: white;
+  font-weight: 700;
+}
+
+.kx-tile[aria-pressed="true"] .kx-pet-check {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
