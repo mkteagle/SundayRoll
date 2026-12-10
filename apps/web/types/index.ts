@@ -140,6 +140,7 @@ export interface TimelineResponse {
 
 export interface LocationGroup {
   id?: string;
+  precision?: "country";
   name: string;
   count: number;
   lat: number;
@@ -157,6 +158,7 @@ export interface LocationGroup {
 
 export interface LocationsResponse {
   locations: LocationGroup[];
+  approximate_locations?: LocationGroup[];
   grouping?: "gps";
   next_offset?: number | null;
 }

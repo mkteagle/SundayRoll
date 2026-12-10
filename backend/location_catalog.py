@@ -1,10 +1,11 @@
-"""Browse GPS areas and locate albums from their catalog photos."""
+"""Browse GPS areas and approximate, explicitly tagged countries."""
 from datetime import date
 import re
 
 from fastapi import HTTPException
 from library_junk import visibility
 
+COUNTRY = re.compile(r"country:([a-z]{2}(?:-[a-z]{3})?)")
 PLACE = re.compile(r"gps:(-?\d{1,5}):(-?\d{1,5})")
 LAT_CELL = "round(p.latitude * 100)::integer"
 LNG_CELL = "round(p.longitude * 100)::integer"
@@ -50,11 +51,11 @@ def _area(lat, lng, count, photos):
     }
 
 
-def _photo_filters(date_from, date_to, user_id):
+def _photo_filters(date_from, date_to, user_id, *, approximate=False):
     visible, params = visibility("default", user_id)
     filters = [
         visible,
-        _VALID_GPS,
+        f"({_VALID_GPS}) IS NOT TRUE" if approximate else _VALID_GPS,
         _AVAILABLE,
     ]
     if date_from is not None:
@@ -67,8 +68,64 @@ def _photo_filters(date_from, date_to, user_id):
     return filters, params
 
 
+def _country_area(row, count, photos):
+    return {
+        "id": f"country:{row['code']}",
+        "name": row["name"],
+        "lat": row["latitude"],
+        "lng": row["longitude"],
+        "count": count,
+        "photos": photos,
+        "precision": "country",
+    }
+
+
+_COUNTRY_JOIN = """FROM photo_country_tags tag
+    JOIN location_countries country ON country.code = tag.country_code
+    JOIN photos p ON p.id = tag.photo_id"""
+
+
+def _country_summaries(query, date_from, date_to, user_id):
+    filters, params = _photo_filters(date_from, date_to, user_id, approximate=True)
+    rows = query(f"""
+        SELECT country.code, country.name, country.latitude, country.longitude,
+               count(*) AS count, max(p.id::text) AS cover
+        {_COUNTRY_JOIN}
+        WHERE {" AND ".join(filters)}
+        GROUP BY country.code ORDER BY country.name
+    """, tuple(params))
+    return [_country_area(row, row["count"], [{"photo_id": row["cover"]}]) for row in rows]
+
+
+def _area_photos(query, source, filters, params, limit, offset):
+    rows = query(f"""
+        SELECT p.id::text AS photo_id, COALESCE(NULLIF(p.title, ''), p.original_filename, '') AS photo_title,
+               p.taken_at AS date_taken, p.media_kind, p.duration_seconds,
+               COUNT(*) OVER () AS count
+        {source} WHERE {" AND ".join(filters)}
+        ORDER BY p.taken_at DESC NULLS LAST, p.id DESC LIMIT %s OFFSET %s
+    """, (*params, limit, offset))
+    count = rows[0]["count"] if rows else 0
+    photos = [{key: value for key, value in row.items() if key != "count"} for row in rows]
+    return count, photos
+
+
+def _browse_country(query, code, limit, offset, date_from, date_to, user_id):
+    countries = query("SELECT code, name, latitude, longitude FROM location_countries WHERE code = %s", (code,))
+    if not countries:
+        raise HTTPException(404, "Unknown country.")
+    filters, params = _photo_filters(date_from, date_to, user_id, approximate=True)
+    filters.append("tag.country_code = %s")
+    params.append(code)
+    count, photos = _area_photos(query, _COUNTRY_JOIN, filters, params, limit, offset)
+    return {
+        "locations": [_country_area(countries[0], count, photos)] if count else [],
+        "next_offset": offset + limit if offset + limit < count else None,
+    }
+
+
 def map_pins(query, date_from=None, date_to=None, user_id=None):
-    """Return the complete GPS index without media payloads or list pagination."""
+    """Return the location index without paging through photos."""
     filters, params = _photo_filters(date_from, date_to, user_id)
     rows = query(f"""
         SELECT {LAT_CELL} AS lat, {LNG_CELL} AS lng, count(*) AS count
@@ -76,11 +133,15 @@ def map_pins(query, date_from=None, date_to=None, user_id=None):
         GROUP BY 1, 2 ORDER BY count DESC, lat, lng
     """, tuple(params))
     pins = [_area(row["lat"], row["lng"], row["count"], []) for row in rows]
-    return {"pins": pins}
+    countries = _country_summaries(query, date_from, date_to, user_id)
+    return {"pins": [*pins, *countries]}
 
 
 def browse(query, limit, offset, place=None, date_from: date | None = None,
            date_to: date | None = None, user_id=None):
+    if place is not None and (country := COUNTRY.fullmatch(place)):
+        return _browse_country(query, country[1], limit, offset, date_from, date_to, user_id)
+
     filters, params = _photo_filters(date_from, date_to, user_id)
 
     if place is not None:
@@ -92,16 +153,7 @@ def browse(query, limit, offset, place=None, date_from: date | None = None,
             raise HTTPException(400, "Unknown GPS area.")
         filters.extend([f"{LAT_CELL} = %s", f"{LNG_CELL} = %s"])
         params.extend([latitude, longitude])
-        where = " AND ".join(filters)
-        rows = query(f"""
-            SELECT p.id::text AS photo_id, COALESCE(NULLIF(p.title, ''), p.original_filename, '') AS photo_title,
-                   p.taken_at AS date_taken, p.media_kind, p.duration_seconds,
-                   COUNT(*) OVER () AS count
-            FROM photos p WHERE {where}
-            ORDER BY p.taken_at DESC NULLS LAST, p.id DESC LIMIT %s OFFSET %s
-        """, (*params, limit, offset))
-        count = rows[0]["count"] if rows else 0
-        photos = [{key: value for key, value in row.items() if key != "count"} for row in rows]
+        count, photos = _area_photos(query, "FROM photos p", filters, params, limit, offset)
         locations = [_area(latitude, longitude, count, photos)] if count else []
         next_offset = offset + limit if offset + limit < count else None
     else:
@@ -115,4 +167,7 @@ def browse(query, limit, offset, place=None, date_from: date | None = None,
                      for row in rows[:limit]]
         next_offset = offset + limit if len(rows) > limit else None
 
-    return {"locations": locations, "next_offset": next_offset, "grouping": "gps"}
+    result = {"locations": locations, "next_offset": next_offset, "grouping": "gps"}
+    if place is None and offset == 0:
+        result["approximate_locations"] = _country_summaries(query, date_from, date_to, user_id)
+    return result

@@ -29,14 +29,14 @@ const TILES = {
 const ACCENT = "#bc711f";
 const GOLD = "#f6cb51";
 
-function pin(active: boolean, stacked?: number): L.DivIcon {
+function pin(active: boolean, stacked?: number, approximate?: boolean): L.DivIcon {
   const size = active || stacked ? 29 : 23;
   return L.divIcon({
     className: `kx-mappin${active ? " is-active" : ""}`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -size / 2],
-    html: `<span style="background:${active ? GOLD : ACCENT};">${stacked ?? ""}</span>`,
+    html: `<span style="background:${active ? GOLD : ACCENT};">${stacked ?? (approximate ? "≈" : "")}</span>`,
   });
 }
 
@@ -109,10 +109,10 @@ export default function LocationMap({
       {locations.map((location) => (
         <Marker
           key={location.id ?? location.name}
-          title={location.name}
+          title={location.precision === "country" ? `${location.name} (approximate)` : location.name}
           alt={location.name}
           position={[location.lat, location.lng]}
-          icon={pin(selectedLocation === (location.id ?? location.name), location.stacked)}
+          icon={pin(selectedLocation === (location.id ?? location.name), location.stacked, location.precision === "country")}
           eventHandlers={{ click: () => onSelect(location.id ?? location.name) }}
         >
           <Popup>

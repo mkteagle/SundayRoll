@@ -7052,7 +7052,7 @@ def get_locations(
     if map_pins:
         return query_map_pins(db_query, date_from, date_to, user.get("user_id"))
 
-    if not gps_only and not date_from and not date_to and not (place or "").startswith("gps:"):
+    if not gps_only and not date_from and not date_to and not (place or "").startswith(("gps:", "country:")):
         legacy = _legacy_locations()
         if legacy["locations"]:
             if place is not None:

@@ -6,7 +6,7 @@ import type { LocationGroup } from "@/types";
 
 export type MapProvider = { kind: "apple"; token: string } | { kind: "carto"; key: string };
 
-export type MapPlace = Pick<LocationGroup, "id" | "name" | "lat" | "lng"> &
+export type MapPlace = Pick<LocationGroup, "id" | "name" | "lat" | "lng" | "precision"> &
   Partial<Pick<LocationGroup, "count" | "photos">> & { stacked?: number };
 
 export type MapProps = {
