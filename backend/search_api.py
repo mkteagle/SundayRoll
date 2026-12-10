@@ -103,7 +103,9 @@ class Facets:
                 SELECT 1 FROM detections d
                 JOIN detection_clusters dc ON dc.detection_id = d.id
                 WHERE d.photo_id = ANY({PHOTO_REF_IDS})"""
-        if self.cluster_id:
+        if self.cluster_id and self.category == "pets":
+            clauses.append("FALSE")
+        elif self.cluster_id:
             clauses.append(f"EXISTS ({cluster_membership} AND dc.cluster_id = %s AND dc.category = %s)")
             params += [self.cluster_id, self.category]
         for cluster_id, category in self.excluded_clusters:

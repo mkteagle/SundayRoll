@@ -14,6 +14,7 @@ struct LibraryCollectionsView<Header: View>: View {
             case .locations: "Locations"
             case .categories(.scenes): "Landmarks"
             case .categories(.objects): "Objects"
+            case .categories(.animals): "Animals"
             }
         }
     }

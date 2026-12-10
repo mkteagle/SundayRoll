@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { redirect, useParams, usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { PhotoTagDialog } from "@/components/photo-tag-dialog";
@@ -86,6 +86,14 @@ function uniquePhotos(items: Detection[]): Detection[] {
 }
 
 export default function ClusterDetailPage() {
+  const pathname = usePathname();
+  if (pathname.split("/")[1] === "animals") {
+    redirect("/animals");
+  }
+  return <ClusterDetail />;
+}
+
+function ClusterDetail() {
   const params = useParams();
   const router = useRouter();
   // The path is the fallback source of both ids. useParams() has come back

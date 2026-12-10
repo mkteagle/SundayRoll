@@ -1890,7 +1890,9 @@ def cluster(req: ClusterRequest, admin=Depends(require_admin)):
 
 @app.get("/clusters/named")
 def get_named_clusters(category: str = "people"):
-    """Return all named clusters for assignment dropdowns."""
+    """Return named clusters for assignment dropdowns."""
+    if category == "pets":
+        return {"clusters": []}
     rows = db_query("""
         SELECT c.id, c.category, c.label, c.avatar_detection_id,
                (SELECT chip FROM detections d
@@ -1926,6 +1928,8 @@ def clean_species(category: str = "pets", admin=Depends(require_admin)):
 
 @app.get("/clusters/{category}")
 def get_clusters(category: str):
+    if category == "pets":
+        return {"category": category, "labels": {}, "clusters": {}, "stats": {"total": 0, "clusters": 0, "noise": 0}}
     return _get_clusters_response(category)
 
 @app.get("/clusters/{category}/summary")
@@ -1934,6 +1938,9 @@ def get_clusters_summary(category: str, sort_visual: bool = False, limit: int = 
                          name_state: Literal["named", "unnamed"] | None = None):
     """Lightweight summary — single query, no N+1. sort_visual groups unnamed by visual similarity.
     Optional q parameter for fuzzy name search using pg_trgm similarity."""
+    if category == "pets":
+        return {"clusters": [], "noise_count": 0, "labels": {}, "total": 0,
+                "has_more": False, "offset": offset, "limit": limit}
     if compact and limit > 0 and not sort_visual and (name_state or not q.strip()):
         import cluster_browse
 
@@ -2133,6 +2140,8 @@ def get_clusters_summary(category: str, sort_visual: bool = False, limit: int = 
 @app.get("/clusters/{category}/unmatched")
 def get_unmatched(category: str):
     """Get unmatched/noise detections — faces that only appeared once."""
+    if category == "pets":
+        return {"items": [], "count": 0}
     rows = db_query("""
         SELECT d.id, d.category, d.subtype, d.photo_id, d.photo_url, d.thumb_url,
                d.flickr_url, d.photo_title, d.owner, d.bbox, d.det_score, d.chip,
@@ -2158,6 +2167,8 @@ def get_cluster_detail(
     screen does not show a single one until the faces disclosure is opened, so
     it asks without them first and fetches them when that opens.
     """
+    if category == "pets":
+        raise HTTPException(404, "Animal categories are available from UGREEN Photos")
     # Read the label first: without chips we still need the one chip the
     # identity card shows, or its cover falls back to the whole frame.
     label_rows = db_query("""
@@ -2258,6 +2269,8 @@ def get_name_proposals(category: str = "people", limit: int = Query(80, ge=1, le
     suggestion, and accepting one is the ordinary label call -- so a name only
     ever enters the library because a person put it there.
     """
+    if category == "pets":
+        return {"people": [], "unnamed_clusters": 0}
     import name_matcher
 
     rows = db_query("""
@@ -2550,7 +2563,7 @@ def dismiss_cluster(req: DismissRequest, admin=Depends(require_admin)):
 
 @app.get("/photos/together")
 def photos_together(people: str, limit: int = 100):
-    """Find photos containing ALL specified clusters. Pass comma-separated cluster IDs. Works across categories (people + animals)."""
+    """Find photos containing all specified clusters, given comma-separated IDs."""
     cluster_ids = [cid.strip() for cid in people.split(",") if cid.strip()]
     if len(cluster_ids) < 1:
         raise HTTPException(400, "Need at least 1 cluster ID")
@@ -2560,7 +2573,7 @@ def photos_together(people: str, limit: int = 100):
                d.photo_title, dc.cluster_id
         FROM detection_clusters dc
         JOIN detections d ON d.id = dc.detection_id
-        WHERE dc.cluster_id = ANY(%s)
+        WHERE dc.cluster_id = ANY(%s) AND dc.category <> 'pets'
     """, (cluster_ids,))
 
     # Group by photo_id, find photos with ALL requested people
@@ -2588,19 +2601,19 @@ def photos_together(people: str, limit: int = 100):
 
 @app.get("/photos/appears-with")
 def appears_with(cluster_id: str, limit: int = 15):
-    """Find other people AND animals who frequently appear in the same photos."""
+    """Find other people who frequently appear in the same photos."""
     # Get all photo_ids for this cluster
     rows = db_query("""
         SELECT DISTINCT d.photo_id
         FROM detection_clusters dc
         JOIN detections d ON d.id = dc.detection_id
-        WHERE dc.cluster_id = %s
+        WHERE dc.cluster_id = %s AND dc.category <> 'pets'
     """, (cluster_id,))
     photo_ids = [r["photo_id"] for r in rows]
     if not photo_ids:
         return {"appears_with": []}
 
-    # Find other clusters (people + animals) that appear in those same photos
+    # Find other people who appear in those same photos.
     rows = db_query("""
         SELECT dc.cluster_id, dc.category, c.label, COUNT(DISTINCT d.photo_id) as shared_photos,
                (SELECT det.chip FROM detections det
@@ -2610,7 +2623,7 @@ def appears_with(cluster_id: str, limit: int = 15):
         FROM detection_clusters dc
         JOIN detections d ON d.id = dc.detection_id
         LEFT JOIN clusters c ON c.id = dc.cluster_id AND c.category = dc.category
-        WHERE dc.category IN ('people', 'pets')
+        WHERE dc.category = 'people'
           AND dc.cluster_id != %s
           AND d.photo_id = ANY(%s)
         GROUP BY dc.cluster_id, dc.category, c.label
@@ -4184,7 +4197,7 @@ def _matching_clusters(query: str, limit: int = 3) -> list[dict]:
                similarity(c.label, %s) AS sim,
                c.label ILIKE %s ESCAPE '!' AS prefix_match
         FROM clusters c
-        WHERE c.label IS NOT NULL AND (
+        WHERE c.category <> 'pets' AND c.label IS NOT NULL AND (
             c.label ILIKE %s ESCAPE '!'
             OR (%s AND similarity(c.label, %s) > 0.25)
         )
@@ -4236,7 +4249,7 @@ def _known_people() -> list[dict]:
     rows = db_query(
         """
         SELECT id AS cluster_id, category, label FROM clusters
-        WHERE label IS NOT NULL AND label <> ''
+        WHERE category <> 'pets' AND label IS NOT NULL AND label <> ''
         ORDER BY label
         LIMIT 500
         """
@@ -4311,7 +4324,7 @@ OBJECT_LABELS = [
 ]
 
 @app.get("/ugreen/categories")
-def list_ugreen_categories(group: Literal["objects", "scenes"] = "objects", user=Depends(get_current_user)):
+def list_ugreen_categories(group: Literal["objects", "scenes", "animals"] = "objects", user=Depends(get_current_user)):
     import ugreen_categories
 
     return {"categories": ugreen_categories.list_categories(db_query, group)}
@@ -7527,7 +7540,7 @@ async def proxy_photo_image(photo_id: str, size: str = "b", user=Depends(get_cur
 
 @app.get("/photos/{photo_id}/detections")
 def get_photo_detections(photo_id: str):
-    """Return all detections for a photo with their cluster assignments."""
+    """Return supported detections for a photo with their cluster assignments."""
     catalog = _catalog_photo(photo_id)
     identities = [photo_id]
     if catalog:
@@ -7539,7 +7552,7 @@ def get_photo_detections(photo_id: str):
         FROM detections d
         LEFT JOIN detection_clusters dc ON dc.detection_id = d.id
         LEFT JOIN clusters c ON c.id = dc.cluster_id AND c.category = dc.category
-        WHERE d.photo_id = ANY(%s)
+        WHERE d.photo_id = ANY(%s) AND d.category <> 'pets'
         ORDER BY d.det_score DESC
     """, (identities,))
     # Also get photo info from any detection
@@ -7584,6 +7597,8 @@ class ManualTagRequest(BaseModel):
 @app.post("/photos/{photo_id}/tag")
 async def manual_tag_photo(photo_id: str, req: ManualTagRequest, admin=Depends(require_admin)):
     """Manually tag a face/object in a photo by providing a bounding box."""
+    if req.category == "pets":
+        raise HTTPException(400, "Animal tags are imported from UGREEN Photos")
     import cv2
 
     # Get photo URL from existing detections or photo_embeddings

@@ -64,6 +64,15 @@ interface KindredApi {
         @Query("limit") limit: Int = 48,
     ): LibraryPage
 
+    @GET("ugreen/categories")
+    suspend fun getLibraryCategories(@Query("group") group: String): LibraryCategoriesResponse
+
+    @GET("ugreen/categories/photos")
+    suspend fun getLibraryCategoryPhotos(
+        @Query("label") label: String,
+        @Query("cursor") cursor: String? = null,
+    ): LibraryPage
+
     // MARK: - Timeline
 
     @GET("timeline")

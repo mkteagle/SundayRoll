@@ -346,6 +346,7 @@ struct SeasonalCollectionsResponse: Decodable, Sendable {
 enum LibraryCategoryGroup: String, Sendable {
     case scenes
     case objects
+    case animals
 }
 
 struct LibraryCategory: Decodable, Identifiable {

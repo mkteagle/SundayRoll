@@ -35,8 +35,14 @@ async function loadCategories<T>(path: string, signal: AbortSignal, error: strin
   return response.json();
 }
 
-export function UgreenCategories({ group }: { group: "objects" | "scenes" }) {
-  const title = group === "objects" ? "Objects" : "Landmarks";
+const CATEGORY_TITLES = {
+  animals: "Animals",
+  objects: "Objects",
+  scenes: "Landmarks",
+};
+
+export function UgreenCategories({ group }: { group: keyof typeof CATEGORY_TITLES }) {
+  const title = CATEGORY_TITLES[group];
   const section = useRef<HTMLElement>(null);
   const [active, setActive] = useState<Category | null>(null);
   const [alphabetical, setAlphabetical] = useState(false);

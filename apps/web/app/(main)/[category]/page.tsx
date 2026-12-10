@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useInfiniteQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Button, Spinner } from "@/components/ui";
 import { ClusterCard } from "@/components/cluster-card";
 import { KxClusterBrowse } from "@/components/kx/cluster-browse";
 import { UgreenPeople } from "@/components/ugreen-people";
+import { UgreenCategories } from "@/components/ugreen-categories";
 import { ChevronDownIcon, CloseIcon, SearchIcon } from "@/components/kx/icons";
 import { KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import Link from "next/link";
@@ -387,8 +388,13 @@ function VirtualizedGrid({
 
 export default function CategoryPage() {
   const params = useParams();
-  if (params.category === "people") {
+  const pathname = usePathname();
+  const category = params.category || pathname.split("/")[1];
+  if (category === "people") {
     return <UgreenPeople />;
+  }
+  if (category === "animals") {
+    return <UgreenCategories group="animals" />;
   }
   return <KindredCategoryPage />;
 }
@@ -632,22 +638,6 @@ function KindredCategoryPage() {
     }
   };
 
-  const [reclassifying, setReclassifying] = useState(false);
-  const reclassifySpecies = async () => {
-    setReclassifying(true);
-    try {
-      const resp = await fetch(`${BACKEND}/clusters/clean-species?category=${backendCat}`, {
-        method: "POST",
-      });
-      if (!resp.ok) throw new Error(`Failed: ${resp.status}`);
-      addToast({ type: "admin", title: "Species reclassified", message: "Labels updated from model", autoDismissMs: 4000 });
-      invalidate();
-    } catch (e) {
-      addToast({ type: "admin", title: "Failed to reclassify", message: String(e), autoDismissMs: 5000 });
-    } finally {
-      setReclassifying(false);
-    }
-  };
 
   const handleDismiss = async (category: string, clusterId: string) => {
     // Capture cluster name before optimistic removal
@@ -933,11 +923,6 @@ function KindredCategoryPage() {
                       <Button small variant="ghost" onClick={buildGroups} disabled={clustering}>
                         {clustering ? "Reclustering..." : "Recluster"}
                       </Button>
-                      {activeCategory === "animals" && (
-                        <Button small variant="primary" onClick={reclassifySpecies} disabled={reclassifying}>
-                          {reclassifying ? "Reclassifying..." : "Reclassify species"}
-                        </Button>
-                      )}
                     </div>
                   </details>
                 </>

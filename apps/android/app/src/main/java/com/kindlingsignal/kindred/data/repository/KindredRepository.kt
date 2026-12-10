@@ -104,6 +104,12 @@ class KindredRepository @Inject constructor(
         }
     }
 
+    suspend fun getAnimalCategories(): List<LibraryCategory> =
+        if (isDemo) emptyList() else api.getLibraryCategories("animals").categories
+
+    suspend fun getAnimalCategoryPhotos(label: String, cursor: String?): LibraryPage =
+        if (isDemo) LibraryPage() else api.getLibraryCategoryPhotos(label, cursor)
+
     // MARK: - Clusters
 
     suspend fun getClusters(category: String): Result<ClustersSummaryResponse> {

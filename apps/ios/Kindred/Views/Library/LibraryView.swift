@@ -67,7 +67,7 @@ struct LibraryView: View {
                     case .people:
                         PeopleView { chipHeader }
                     case .animals:
-                        ClusterGridView(category: .pets) { chipHeader }
+                        LibraryCollectionsView(kind: .categories(.animals)) { chipHeader }
                     case .events:
                         if eventSection == .seasonal {
                             SeasonalCollectionsView { eventHeader }
