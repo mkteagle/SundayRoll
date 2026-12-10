@@ -268,6 +268,7 @@ final class FlickrUploader {
     @ObservationIgnored private var didCleanStaging = false
 
     var currentProgress: Float { activeIndices.min().map { activity[$0].progress } ?? 0 }
+    var isDownloadingFromICloud: Bool { activeIndices.contains { activity[$0].status == .fetchingICloud } }
     var currentAssetTitle: String {
         guard let index = activeIndices.min() else { return "Preparing backup" }
         if activity[index].status == .fetchingICloud {
@@ -319,11 +320,7 @@ final class FlickrUploader {
     func suspendBackup() { runningBackup?.cancel() }
 
     private func runBackup(_ assets: [PHAsset], userInitiated: Bool) async -> UploadSummary {
-        guard SyncManager.shared.canUploadNow else {
-            lastError = "Waiting for Wi-Fi. Turn off \u{201c}Only on Wi-Fi\u{201d} in Settings to back up over cellular."
-            if !assets.isEmpty { Analytics.backupDiagnostic(.preflight, failure: .init(.wifiRequired, retryable: true)) }
-            return .skipped(lastError!)
-        }
+        guard !SessionManager.shared.isReadOnlyReview else { return .skipped("Backup is unavailable in this library.") }
         // Skipped, not failed. Marking every asset failed here told iOS the
         // background task had failed on every run, and it responds by
         // scheduling the next one less often -- so an expired session quietly
@@ -333,6 +330,13 @@ final class FlickrUploader {
             lastError = "Your session expired. Please sign in again."
             if !assets.isEmpty { Analytics.backupDiagnostic(.preflight, failure: .init(.signInRequired)) }
             return .skipped(lastError!)
+        }
+        if let reason = SyncManager.shared.connectionWaitReason {
+            lastError = reason
+            if NetworkReachability.shared.isConnected {
+                Analytics.backupDiagnostic(.preflight, failure: .init(.wifiRequired, retryable: true))
+            }
+            return .skipped(reason)
         }
 
         await cleanupAbandonedStagingFiles()

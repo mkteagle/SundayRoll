@@ -42,6 +42,7 @@ final class SyncManager: NSObject, PHPhotoLibraryChangeObserver {
     private let uploadLimitKey = "kindred_max_parallel_uploads"
     @ObservationIgnored private var continuedBackupRequested = false
     @ObservationIgnored private var continuedBackup: BGTask?
+    @ObservationIgnored private var scanningForBackup = false
 
     override private init() {
         super.init()
@@ -54,6 +55,7 @@ final class SyncManager: NSObject, PHPhotoLibraryChangeObserver {
     func setWiFiOnly(_ enabled: Bool) {
         wifiOnly = enabled
         UserDefaults.standard.set(enabled, forKey: wifiOnlyKey)
+        if !enabled { resumeBackupInForeground(scanForNewPhotos: true) }
     }
 
     func setUploadLimit(_ value: Int) {
@@ -61,10 +63,21 @@ final class SyncManager: NSObject, PHPhotoLibraryChangeObserver {
         UserDefaults.standard.set(uploadLimit, forKey: uploadLimitKey)
     }
 
-    /// Checked before a transfer starts rather than being baked into the
-    /// background session, which cannot be reconfigured once it exists.
+    var connectionWaitReason: String? {
+        let network = NetworkReachability.shared
+        if !network.isConnected {
+            return network.backupConnection == "unknown" ? "Checking connection…" : "Waiting for an internet connection."
+        }
+        if wifiOnly && !network.isUnmetered {
+            return network.backupConnection == "wifi" && network.isConstrained
+                ? "Waiting for Wi-Fi with Low Data Mode off."
+                : "Waiting for Wi-Fi."
+        }
+        return nil
+    }
+
     var canUploadNow: Bool {
-        !SessionManager.shared.isReadOnlyReview && (!wifiOnly || NetworkReachability.shared.isUnmetered)
+        !SessionManager.shared.isReadOnlyReview && connectionWaitReason == nil
     }
 
     func configure() {
@@ -204,11 +217,16 @@ final class SyncManager: NSObject, PHPhotoLibraryChangeObserver {
         }
     }
 
-    func resumeBackupInForeground() {
+    func resumeBackupInForeground(scanForNewPhotos: Bool = false) {
         Task { @MainActor in
             guard UIApplication.shared.applicationState == .active,
-                  !DemoDataProvider.shared.isActive, canUploadNow else { return }
-            _ = await FlickrUploader.shared.resumeQueuedUploads()
+                  !DemoDataProvider.shared.isActive, canUploadNow,
+                  SessionManager.shared.isAuthenticated, !FlickrUploader.shared.isPaused else { return }
+            if scanForNewPhotos && autoSyncEnabled {
+                await syncNewPhotos()
+            } else {
+                _ = await FlickrUploader.shared.resumeQueuedUploads()
+            }
         }
     }
 
@@ -223,8 +241,8 @@ final class SyncManager: NSObject, PHPhotoLibraryChangeObserver {
 
     private func handleBackgroundTask(_ task: BGProcessingTask) {
         let syncTask = Task { @MainActor in
-            if FlickrUploader.shared.isPaused { return true }
-            if FlickrUploader.shared.isUploading {
+            if FlickrUploader.shared.isPaused || SessionManager.shared.isReadOnlyReview { return true }
+            if FlickrUploader.shared.isUploading || !canUploadNow {
                 scheduleBackgroundSync()
                 return true
             }
@@ -248,14 +266,20 @@ final class SyncManager: NSObject, PHPhotoLibraryChangeObserver {
     }
 
     func syncNewPhotos() async {
-        guard !SessionManager.shared.isReadOnlyReview,
+        guard !scanningForBackup, canUploadNow,
               !FlickrUploader.shared.isUploading, !FlickrUploader.shared.isPaused else { return }
         guard SessionManager.shared.isAuthenticated else {
             lastRunSucceeded = false
             return
         }
-
-        await PhotoLibraryManager.shared.fetchPhotos()
+        let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard access == .authorized || access == .limited else {
+            lastRunSucceeded = false
+            return
+        }
+        scanningForBackup = true
+        defer { scanningForBackup = false }
+        await PhotoLibraryManager.shared.refreshAuthorizedPhotos()
         let toSync = PhotoLibraryManager.shared.notUploadedPhotos
         totalToSync = toSync.count
 

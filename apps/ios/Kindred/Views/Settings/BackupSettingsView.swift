@@ -2,14 +2,13 @@ import Photos
 import SwiftUI
 
 struct BackupSettingsView: View {
-    @State private var uploadVM = UploadViewModel()
+    @State private var photos = PhotoLibraryManager.shared
     @State private var sync = SyncManager.shared
     @State private var uploader = FlickrUploader.shared
     @State private var showsUploadLimit = false
+    @State private var isStartingBackup = false
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-
-    private var photos: PhotoLibraryManager { uploadVM.photoManager }
 
     var body: some View {
         SettingsPage("Backup & Sync") {
@@ -62,7 +61,11 @@ struct BackupSettingsView: View {
             .disclosureGroupStyle(SettingsDisclosureStyle())
             .kindredGroupedCard()
         }
-        .task { await uploadVM.requestAccess() }
+        .task {
+            let firstRequest = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined
+            await photos.requestAuthorization()
+            if firstRequest { sync.resumeBackupInForeground(scanForNewPhotos: true) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await photos.refreshAuthorizedPhotos() } }
         }
@@ -70,14 +73,20 @@ struct BackupSettingsView: View {
     }
 
     private var backupStatus: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let remaining = photos.notUploadedPhotos.count
+        let saved = max(0, photos.totalDevicePhotos - remaining)
+        let connectionWait = sync.connectionWaitReason
+        return VStack(alignment: .leading, spacing: 10) {
             if photos.isLoading && photos.totalDevicePhotos == 0 {
                 ProgressView()
                     .accessibilityLabel("Loading photos")
             } else if photos.totalDevicePhotos > 0 {
-                Text("\(photos.uploadedCount) of \(photos.totalDevicePhotos) backed up")
+                Text(remaining == 0 ? "Backup up to date" : "\(remaining) \(remaining == 1 ? "item" : "items") to back up")
                     .font(.kindredLabel)
                     .foregroundStyle(KindredTheme.ink)
+                Text("\(saved) of \(photos.totalDevicePhotos) backed up")
+                    .font(.kindredCaption)
+                    .foregroundStyle(KindredTheme.inkSecondary)
             } else if photos.authorizationStatus != .notDetermined {
                 Text("No photos to back up")
                     .font(.kindredLabel)
@@ -85,28 +94,52 @@ struct BackupSettingsView: View {
             }
 
             if uploader.isUploading {
-                Text(uploader.currentAssetTitle)
+                Text(connectionWait ?? (uploader.isDownloadingFromICloud ? "Downloading originals from iCloud" : "Backing up originals"))
+                    .font(.kindredLabel)
+                ProgressView(value: uploader.totalProgress)
+                    .tint(KindredTheme.accent)
+                    .accessibilityLabel("Backup progress")
+                Text("\(uploader.uploadedCount) of \(uploader.totalCount) saved in this backup")
                     .font(.kindredCaption)
                     .foregroundStyle(KindredTheme.inkSecondary)
-                ProgressView(value: uploader.currentProgress)
-                    .tint(KindredTheme.accent)
                 KindredButton(title: "Pause backup", style: .ghost, isSmall: true) {
                     uploader.pauseBackup()
                 }
-            } else if !photos.notUploadedPhotos.isEmpty {
-                KindredButton(title: uploader.isPaused ? "Resume backup" : "Back up now",
-                              icon: "icloud.and.arrow.up", isFullWidth: true) {
+            } else if remaining > 0 {
+                if uploader.isPaused {
+                    Text("Backup paused")
+                        .font(.kindredCaption)
+                        .foregroundStyle(KindredTheme.inkSecondary)
+                }
+                if let connectionWait {
+                    Text(connectionWait)
+                        .font(.kindredCaption)
+                        .foregroundStyle(KindredTheme.inkSecondary)
+                }
+                let actionTitle = uploader.isPaused ? "Resume backup" : "Back up now"
+                KindredButton(title: isStartingBackup ? "Preparing backup…" : actionTitle,
+                              icon: "icloud.and.arrow.up", isFullWidth: true, isLoading: isStartingBackup) {
                     Task {
-                        uploadVM.selectAll()
-                        await uploadVM.uploadSelected()
+                        guard !isStartingBackup else { return }
+                        isStartingBackup = true
+                        defer { isStartingBackup = false }
+                        await uploader.uploadAssets(photos.notUploadedPhotos, userInitiated: true)
+                        await photos.fetchPhotos()
                     }
                 }
+                .disabled(isStartingBackup || !sync.canUploadNow)
             }
 
-            if let error = uploader.lastError, !uploader.isPaused {
+            if let error = uploader.lastError, !uploader.isPaused, connectionWait == nil {
                 Text(error)
                     .font(.kindredCaption)
                     .foregroundStyle(KindredTheme.dangerText)
+            }
+            if photos.authorizationStatus == .limited {
+                Text("Backup includes the items you’ve shared with Sunday Roll.")
+                    .font(.kindredCaption)
+                    .foregroundStyle(KindredTheme.inkSecondary)
+                KindredButton(title: "Manage photo access", style: .ghost, isSmall: true, action: openSystemSettings)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,9 +153,13 @@ struct BackupSettingsView: View {
                 .font(.kindredCaption)
                 .foregroundStyle(KindredTheme.inkSecondary)
             KindredButton(title: "Open iPhone Settings", icon: "gear", style: .ghost, isSmall: true) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                openSystemSettings()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func openSystemSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
 }

@@ -9,9 +9,8 @@ import Network
 final class NetworkReachability {
     static let shared = NetworkReachability()
 
-    /// True when the path is unmetered. Optimistic before the first update, so
-    /// a launch-time upload is never blocked by a monitor that has not spoken.
-    private(set) var isUnmetered = true
+    private(set) var isConnected = false
+    private(set) var isUnmetered = false
     private(set) var backupConnection = "unknown"
     private(set) var isConstrained = false
 
@@ -19,7 +18,8 @@ final class NetworkReachability {
 
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
-            let unmetered = !path.isExpensive && !path.isConstrained
+            let connected = path.status == .satisfied
+            let unmetered = connected && !path.isExpensive && !path.isConstrained && !path.usesInterfaceType(.cellular)
             let connection: String
             if path.status != .satisfied { connection = "offline" }
             else if path.usesInterfaceType(.cellular) { connection = "cellular" }
@@ -27,9 +27,13 @@ final class NetworkReachability {
             else { connection = "other" }
             let constrained = path.isConstrained
             Task { @MainActor in
-                self?.isUnmetered = unmetered
-                self?.backupConnection = connection
-                self?.isConstrained = constrained
+                guard let self else { return }
+                let connectionRecovered = (connected && !self.isConnected) || (unmetered && !self.isUnmetered)
+                self.isConnected = connected
+                self.isUnmetered = unmetered
+                self.backupConnection = connection
+                self.isConstrained = constrained
+                if connectionRecovered { SyncManager.shared.resumeBackupInForeground(scanForNewPhotos: true) }
             }
         }
         monitor.start(queue: DispatchQueue(label: "com.kindlingsignal.kindred.reachability"))
