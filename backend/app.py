@@ -46,6 +46,7 @@ def supports_route(route):
         "/ugreen/people/{album_id}/photos/{photo_id}/mismatch", "/ugreen/people/{album_id}/birthday",
         "/ugreen/people/{album_id}/birth-story", "/ugreen/people/{album_id}/birth-story/photos",
         "/birthday-events", "/birthday-events/suggestions",
+        "/birthday-events/people", "/birthday-events/anniversaries",
         "/birthday-events/{event_id}", "/birthday-events/{event_id}/photos",
     }:
         return True
