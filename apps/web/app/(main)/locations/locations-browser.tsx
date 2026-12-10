@@ -3,7 +3,6 @@
 import { OptimizedPhoto } from "@/components/optimized-photo";
 
 import { useMemo } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { dateParam, replaceFilterParams } from "@/lib/filter-url";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -13,6 +12,7 @@ import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
 import { KxEmpty, KxErrorBanner, KxSkeletonRows } from "@/components/kx/states";
 import { tileSpan } from "@/components/kx/photos";
 import { ScrollLoad } from "@/components/kx/scroll-load";
+import { ChevronDownIcon, ChevronRightIcon, CloseIcon, PinIcon } from "@/components/kx/icons";
 import { LocationMap, type MapProvider } from "./location-map";
 import { EventLocations } from "./event-locations";
 
@@ -23,23 +23,32 @@ export function LocationsBrowser({ mapProvider }: { mapProvider: MapProvider | n
   const showPlaces = filters.get("view") !== "events" && !event;
   const from = dateParam(filters.get("date_from"));
   const to = dateParam(filters.get("date_to"));
+  const updateDates = (dates: { date_from?: string | null; date_to?: string | null }) =>
+    replaceFilterParams({ ...dates, view: showPlaces ? null : "events", event: null, place: null });
 
   return (
-    <main className="kx-page">
+    <main className="kx-page kx-location-page">
       <h1 className="kx-title">Locations</h1>
-      <div className="kx-chiprow" role="group" aria-label="Locations view">
-        <button className={`kx-chip${showPlaces ? " is-active" : ""}`} aria-pressed={showPlaces}
-          onClick={() => replaceFilterParams({ view: null, event: null })}>All photo locations</button>
-        <button className={`kx-chip${!showPlaces ? " is-active" : ""}`} aria-pressed={!showPlaces}
-          onClick={() => replaceFilterParams({ view: "events", place: null })}>Events</button>
-      </div>
-      <div className="kx-date-filter" role="group" aria-label="Location dates">
-        <label>From<input className="kx-input" type="date" value={from} max={to || undefined}
-          onChange={e => replaceFilterParams({ date_from: e.target.value, event: null, place: null })} /></label>
-        <label>To<input className="kx-input" type="date" value={to} min={from || undefined}
-          onChange={e => replaceFilterParams({ date_to: e.target.value, event: null, place: null })} /></label>
-        {(from || to) && <button className="kx-button"
-          onClick={() => replaceFilterParams({ date_from: null, date_to: null })}>Show all dates</button>}
+      <div className="kx-location-toolbar">
+        <div className="kx-location-tabs" role="group" aria-label="Locations view">
+          <button className={`kx-chip${showPlaces ? " is-active" : ""}`} aria-pressed={showPlaces}
+            onClick={() => replaceFilterParams({ view: null, event: null })}>Photos</button>
+          <button className={`kx-chip${!showPlaces ? " is-active" : ""}`} aria-pressed={!showPlaces}
+            onClick={() => replaceFilterParams({ view: "events", place: null })}>Events</button>
+        </div>
+        <details className="kx-location-dates">
+          <summary className="kx-button">
+            {from || to ? "Dates filtered" : "All dates"} <ChevronDownIcon size={16} />
+          </summary>
+          <div className="kx-location-date-fields" role="group" aria-label="Location dates">
+            <label>From<input className="kx-input" type="date" value={from} max={to || undefined}
+              onChange={e => updateDates({ date_from: e.target.value })} /></label>
+            <label>To<input className="kx-input" type="date" value={to} min={from || undefined}
+              onChange={e => updateDates({ date_to: e.target.value })} /></label>
+            {(from || to) && <button className="kx-button"
+              onClick={() => updateDates({ date_from: null, date_to: null })}>Clear dates</button>}
+          </div>
+        </details>
       </div>
       {showPlaces
         ? <PhotoLocations mapProvider={mapProvider} active={place} from={from} to={to} />
@@ -106,31 +115,19 @@ function PhotoLocations({ mapProvider, active, from, to }: {
     staleTime: 5 * 60 * 1000,
   });
 
+  const pinsById = useMemo(() => new Map(index.data?.pins.map(pin => [pin.id ?? pin.name, pin])), [index.data]);
   const current = active
-    ? selectedArea.data?.pages[0]?.locations[0] ?? [...approxPlaces, ...places].find(place => (place.id ?? place.name) === active)
+    ? selectedArea.data?.pages[0]?.locations[0] ??
+      [...approxPlaces, ...places].find(place => (place.id ?? place.name) === active) ??
+      pinsById.get(active)
     : undefined;
   const currentPhotos = useMemo(() => {
     if (selectedArea.data) return selectedArea.data.pages.flatMap(page => page.locations.flatMap(place => place.photos));
     return current?.id ? [] : current?.photos ?? [];
   }, [current, selectedArea.data]);
   const mapped = index.data?.pins ?? [];
-  const locationCounts = useMemo(() => {
-    let gpsCount = 0;
-    let gpsAreas = 0;
-    let approximateCount = 0;
-    const pins = new Map<string, LocationGroup>();
-    for (const pin of index.data?.pins ?? []) {
-      pins.set(pin.id ?? pin.name, pin);
-      if (pin.precision === "country") approximateCount += pin.count;
-      else {
-        gpsCount += pin.count;
-        gpsAreas += 1;
-      }
-    }
-    return { gpsCount, gpsAreas, approximateCount, pins };
-  }, [index.data]);
   const showMap = mapProvider !== null && mapped.length > 0;
-
+  const showMapPane = showMap || Boolean(mapProvider && index.isPending);
 
   const lightboxPhotos = useMemo<LightboxPhoto[]>(
     () =>
@@ -145,11 +142,29 @@ function PhotoLocations({ mapProvider, active, from, to }: {
       })),
     [currentPhotos],
   );
+  const gpsTitle = data?.pages[0]?.grouping === "gps" ? "GPS areas" : "Places";
+  const preview = currentPhotos[0] ?? current?.photos[0];
+
+  function placeRow(place: LocationGroup) {
+    const key = place.id ?? place.name;
+    const cover = place.photos[0];
+    return (
+      <button key={key} type="button" className={`kx-placerow${active === key ? " is-active" : ""}`}
+        onClick={() => setActive(active === key ? null : key)} aria-pressed={active === key}>
+        <span className="kx-place-cover" aria-hidden="true">
+          {cover ? <OptimizedPhoto photoId={cover.photo_id} video={cover.media_kind === "video"} /> : <PinIcon size={18} />}
+        </span>
+        <span className="kx-placerow-body"><strong>{place.name}</strong></span>
+        <span className="kx-place-count">{fmt.format(place.count)}</span>
+        <ChevronRightIcon size={15} className="kx-place-chevron" />
+      </button>
+    );
+  }
 
   return (
     <>
       {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}
-      {!error && isPending && <KxSkeletonRows count={6} height={64} />}
+      {!error && isPending && !showMapPane && <KxSkeletonRows count={6} height={64} />}
       {!error && !isPending && places.length === 0 && approxPlaces.length === 0 && (
         <KxEmpty
           title={from || to ? "No locations match these dates." : "Nothing here yet."}
@@ -158,71 +173,62 @@ function PhotoLocations({ mapProvider, active, from, to }: {
       )}
 
       {index.error && <KxErrorBanner detail={index.error.message} onRetry={() => void index.refetch()} />}
-      {showMap && <p className="kx-lede">
-        {fmt.format(locationCounts.gpsCount)} geotagged items in {fmt.format(locationCounts.gpsAreas)} GPS areas
-        {locationCounts.approximateCount > 0 && ` · ${fmt.format(locationCounts.approximateCount)} items with approximate country tags`}
-      </p>}
-      {mapProvider && index.isPending && places.length > 0 && <p role="status">Loading map pins…</p>}
-      {(places.length > 0 || approxPlaces.length > 0 || showMap) && (
-        <div className={showMap ? "kx-locations has-map" : "kx-locations"}>
-          {showMap && (
+      {(places.length > 0 || approxPlaces.length > 0 || showMapPane) && (
+        <div className={showMapPane ? "kx-locations has-map" : "kx-locations"}>
+          {showMapPane && (
             <section className="kx-mappane" aria-label="Map of photo locations">
-              <LocationMap
+              {showMap ? <LocationMap
                 key={`${from}:${to}`}
                 provider={mapProvider}
                 locations={mapped}
                 selectedLocation={active}
                 onSelect={setActive}
                 renderPopup={id => {
-                  const pin = locationCounts.pins.get(id);
+                  const pin = pinsById.get(id);
                   if (!pin) return null;
-                  const preview = current?.id === id ? currentPhotos[0] : undefined;
                   return (
                     <div className="kx-event-map-option">
-                      <button type="button" onClick={() => setActive(id)}>
-                        <strong>{fmt.format(pin.count)} {pin.count === 1 ? "item" : "items"}</strong>
-                        <span>{pin.name}{pin.precision === "country" ? " · Approximate location" : ""}</span>
-                      </button>
-                      {preview && <button className="kx-event-location-photo" type="button"
-                        aria-label={preview.photo_title || "Open photo"}
-                        onClick={() => openLightbox(preview.photo_id, lightboxPhotos)}>
-                        <OptimizedPhoto photoId={preview.photo_id} video={preview.media_kind === "video"} />
-                      </button>}
-                      {preview && <Link href="#location-photos" scroll>Browse photos</Link>}
+                      <strong>{pin.name}</strong>
+                      <span>{fmt.format(pin.count)} {pin.count === 1 ? "item" : "items"}
+                        {pin.precision === "country" ? " · Approximate location" : ""}</span>
+                      <a className="kx-location-action" href="#location-photos">View photos</a>
                     </div>
                   );
                 }}
-              />
+              /> : <p className="kx-map-status" role="status">Loading map pins…</p>}
             </section>
           )}
 
-          <div className="kx-card kx-places-list">
-            {[
-              { title: "Approximate locations", rows: approxPlaces },
-              { title: data?.pages[0]?.grouping === "gps" ? "GPS areas" : "Places", rows: places },
-            ].filter(group => group.rows.length > 0).map(group => (
-              <section key={group.title} aria-label={group.title}>
-                <div className="kx-cardhead"><h2>{group.title}</h2></div>
-                {group.rows.map(place => {
-                  const key = place.id ?? place.name;
-                  const cover = place.photos[0];
-                  return (
-                    <button
-                      key={key}
-                      className={`kx-placerow${active === key ? " is-active" : ""}`}
-                      onClick={() => setActive(active === key ? null : key)}
-                      aria-pressed={active === key}
-                    >
-                      {cover && <OptimizedPhoto photoId={cover.photo_id} />}
-                      <span className="kx-placerow-body"><strong>{place.name}</strong></span>
-                      <span className="kx-cardmeta tail">{fmt.format(place.count)}</span>
-                    </button>
-                  );
-                })}
-              </section>
-            ))}
-            {hasNextPage && !isFetchingNextPage && <ScrollLoad onReach={() => void fetchNextPage()} />}
-          </div>
+          <aside className="kx-location-rail" aria-label="Browse locations">
+            {current && <section className="kx-location-selection" aria-label="Selected location">
+              {preview && <button type="button" className="kx-location-selection-cover"
+                aria-label={preview.photo_title || "Open photo"}
+                onClick={() => openLightbox(preview.photo_id, lightboxPhotos.length ? lightboxPhotos : [preview])}>
+                <OptimizedPhoto photoId={preview.photo_id} video={preview.media_kind === "video"} />
+              </button>}
+              <div className="kx-location-selection-body">
+                <h2>{current.name}</h2>
+                {current.precision === "country" && <p>Approximate location</p>}
+                <a className="kx-location-action" href="#location-photos">View photos <ChevronRightIcon size={15} /></a>
+              </div>
+              <button type="button" className="kx-location-clear" aria-label="Clear location selection"
+                onClick={() => setActive(null)}><CloseIcon size={16} /></button>
+            </section>}
+            <div className="kx-places-list">
+              {approxPlaces.length > 0 && <section aria-label="Approximate locations">
+                <h2 className="kx-location-list-heading">Approximate locations</h2>
+                {approxPlaces.map(placeRow)}
+              </section>}
+              {places.length > 0 && <section aria-label={gpsTitle}>
+                <details className="kx-gps-areas" open={approxPlaces.length === 0}>
+                  <summary className="kx-location-list-heading">{gpsTitle}<ChevronDownIcon size={16} /></summary>
+                  {places.map(placeRow)}
+                  {hasNextPage && !isFetchingNextPage && <ScrollLoad onReach={() => void fetchNextPage()} />}
+                </details>
+              </section>}
+              {isPending && <KxSkeletonRows count={4} height={52} />}
+            </div>
+          </aside>
         </div>
       )}
 
@@ -234,18 +240,13 @@ function PhotoLocations({ mapProvider, active, from, to }: {
       />}
 
       {current && (
-        <>
-          <div id="location-photos" className="kx-chiprow" style={{ marginTop: 30 }}>
-            <span className="kx-field-label" style={{ width: "auto", alignSelf: "center" }}>
-              {current.name}
-            </span>
-            <span className="kx-cardmeta" style={{ alignSelf: "center" }}>
+        <section id="location-photos" className="kx-location-gallery" aria-label={`Photos in ${current.name}`}>
+          <div className="kx-location-gallery-heading">
+            <h2>{current.name}</h2>
+            <span>
               {fmt.format(current.count)} {current.count === 1 ? "item" : "items"}
               {current.precision === "country" ? " · Approximate location" : ""}
             </span>
-            <button className="kx-chip" style={{ marginLeft: "auto" }} onClick={() => setActive(null)}>
-              Clear
-            </button>
           </div>
           <div className="kx-daygrid">
             {currentPhotos.map((photo, index) => (
@@ -261,7 +262,7 @@ function PhotoLocations({ mapProvider, active, from, to }: {
           </div>
           {selectedArea.hasNextPage && !selectedArea.isFetchingNextPage &&
             <ScrollLoad onReach={() => void selectedArea.fetchNextPage()} />}
-        </>
+        </section>
       )}
     </>
   );

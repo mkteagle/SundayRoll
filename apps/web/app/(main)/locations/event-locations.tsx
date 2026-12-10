@@ -7,6 +7,7 @@ import { albumDate, eventSection, newestAlbumFirst, type Album } from "@/compone
 import { ScrollLoad } from "@/components/kx/scroll-load";
 import { KxEmpty, KxErrorBanner, KxSkeletonRows } from "@/components/kx/states";
 import { OptimizedPhoto } from "@/components/optimized-photo";
+import { ChevronRightIcon, CloseIcon, PinIcon } from "@/components/kx/icons";
 import { useLightbox } from "@/components/photo-lightbox";
 import { BACKEND, fmt } from "@/lib/constants";
 import { replaceFilterParams } from "@/lib/filter-url";
@@ -120,38 +121,48 @@ export function EventLocations({ mapProvider, active, from, to }: {
             />
           </section>
         )}
-        <div className="kx-event-location-panel">
+        <aside className="kx-location-rail" aria-label="Browse event locations">
           {selected && (
-            <section className="kx-card kx-event-location-detail" aria-label={selected.name}>
-              {photoId && <button type="button" className="kx-event-location-photo"
+            <section className="kx-location-selection" aria-label="Selected event">
+              {photoId && <button type="button" className="kx-location-selection-cover"
                 aria-label={`Open ${mediaKind} from ${selected.name}`}
                 onClick={() => openLightbox(photoId, [{
                   photo_id: photoId, thumb_url: "", photo_title: selected.name, media_kind: mediaKind,
                 }])}>
                 <OptimizedPhoto photoId={photoId} video={mediaKind === "video"} />
               </button>}
-              <div className="kx-event-location-heading">
+              <div className="kx-location-selection-body">
                 <h2>{selected.name}</h2>
                 {details(selected) && <p>{details(selected)}</p>}
-                <Link className="kx-button" href={albumLink(selected)}>Open album</Link>
+                <Link className="kx-location-action" href={albumLink(selected)}>
+                  Open album <ChevronRightIcon size={15} />
+                </Link>
               </div>
+              <button type="button" className="kx-location-clear" aria-label="Clear event selection"
+                onClick={() => selectEvent(null)}><CloseIcon size={16} /></button>
             </section>
           )}
-          <div className="kx-card kx-places-list">
-            <div className="kx-cardhead"><h2>Events</h2></div>
+          <div className="kx-places-list">
+            <h2 className="kx-location-list-heading">Event albums</h2>
             {events.slice(0, visible).map(album => (
               <button key={album.id} type="button" className={`kx-placerow${active === album.id ? " is-active" : ""}`}
                 aria-pressed={active === album.id} onClick={() => selectEvent(active === album.id ? null : album.id)}>
+                <span className="kx-place-cover" aria-hidden="true">
+                  {album.cover_photo_id
+                    ? <OptimizedPhoto photoId={album.cover_photo_id} video={album.cover_media_kind === "video"} />
+                    : <PinIcon size={18} />}
+                </span>
                 <span className="kx-placerow-body">
                   <strong>{album.name}</strong>
-                  {details(album) && <span className="kx-cardmeta">{details(album)}</span>}
+                  {details(album) && <small>{details(album)}</small>}
                 </span>
-                <span className="kx-cardmeta tail">{fmt.format(album.photo_count)} {album.photo_count === 1 ? "item" : "items"}</span>
+                <span className="kx-place-count">{fmt.format(album.photo_count)}</span>
+                <ChevronRightIcon size={15} className="kx-place-chevron" />
               </button>
             ))}
             {visible < events.length && <ScrollLoad onReach={() => setVisible(count => count + PAGE_SIZE)} />}
           </div>
-        </div>
+        </aside>
       </div>
     </>
   );

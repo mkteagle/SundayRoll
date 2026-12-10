@@ -7,6 +7,7 @@ import { useTheme } from "@/components/kx/theme";
 import type { MapProps } from "./location-map";
 
 const PIN_COLOR = "#bc711f";
+const COUNTRY_PIN_COLOR = "#594732";
 const ACTIVE_PIN_COLOR = "#f6cb51";
 
 export default function AppleMap({ token, locations, selectedLocation, onSelect, renderPopup }: MapProps & { token: string }) {
@@ -81,8 +82,8 @@ export default function AppleMap({ token, locations, selectedLocation, onSelect,
         { latitude: place.lat, longitude: place.lng },
         {
           title: place.precision === "country" ? `${place.name} (approximate)` : place.name,
-          color: PIN_COLOR,
-          clusteringIdentifier: "locations",
+          color: place.precision === "country" ? COUNTRY_PIN_COLOR : PIN_COLOR,
+          clusteringIdentifier: place.precision === "country" ? undefined : "locations",
           titleVisibility: kit.FeatureVisibility.Hidden,
           subtitleVisibility: kit.FeatureVisibility.Hidden,
           glyphText: place.stacked ? String(place.stacked) : place.precision === "country" ? "≈" : undefined,
@@ -104,14 +105,20 @@ export default function AppleMap({ token, locations, selectedLocation, onSelect,
 
   useEffect(() => {
     if (!runtime) return;
-    for (const { id, marker } of annotations.current) {
+    for (const [index, { id, marker }] of annotations.current.entries()) {
       const active = id === selectedLocation;
-      marker.color = active ? ACTIVE_PIN_COLOR : PIN_COLOR;
-      if (active) runtime.map.center = marker.coordinate;
+      const approximate = locations[index]?.precision === "country";
+      marker.color = active ? ACTIVE_PIN_COLOR : approximate ? COUNTRY_PIN_COLOR : PIN_COLOR;
+      if (active) {
+        const { span } = runtime.map.region;
+        const latitudeDelta = approximate ? 8 : Math.min(span.latitudeDelta, 0.18);
+        const longitudeDelta = approximate ? 10 : Math.min(span.longitudeDelta, 0.24);
+        runtime.map.setRegionAnimated({ center: marker.coordinate, span: { latitudeDelta, longitudeDelta } });
+      }
     }
   }, [runtime, selectedLocation, locations]);
 
-  const preview = popup && locations.some(place => (place.id ?? place.name) === popup) ? renderPopup?.(popup) : null;
+  const preview = popup && popup === selectedLocation ? renderPopup?.(popup) : null;
 
   return (
     <>

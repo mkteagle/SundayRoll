@@ -65,11 +65,12 @@ function FlyToSelected({
   const location = locations.find((place) => (place.id ?? place.name) === selectedLocation);
   const latitude = location?.lat;
   const longitude = location?.lng;
+  const approximate = location?.precision === "country";
 
   useEffect(() => {
     if (latitude === undefined || longitude === undefined) return;
-    map.flyTo([latitude, longitude], Math.max(map.getZoom(), 13), { duration: 0.55 });
-  }, [selectedLocation, latitude, longitude, map]);
+    map.flyTo([latitude, longitude], approximate ? 6 : Math.max(map.getZoom(), 12), { duration: 0.55 });
+  }, [selectedLocation, latitude, longitude, approximate, map]);
 
   return null;
 }
