@@ -28,7 +28,7 @@ export function MobileSetupDialog({ onClose }: { onClose: () => void }) {
         <span className="kx-pair-heading-icon" aria-hidden="true"><QrIcon /></span>
         <div>
           <h2 id={titleID}>Mobile setup</h2>
-          <p>In Kindred on your iPhone, tap <strong>Scan a pairing code</strong> to sign in to this household.</p>
+          <p>In Sunday Roll on your iPhone, tap <strong>Scan a pairing code</strong> to sign in to this household.</p>
         </div>
         <button className="kx-iconbutton" aria-label="Close mobile setup" type="button" onClick={() => dialogRef.current?.close()}>
           <CloseIcon />

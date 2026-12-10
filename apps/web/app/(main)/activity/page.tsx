@@ -96,7 +96,7 @@ export default function ActivityPage() {
           </div>
         </>
       )}
-      <p className={styles.note}>“Added to library” is when Kindred created the catalog record, not when the photo was taken.
+      <p className={styles.note}>“Added to library” is when Sunday Roll created the catalog record, not when the photo was taken.
         Older records may reflect catalog migration. “Indexing completed” means analysis finished; it does not guarantee a face was found.
         This history records completed work, not failed attempts or files still waiting.</p>
       {dataUpdatedAt > 0 && <p className={styles.note}>Last checked {new Date(dataUpdatedAt).toLocaleTimeString()}</p>}

@@ -101,7 +101,7 @@ export function ViewerWindow({ params }: { params: ViewerParams }) {
 
   return (
     <div className="k-root">
-      <TitleBar title={`Kindred — ${title}`} />
+      <TitleBar title={`Sunday Roll — ${title}`} />
       <div className="k-body" style={{ background: "var(--k-stage)" }}>
         <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column" }}>
           <div

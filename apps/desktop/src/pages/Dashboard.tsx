@@ -178,7 +178,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: "uploads" | "sou
           <QuickLink
             eyebrow="Backend indexing"
             title={scanTrigger.state === "running" ? "Triggering…" : "Run a scan"}
-            sub="Index recent uploads into Kindred so they appear on the web app."
+            sub="Index recent uploads into Sunday Roll so they appear on the web app."
             onClick={triggerIndex}
             tone="default"
           />

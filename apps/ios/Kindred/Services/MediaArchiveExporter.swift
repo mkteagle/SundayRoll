@@ -10,7 +10,7 @@ final class SharedMediaArchive: Identifiable, Sendable {
 
     init(directory: URL) {
         self.directory = directory
-        url = directory.appendingPathComponent("Kindred Originals.zip")
+        url = directory.appendingPathComponent("Sunday Roll Originals.zip")
     }
 
     deinit {

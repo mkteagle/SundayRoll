@@ -134,7 +134,7 @@ struct StorageSettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if canReadPhotos {
                     Text(photos.uploadedCount > 0
-                         ? "Kindred verifies both the NAS and Flickr copies before removing an item."
+                         ? "Sunday Roll verifies both the NAS and Flickr copies before removing an item."
                          : "No backed-up items from this device.")
                         .font(.kindredCaption)
                         .foregroundStyle(KindredTheme.inkSecondary)

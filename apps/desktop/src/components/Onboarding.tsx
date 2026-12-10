@@ -80,7 +80,7 @@ export function Onboarding({ initial, onSaved }: Props) {
         {/* Header */}
         <div className="text-center mb-8">
           <div className="h-eyebrow mb-2" style={{ color: "var(--color-mist)" }}>
-            Step 1 · Connect to Kindred
+            Step 1 · Connect to Sunday Roll
           </div>
           <h1 className="h-display" style={{ fontSize: 28, lineHeight: 1.15 }}>
             Tell the agent where home is.
@@ -140,7 +140,7 @@ export function Onboarding({ initial, onSaved }: Props) {
             hint={
               initial.api_key_set
                 ? "A key is saved. Leave blank to keep it, or enter a new one to replace."
-                : "Starts with knd_. Create one in Kindred under Settings → API Keys."
+                : "Starts with knd_. Create one in Sunday Roll under Settings → API Keys."
             }
             action={
               apiKey.length > 0 && (

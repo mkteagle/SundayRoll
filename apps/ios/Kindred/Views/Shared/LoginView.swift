@@ -122,7 +122,7 @@ struct LoginView: View {
                             .disabled(authenticating)
                             .padding(.top, 16)
                     } else {
-                        Link("Set up a Kindred server", destination: URL(string: "https://github.com/mkteagle/kindred#self-hosting-guide")!)
+                        Link("Set up a Sunday Roll server", destination: URL(string: "https://github.com/mkteagle/SundayRoll#self-hosting-guide")!)
                             .font(.kindredCaption)
                             .foregroundStyle(KindredTheme.pine)
                             .padding(.top, 16)
@@ -417,7 +417,7 @@ struct JoinView: View {
                 }
             }
             .kindredPaperBackground()
-            .navigationTitle("Join Kindred")
+            .navigationTitle("Join Sunday Roll")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

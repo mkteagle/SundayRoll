@@ -227,7 +227,7 @@ function ShareViewer({ params }: { params: Promise<{ token: string }> }) {
       )}
 
       <footer className="share-foot">
-        <span>Shared from Kindred</span>
+        <span>Shared from Sunday Roll</span>
       </footer>
     </main>
   );

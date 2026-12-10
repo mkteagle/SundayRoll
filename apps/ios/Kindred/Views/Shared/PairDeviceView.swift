@@ -42,7 +42,7 @@ struct PairDeviceView: View {
                 confirm(initialPairing)
             }
             .confirmationDialog(
-                "Connect to this Kindred server?", isPresented: $confirmingPairing,
+                "Connect to this Sunday Roll server?", isPresented: $confirmingPairing,
                 titleVisibility: .visible, presenting: pendingPairing
             ) { pairing in
                 Button("Connect") { Task { await claim(pairing) } }
@@ -94,7 +94,7 @@ struct PairDeviceView: View {
 
     private var scanner: some View {
         VStack(spacing: 16) {
-            Text("On a computer, open Kindred and go to Settings → Pair a device. Point your camera at the code it shows.")
+            Text("On a computer, open Sunday Roll and go to Settings → Pair a device. Point your camera at the code it shows.")
                 .font(.subheadline)
                 .foregroundStyle(KindredTheme.inkBody)
                 .multilineTextAlignment(.center)
@@ -143,7 +143,7 @@ struct PairDeviceView: View {
             } header: {
                 Text("Pairing code")
             } footer: {
-                Text("Shown in Kindred on your computer, under Settings → Pair a device.")
+                Text("Shown in Sunday Roll on your computer, under Settings → Pair a device.")
             }
 
             Section {
@@ -155,7 +155,7 @@ struct PairDeviceView: View {
                 Text("Server address")
             } footer: {
                 Text(PairingService.storedServerURL().map { "Leave blank to use \($0)." }
-                     ?? "The address of your household's Kindred server.")
+                     ?? "The address of your household's Sunday Roll server.")
             }
 
             Section {
@@ -189,12 +189,12 @@ struct PairDeviceView: View {
 
     private func handle(_ scanned: String, server: String? = nil) {
         guard var pairing = PairingService.parse(scanned) else {
-            status = .failed("That doesn't look like a Kindred pairing code.")
+            status = .failed("That doesn't look like a Sunday Roll pairing code.")
             return
         }
         if let server, !server.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard let typed = PairingService.normaliseServer(server) else {
-                status = .failed("Enter your Kindred server’s HTTPS address.")
+                status = .failed("Enter your Sunday Roll server’s HTTPS address.")
                 return
             }
             pairing = PairingService.Pairing(serverURL: typed, code: pairing.code)

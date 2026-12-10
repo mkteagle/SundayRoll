@@ -156,7 +156,7 @@ final class SyncManager: NSObject, PHPhotoLibraryChangeObserver {
               UIApplication.shared.applicationState == .active else { return }
         let request = BGContinuedProcessingTaskRequest(
             identifier: Self.continuedBackupID,
-            title: "Backing up to Kindred",
+            title: "Backing up to Sunday Roll",
             subtitle: "Uploading the items you selected"
         )
         request.strategy = .fail

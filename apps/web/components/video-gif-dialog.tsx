@@ -24,7 +24,7 @@ export default function VideoGifDialog({ src, title, initialStart, onClose }: Pr
   const minLength = Math.min(0.1, duration);
   const valid = duration > 0 && start !== "" && length !== "" && startNumber >= 0 &&
     lengthNumber >= minLength && lengthNumber <= MAX_GIF_DURATION && startNumber + lengthNumber <= duration + 0.00001;
-  const filename = `${title.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[\\/:*?"<>|]/g, "-").trim().slice(0, 110) || "Kindred clip"}.gif`;
+  const filename = `${title.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[\\/:*?"<>|]/g, "-").trim().slice(0, 110) || "Sunday Roll clip"}.gif`;
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -37,7 +37,7 @@ export default function VideoGifDialog({ src, title, initialStart, onClose }: Pr
 
   function loadMetadata(element: HTMLVideoElement) {
     if (!Number.isFinite(element.duration) || element.duration <= 0) {
-      setError("Kindred couldn’t read the duration of this video.");
+      setError("Sunday Roll couldn’t read the duration of this video.");
       return;
     }
     const clip = gifClip(element.duration, initialStart, 3);

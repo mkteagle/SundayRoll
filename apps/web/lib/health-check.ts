@@ -131,7 +131,7 @@ export async function getHealthReport(config: Config, requestService: RequestSer
   const nasSignal = AbortSignal.timeout(5_000);
   const nasHealth = checkApi(requestService, nas, nasSignal);
   const web: HealthCheck = {
-    id: "web", provider: "Vercel", label: "Kindred web", latencyMs: null,
+    id: "web", provider: "Vercel", label: "Sunday Roll web", latencyMs: null,
     ...vercelRuntime
       ? healthy("This report was served by the Vercel deployment.")
       : unknown("This report is running outside Vercel."),

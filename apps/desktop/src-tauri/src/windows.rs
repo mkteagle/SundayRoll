@@ -94,11 +94,11 @@ impl WindowRegistry {
 /// Default size and minimum for each kind, straight from the mock dimensions.
 fn defaults_for(kind: &str) -> Result<(f64, f64, f64, f64, &'static str)> {
     Ok(match kind {
-        "library" => (1180.0, 720.0, 900.0, 560.0, "Kindred — All photos"),
-        "viewer" => (1080.0, 700.0, 760.0, 520.0, "Kindred"),
+        "library" => (1180.0, 720.0, 900.0, 560.0, "Sunday Roll — All photos"),
+        "viewer" => (1080.0, 700.0, 760.0, 520.0, "Sunday Roll"),
         "review" => (980.0, 660.0, 760.0, 520.0, "Review"),
-        "settings" => (900.0, 620.0, 700.0, 480.0, "Kindred — Settings"),
-        "uploader" => (1100.0, 720.0, 900.0, 600.0, "Kindred Uploader"),
+        "settings" => (900.0, 620.0, 700.0, 480.0, "Sunday Roll — Settings"),
+        "uploader" => (1100.0, 720.0, 900.0, 600.0, "Sunday Roll Uploader"),
         other => return Err(AppError::Other(format!("unknown window kind: {}", other))),
     })
 }

@@ -1024,7 +1024,7 @@ final class FlickrUploader {
             case .invalidServerOffset:
                 return "The server returned an invalid upload position. The original was not deleted."
             case .finalizationTimedOut:
-                return "The NAS is still finishing this upload. Kindred will check it again later."
+                return "The NAS is still finishing this upload. Sunday Roll will check it again later."
             }
         }
     }

@@ -41,7 +41,7 @@ export default function HealthPage() {
       <div className={styles.heading}>
         <div>
           <h2 id="health-heading" className="kx-setting-title">Health check</h2>
-          <p className={styles.subtitle}>Connectivity and availability for your Kindred services.</p>
+          <p className={styles.subtitle}>Connectivity and availability for your Sunday Roll services.</p>
         </div>
         <button className="kx-button" type="button" disabled={!user || isFetching} onClick={() => void refetch()}>
           {isFetching ? "Checking…" : "Refresh"}

@@ -7,7 +7,7 @@ A Docker-capable NAS can run the web app, API, and PostgreSQL together. UGREEN U
 
 ## Start a private installation
 
-1. Clone [the repository](https://github.com/mkteagle/kindred) onto the NAS.
+1. Clone [the repository](https://github.com/mkteagle/SundayRoll) onto the NAS.
 2. Open `deploy/ugreen`. Copy `.env.example` to `.env`, replace the placeholder secrets, and leave `RAILWAY_DATABASE_URL` blank for local PostgreSQL. Use your own web and API HTTPS addresses. Leave `COMPOSE_PROFILES` and `CLOUDFLARE_TUNNEL_TOKEN` empty until your private setup works.
 3. Start the core services through UGOS **Docker → Project**, or run the following from the cloned repository.
 

@@ -27,7 +27,7 @@ final class IntelligenceState {
     }
 
     // Status info (mock for now)
-    let modelVersion = "Kindred Vision \u{00b7} v3.2.1"
+    let modelVersion = "Sunday Roll Vision \u{00b7} v3.2.1"
     let modelSize = "214 MB"
     let lastUpdated = "Apr 18"
     let serverStatus = "Connected"
@@ -655,7 +655,7 @@ struct IntelligenceExplainerSheet: View {
 
     private var qaSection: some View {
         let qas: [(String, String)] = [
-            ("Does Kindred see my photos?", "No. Recognition runs on your own server. Storage is end-to-end with Flickr."),
+            ("Does Sunday Roll see my photos?", "No. Recognition runs on your own server. Storage is end-to-end with Flickr."),
             ("What if I share with the household?", "Detections sync as labels (e.g. \u{201c}Maya\u{201d}, \u{201c}Lake Galena\u{201d}) \u{2014} not raw recognition data."),
             ("Can I turn it off?", "Yes. Existing groups freeze; new photos stop being sorted."),
         ]
@@ -738,7 +738,7 @@ struct IntelligenceOnboardingView: View {
                 Spacer().frame(height: 18)
 
                 // Title
-                Text("Let Kindred sort your\nlibrary, privately.")
+                Text("Let Sunday Roll sort your\nlibrary, privately.")
                     .font(.display(24, weight: .bold))
                     .foregroundStyle(KindredTheme.ash)
                     .multilineTextAlignment(.center)

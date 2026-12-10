@@ -1,4 +1,4 @@
-# Kindred for desktop
+# Sunday Roll for desktop
 
 Rust + Tauri. Native window chrome, a real menu bar, multi-window, drag-out to
 Finder, and an offline cache — the things the web app cannot have.

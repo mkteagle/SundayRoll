@@ -123,7 +123,7 @@ export function ReviewWindow({ params }: { params: ReviewParams }) {
     // rejected in future.
     if (
       !confirm(
-        `Discard this group of ${current.det_count} faces? Kindred will stop suggesting faces like it.`,
+        `Discard this group of ${current.det_count} faces? Sunday Roll will stop suggesting faces like it.`,
       )
     ) {
       return;

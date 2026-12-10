@@ -83,7 +83,7 @@ fun LoginScreen(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "K",
+                text = "S",
                 style = KindredType.display(36),
                 color = KindredColors.OnAccentInk,
             )
@@ -276,7 +276,7 @@ fun LoginScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = "New to Kindred?",
+                text = "New to Sunday Roll?",
                 style = KindredType.BodySmall,
                 color = KindredColors.InkBody,
             )

@@ -465,7 +465,7 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
 
           {isPending && <KxSkeletonGrid count={18} />}
           {!isPending && !error && photos.length === 0 && (junkOnly
-            ? <KxEmpty title="No marked photos here" body="Photos that Kindred marks will appear here." />
+            ? <KxEmpty title="No marked photos here" body="Photos that Sunday Roll marks will appear here." />
             : professional ? <KxEmpty title="No professional photos match these filters" body={professionalOnly ? "Clear the date filter or browse all photos." : "Choose another date or select All media."}
                 action={professionalOnly ? { label: "Browse the library", href: "/gallery" } : undefined} /> : <KxEmptyLibrary />)}
           {error && (

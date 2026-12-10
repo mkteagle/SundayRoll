@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="screenshots/appstore/iphone/01_home_feed.png" width="200" alt="Kindred Photos home feed" />
+  <img src="screenshots/appstore/iphone/01_home_feed.png" width="200" alt="Sunday Roll home feed" />
 </p>
 
-<h1 align="center">Kindred Photos</h1>
+<h1 align="center">Sunday Roll</h1>
 
 <p align="center">
   <em>A calmer home for family photos.</em>
 </p>
 
 <p align="center">
-  <a href="https://kindredphotos.app"><img src="https://img.shields.io/badge/web-kindredphotos.app-4f46e5?style=flat-square" alt="Website" /></a>
-  <a href="https://kindredphotos.app/demo"><img src="https://img.shields.io/badge/demo-try%20it%20live-f59e0b?style=flat-square" alt="Live Demo" /></a>
+  <a href="https://sundayroll.app"><img src="https://img.shields.io/badge/web-sundayroll.app-4f46e5?style=flat-square" alt="Website" /></a>
+  <a href="https://sundayroll.app/demo"><img src="https://img.shields.io/badge/demo-try%20it%20live-f59e0b?style=flat-square" alt="Live Demo" /></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-AGPL--3.0-22c55e?style=flat-square" alt="License" /></a>
   <img src="https://img.shields.io/badge/backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/frontend-Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js" />
@@ -19,7 +19,7 @@
 
 ---
 
-Kindred is a **self-hosted family photo organizer** that runs on a NAS or another computer you control. It stores originals on your NAS, uses your PostgreSQL database for the catalog, and can back up supported uploads to Flickr. Kindred adds face clustering, pet and vehicle recognition, natural-language search, text extraction, and a household model so the whole family can enjoy the library together.
+Sunday Roll is a **self-hosted family photo organizer** that runs on a NAS or another computer you control. It stores originals on your NAS, uses your PostgreSQL database for the catalog, and can back up supported uploads to Flickr. Sunday Roll adds face clustering, pet and vehicle recognition, natural-language search, text extraction, and a household model so the whole family can enjoy the library together.
 
 No cloud lock-in. No subscription. Your photos, your server.
 
@@ -94,7 +94,7 @@ Select two or more people and instantly see every photo where they appear togeth
                       +--------+---------+
                                |
                       +--------+---------+
-                      |   Kindred API    |
+                      |  Sunday Roll API |
                       |   (FastAPI)      |
                       |                  |
                       |  InsightFace     |
@@ -112,7 +112,7 @@ Select two or more people and instantly see every photo where they appear togeth
     +-------------------+            +---------------------+
 ```
 
-**How it works:** The admin connects their Flickr account during setup. Kindred periodically syncs the photo list from Flickr, downloads images for analysis, runs AI models (face detection, CLIP embedding, object detection, OCR), and stores the resulting metadata and vector embeddings in PostgreSQL with pgvector. The original photos always remain on Flickr. Clients (web and iOS) talk to the Kindred API for everything -- browsing, searching, uploading -- and photo images are proxied through the API from Flickr.
+**How it works:** The admin connects their Flickr account during setup. Sunday Roll periodically syncs the photo list from Flickr, downloads images for analysis, runs AI models (face detection, CLIP embedding, object detection, OCR), and stores the resulting metadata and vector embeddings in PostgreSQL with pgvector. The original photos always remain on Flickr. Clients (web and iOS) talk to the Sunday Roll API for everything -- browsing, searching, uploading -- and photo images are proxied through the API from Flickr.
 
 ---
 
@@ -128,8 +128,8 @@ Select two or more people and instantly see every photo where they appear togeth
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/mkteagle/kindred.git
-cd kindred
+git clone https://github.com/mkteagle/SundayRoll.git
+cd SundayRoll
 ```
 
 ### 2. Configure the backend
@@ -190,7 +190,7 @@ For an all-in-one NAS installation, see the [NAS setup guide](apps/web/content/d
 
 ### 6. iOS app
 
-Set `PUBLIC_API_URL` and `PUBLIC_WEB_URL` to your installation’s HTTPS addresses. Set up the first owner before exposing the server to the internet. In Kindred on the web, sign in and open **Mobile setup**, then scan the one-time code from the iOS app. To sign in with a password or use an invitation on iOS, choose **Enter server address** and use the same API address.
+Set `PUBLIC_API_URL` and `PUBLIC_WEB_URL` to your installation’s HTTPS addresses. Set up the first owner before exposing the server to the internet. In Sunday Roll on the web, sign in and open **Mobile setup**, then scan the one-time code from the iOS app. To sign in with a password or use an invitation on iOS, choose **Enter server address** and use the same API address.
 
 The household owner manages Flickr from the web integration settings. Each installation uses its own database and storage credentials.
 
@@ -200,9 +200,9 @@ Follow the [in-place NAS library guide](docs/nas-library-indexing.md) to catalog
 
 ## Live Demo
 
-Try Kindred without setting anything up:
+Try Sunday Roll without setting anything up:
 
-**[kindredphotos.app/demo](https://kindredphotos.app/demo)**
+**[sundayroll.app/demo](https://sundayroll.app/demo)**
 
 The demo runs with stock photography from [Pexels](https://www.pexels.com/) and pre-computed AI data. It showcases the full browsing experience -- people, pets, vehicles, scenes, search, and the Together feature -- without connecting to a real Flickr account.
 
@@ -226,7 +226,7 @@ The demo runs with stock photography from [Pexels](https://www.pexels.com/) and 
 ## Project Structure
 
 ```
-kindred/
+SundayRoll/
   apps/
     web/           Next.js web frontend
     ios/           SwiftUI iOS app (iPhone + iPad)
@@ -244,7 +244,7 @@ kindred/
 
 ## Contributing
 
-Kindred is open source under the AGPL-3.0 license. Contributions are welcome.
+Sunday Roll is open source under the AGPL-3.0 license. Contributions are welcome.
 
 1. **Fork** the repository
 2. **Create a branch** for your feature or fix
@@ -262,19 +262,19 @@ For bugs or feature ideas, open an issue.
 
 ## License
 
-Kindred Photos is licensed under the [GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html) (AGPL-3.0).
+Sunday Roll is licensed under the [GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html) (AGPL-3.0).
 
-You are free to self-host, modify, and distribute Kindred. If you run a modified version as a network service, you must make your source code available under the same license.
+You are free to self-host, modify, and distribute Sunday Roll. If you run a modified version as a network service, you must make your source code available under the same license.
 
 ---
 
 ## Credits
 
-**Kindred Photos** is built by [Kindling Signal](https://bykindling.com).
+**Sunday Roll** is built by [Kindling Signal](https://bykindling.com).
 
 Demo photography provided by [Pexels](https://www.pexels.com/) contributors -- free to use under the Pexels license.
 
-Open-source libraries that make Kindred possible: FastAPI, InsightFace, OpenCLIP, Ultralytics YOLOv8, pgvector, Next.js, and SwiftUI.
+Open-source libraries that make Sunday Roll possible: FastAPI, InsightFace, OpenCLIP, Ultralytics YOLOv8, pgvector, Next.js, and SwiftUI.
 
 ---
 

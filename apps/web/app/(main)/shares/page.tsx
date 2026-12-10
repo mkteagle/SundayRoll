@@ -145,7 +145,7 @@ export default function SharesPage() {
           <span className="kx-banner-copy">
             <strong>Copy this now.</strong>
             <span className="kx-mono">
-              The link is only shown once — Kindred stores it hashed, so it cannot be shown again.
+              The link is only shown once — Sunday Roll stores it hashed, so it cannot be shown again.
             </span>
           </span>
           <button

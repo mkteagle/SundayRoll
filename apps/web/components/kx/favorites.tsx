@@ -37,7 +37,7 @@ const FavoritesContext = createContext<FavoritesValue | null>(null);
 
 export function useFavorites(): FavoritesValue {
   const value = useContext(FavoritesContext);
-  if (!value) throw new Error("useFavorites must be used inside the Kindred app shell");
+  if (!value) throw new Error("useFavorites must be used inside the Sunday Roll app shell");
   return value;
 }
 

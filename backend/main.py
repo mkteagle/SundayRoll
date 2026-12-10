@@ -65,7 +65,7 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:1.5b-instruct")
 OLLAMA_TIMEOUT = float(os.environ.get("OLLAMA_TIMEOUT", "20"))
 
-app = FastAPI(title="Kindred API")
+app = FastAPI(title="Sunday Roll API")
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "").split(",") if os.environ.get("CORS_ORIGINS") else [
     "https://kindredphotos.app",
     "https://demo.kindredphotos.app",
@@ -742,8 +742,8 @@ if APP_REVIEW_READ_ONLY:
         return HTMLResponse(
             "<!doctype html><html lang=en><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width, initial-scale=1'>"
-            "<title>Kindred App Review</title><main><h1>Kindred App Review</h1>"
-            "<p>Open Kindred on iPhone and choose Enter server address. Use this address "
+            "<title>Sunday Roll App Review</title><main><h1>Sunday Roll App Review</h1>"
+            "<p>Open Sunday Roll on iPhone and choose Enter server address. Use this address "
             "and the credentials in App Store Connect.</p>"
             "<p>This sample library contains fictional photos. Photo uploads and changes are disabled.</p>"
             "</main></html>",
@@ -783,7 +783,7 @@ def get_app_config():
     setup_complete = bool(rows and rows[0]["cnt"] > 0)
     return {
         "api_version": "1.0",
-        "app_name": "Kindred",
+        "app_name": "Sunday Roll",
         "web_url": os.environ.get("PUBLIC_WEB_URL", "").strip() or None,
         "setup_complete": setup_complete,
         "household_deleted": closed,
@@ -947,14 +947,14 @@ def passkeys(
         if user_id or not API_KEY or not secrets.compare_digest(
             request.headers.get("X-API-Key", "").encode(), API_KEY.encode(),
         ):
-            raise HTTPException(403, "Use Kindred's web sign-in to continue.")
+            raise HTTPException(403, "Use Sunday Roll's web sign-in to continue.")
         if action.endswith("-options"):
             return passkey_auth.authentication_options(db_query, origin, rp_id)
         return passkey_auth.authenticate(
             db_query, get_db, create_confirmed_session, origin, rp_id, body.challenge_id, body.credential,
         )
     if not user_id or user.get("auth_method") != "session":
-        raise HTTPException(403, "Sign in to your Kindred account first.")
+        raise HTTPException(403, "Sign in to your Sunday Roll account first.")
     user_id = str(user_id)
     if action == "list":
         return {"passkeys": passkey_auth.list_passkeys(db_query, user_id, rp_id)}
@@ -1528,9 +1528,9 @@ def send_email_invite(req: EmailInviteRequest, request: FastAPIRequest, admin=De
 
     # Send the email via Resend (using httpx to avoid Cloudflare blocks)
     email_payload = {
-        "from": os.getenv("RESEND_FROM_EMAIL", "Kindred Photos <noreply@mail.kindredphotos.app>"),
+        "from": os.getenv("RESEND_FROM_EMAIL", "Sunday Roll <noreply@mail.kindredphotos.app>"),
         "to": [req.email],
-        "subject": f"{admin.get('display_name', 'Someone')} invited you to Kindred Photos",
+        "subject": f"{admin.get('display_name', 'Someone')} invited you to Sunday Roll",
         "html": _build_invite_email_html(
             inviter_name=admin.get("display_name", "A family member"),
             invite_code=code,
@@ -1584,7 +1584,7 @@ def _build_invite_email_html(inviter_name: str, invite_code: str, recipient_name
           <!-- Wordmark -->
           <tr>
             <td style="padding:28px 36px 16px;text-align:center;">
-              <span style="font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;color:#2a201b;letter-spacing:-0.01em;">Kindred Photos</span>
+              <span style="font-family:'Space Grotesk','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;color:#2a201b;letter-spacing:-0.01em;">Sunday Roll</span>
             </td>
           </tr>
           <!-- Header -->
@@ -1601,7 +1601,7 @@ def _build_invite_email_html(inviter_name: str, invite_code: str, recipient_name
                 {greeting}
               </p>
               <p style="font-size:15px;line-height:1.6;color:#6d3c24;margin:0 0 20px;">
-                You've been invited to join a family photo library on <strong>Kindred Photos</strong>.
+                You've been invited to join a family photo library on <strong>Sunday Roll</strong>.
                 Once you join, you'll see photos organized by people, places, and moments &mdash; all
                 powered by AI, all stored on the family's own Flickr account.
               </p>
@@ -1628,7 +1628,7 @@ def _build_invite_email_html(inviter_name: str, invite_code: str, recipient_name
           <tr>
             <td style="padding:20px 36px;border-top:1px solid rgba(74,40,26,.08);">
               <p style="font-family:monospace;font-size:10px;color:#946f5b;margin:0;text-align:center;">
-                Kindred Photos &middot; A product of Kindling Signal &middot; <a href="{app_url}" style="color:#946f5b;">kindredphotos.app</a><br>
+                Sunday Roll &middot; <a href="{app_url}" style="color:#946f5b;">Open your library</a><br>
                 This invite expires in 7 days.
               </p>
             </td>
@@ -3836,7 +3836,7 @@ def get_video_mirror_status(photo_id: str, user=Depends(get_current_user)):
     try:
         photo_id = str(uuid.UUID(photo_id))
     except ValueError:
-        raise HTTPException(400, 'Invalid Kindred photo ID')
+        raise HTTPException(400, 'Invalid Sunday Roll photo ID')
     path = queue_root() / photo_id / 'job.json'
     if not path.exists():
         raise HTTPException(404, 'Video mirror is not queued')

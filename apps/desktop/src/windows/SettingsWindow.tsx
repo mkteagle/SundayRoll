@@ -38,7 +38,7 @@ export function SettingsWindow({ params }: { params: { pane?: PaneId } }) {
 
   return (
     <div className="k-root">
-      <TitleBar title="Kindred — Settings" />
+      <TitleBar title="Sunday Roll — Settings" />
       <div className="k-body">
         <nav
           aria-label="Settings"
@@ -358,7 +358,7 @@ function ServerPane({
       <PaneHeader
         eyebrow="Server"
         title="Your household's own server."
-        body="Kindred does not run in the cloud. Point this Mac at the machine your library lives on."
+        body="Sunday Roll does not run in the cloud. Point this Mac at the machine your library lives on."
       />
       <div className="k-card" style={{ padding: 16, display: "grid", gap: 12, maxWidth: 520 }}>
         <label style={{ display: "grid", gap: 6 }}>
@@ -485,7 +485,7 @@ function AboutPane() {
     <>
       <PaneHeader
         eyebrow="About"
-        title="Kindred for desktop."
+        title="Sunday Roll for desktop."
         body="A Rust and Tauri app that talks to your household's own server. Nothing leaves the house."
       />
       <div className="k-card" style={{ padding: 16, display: "grid", gap: 8 }}>
