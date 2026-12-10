@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { BACKEND, fmt } from "@/lib/constants";
 import { KxErrorBanner } from "@/components/kx/states";
 import { useKxUi } from "@/components/kx/ui-state";
-import { AlbumCard, albumsQuery, eventSection } from "@/components/kx/album-card";
+import { AlbumCard, albumsQuery, eventSection, newestAlbumFirst } from "@/components/kx/album-card";
 import { useUser } from "@/lib/use-user";
 import { ScrollLoad } from "@/components/kx/scroll-load";
 import { AlbumNavigation } from "@/components/kx/album-navigation";
@@ -33,9 +33,9 @@ export default function AlbumsPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["kx-albums"] }),
   });
   const search = filter.trim().toLocaleLowerCase();
-  const albums = query.data?.albums.filter(album =>
-    eventSection(album) === null && album.name.toLocaleLowerCase().includes(search),
-  ) ?? [];
+  const albums = useMemo(() => (query.data?.albums ?? [])
+    .filter(album => eventSection(album) === null && album.name.toLocaleLowerCase().includes(search))
+    .sort(newestAlbumFirst), [query.data, search]);
   const imported = flickrImport.data;
   const skippedAlbums = imported?.skipped_small_albums ?? 0;
 

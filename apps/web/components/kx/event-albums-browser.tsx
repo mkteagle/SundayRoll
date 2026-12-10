@@ -2,14 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { AlbumCard, albumsQuery, eventSection, type Album, type EventCategory } from "@/components/kx/album-card";
+import { AlbumCard, albumDate, albumsQuery, eventSection, newestAlbumFirst, type Album, type EventCategory } from "@/components/kx/album-card";
 import { KxErrorBanner } from "@/components/kx/states";
 import { ScrollLoad } from "@/components/kx/scroll-load";
 
 const ALBUM_BATCH_SIZE = 12;
 
 function eventDate(album: Album) {
-  return album.event_date ?? album.concert?.date ?? "";
+  return albumDate(album)?.slice(0, 10) ?? "";
 }
 
 export function EventAlbumsBrowser({ category }: { category: EventCategory }) {
@@ -20,7 +20,7 @@ export function EventAlbumsBrowser({ category }: { category: EventCategory }) {
   const query = useQuery(albumsQuery);
   const albums = useMemo(() => (query.data?.albums ?? [])
     .filter(album => eventSection(album)?.id === category)
-    .sort((a, b) => eventDate(b).localeCompare(eventDate(a)) || a.name.localeCompare(b.name)),
+    .sort(newestAlbumFirst),
   [category, query.data]);
   const search = filter.trim().toLocaleLowerCase();
   const matches = albums.filter(album => {

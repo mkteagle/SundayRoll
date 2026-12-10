@@ -19,6 +19,7 @@ export type Album = {
   cover_media_kind?: "photo" | "video" | null;
   concert?: Concert | null;
   event_date?: string | null;
+  latest_photo_at?: string | null;
 };
 
 export const albumsQuery = {
@@ -31,6 +32,22 @@ export const albumsQuery = {
 };
 
 const concertDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+
+export function albumDate(album: Album): string | undefined {
+  return [album.event_date, album.concert?.date, album.latest_photo_at]
+    .find((date): date is string => typeof date === "string" && Number.isFinite(Date.parse(date)));
+}
+
+export function newestAlbumFirst(a: Album, b: Album) {
+  const aDate = albumDate(a);
+  const bDate = albumDate(b);
+  if (aDate && bDate) {
+    const dateOrder = Date.parse(bDate) - Date.parse(aDate);
+    if (dateOrder) return dateOrder;
+  } else if (aDate) return -1;
+  else if (bDate) return 1;
+  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+}
 
 export function isPerformanceAlbum(name: string) {
   return /\brecital\b|^(?:madison\s+)?singers\b/i.test(name);
@@ -72,6 +89,7 @@ export function concertDetails(concert: Concert) {
 }
 
 export function AlbumCard({ album }: { album: Album }) {
+  const date = albumDate(album);
   return (
     <Link href={`/albums/${album.id}`} className="kx-album-card">
       <span className="kx-album-cover" aria-hidden="true">
@@ -79,8 +97,9 @@ export function AlbumCard({ album }: { album: Album }) {
       </span>
       <strong>{album.name}</strong>
       <small>{fmt.format(album.photo_count)} {album.photo_count === 1 ? "item" : "items"}</small>
-      {album.concert ? <p>{concertDetails(album.concert)}</p> : album.event_date
-        ? <p>{concertDate.format(new Date(album.event_date))}</p> : album.description && <p>{album.description}</p>}
+      {album.concert && <p>{concertDetails(album.concert)}</p>}
+      {!album.concert && date && <p>{concertDate.format(new Date(date))}</p>}
+      {!album.concert && album.description && <p>{album.description}</p>}
     </Link>
   );
 }

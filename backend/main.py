@@ -5284,6 +5284,7 @@ async def _add_photo_to_album_everywhere(
 
 def _album_response(row: dict, photo_count: int | None = None) -> dict:
     concert_date = row.get("concert_date")
+    latest_photo_at = row.get("latest_photo_at")
     cover_id = row.get("resolved_cover_photo_id", row.get("cover_photo_id"))
     session_date = re.match(r"photo-session-(\d{4}-\d{2}-\d{2})-", row["slug"])
     return {
@@ -5298,6 +5299,7 @@ def _album_response(row: dict, photo_count: int | None = None) -> dict:
         "nas_path": f"albums/{row['slug']}" if PHOTO_STORAGE_ROOT else None,
         "source": "kindred",
         "event_date": concert_date.isoformat() if concert_date else session_date[1] if session_date else None,
+        "latest_photo_at": latest_photo_at.isoformat() if latest_photo_at else None,
         "concert": {
             "date": concert_date.isoformat(),
             "artists": row.get("concert_artists") or [],
@@ -5316,21 +5318,24 @@ async def list_albums(
     ),
     user=Depends(get_current_user),
 ):
-    """List Kindred albums, newest first."""
+    """List albums by the date of their latest photographed moment."""
     from flickr_album_import import MIN_FLICKR_ALBUM_ITEMS, show_in_album_list
 
     rows = db_query(
         """
         SELECT a.*, COALESCE(a.cover_photo_id, fallback.photo_id) AS resolved_cover_photo_id,
-               cover.media_kind AS cover_media_kind, COUNT(ap.photo_id) AS photo_count
+               cover.media_kind AS cover_media_kind, COUNT(ap.photo_id) AS photo_count,
+               MAX(member.taken_at) AS latest_photo_at
         FROM albums a
         LEFT JOIN album_photos ap ON ap.album_id = a.id
+        LEFT JOIN photos member ON member.id = ap.photo_id
         LEFT JOIN LATERAL (
             SELECT photo_id FROM album_photos WHERE album_id = a.id ORDER BY photo_id LIMIT 1
         ) fallback ON a.cover_photo_id IS NULL
         LEFT JOIN photos cover ON cover.id = COALESCE(a.cover_photo_id, fallback.photo_id)
         GROUP BY a.id, fallback.photo_id, cover.media_kind
-        ORDER BY a.created_at DESC
+        ORDER BY COALESCE(a.concert_date::timestamp AT TIME ZONE 'UTC', MAX(member.taken_at)) DESC NULLS LAST,
+                 a.created_at DESC, a.id DESC
         """
     )
     albums = [_album_response(row, int(row["photo_count"])) for row in rows if show_in_album_list(row)]
