@@ -1,0 +1,376 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		153C791A617CB336FC7B8872 /* TVComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2CA195080A14869985F3BC /* TVComponents.swift */; };
+		2231B234DCD9B028B568E74D /* SundayRollTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6285C8BCBEAAC3D90D280EC /* SundayRollTVApp.swift */; };
+		30882678402CD71E7C29B127 /* TVClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 307CCD9C05E50E513F477012 /* TVClient.swift */; };
+		49ED507350677F1A141E5F6C /* TVSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 709E70BEC517C2E0D348D50B /* TVSignIn.swift */; };
+		505254A92724CB65BDB965DD /* TVViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211F8B163CF300994735F208 /* TVViewer.swift */; };
+		524EE018041ECAC00D73DC83 /* TVCollections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D6265BE91B6F326F9FA301A /* TVCollections.swift */; };
+		6D2789240AC466934A3489A9 /* TVBrowse.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC55E7360BC39B907CEA6F4C /* TVBrowse.swift */; };
+		72D94F4BB716874C851105D2 /* LibraryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71323CA941FCBAB75C329A33 /* LibraryModels.swift */; };
+		9882C906E6213AC30227FBF3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 684DA3F7A666F408D992D062 /* Assets.xcassets */; };
+		9D0DFD0F099C0222693430BF /* TVSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 973B05AEF6E823CA40D1AE74 /* TVSettings.swift */; };
+		9DF1C6A7B3EEE705BE20A2E9 /* TVLibraryShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07068DDFCD03E4734891A3A7 /* TVLibraryShell.swift */; };
+		A17FFE7878FA5AA57BB3CC79 /* TVAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3208EA8CA36B12DC768A325F /* TVAppearance.swift */; };
+		BCBA2FDB99537D56889E274D /* TVModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7B4471713B6F143E450942 /* TVModel.swift */; };
+		CA1A223F945176984B6B4E1A /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B46108A6FD4540E0686B6B0 /* KeychainHelper.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		07068DDFCD03E4734891A3A7 /* TVLibraryShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVLibraryShell.swift; sourceTree = "<group>"; };
+		211F8B163CF300994735F208 /* TVViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVViewer.swift; sourceTree = "<group>"; };
+		2D6265BE91B6F326F9FA301A /* TVCollections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVCollections.swift; sourceTree = "<group>"; };
+		307CCD9C05E50E513F477012 /* TVClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVClient.swift; sourceTree = "<group>"; };
+		3208EA8CA36B12DC768A325F /* TVAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVAppearance.swift; sourceTree = "<group>"; };
+		5C50B594377443AC3D82282A /* SundayRollTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SundayRollTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		684DA3F7A666F408D992D062 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6B46108A6FD4540E0686B6B0 /* KeychainHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
+		709E70BEC517C2E0D348D50B /* TVSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVSignIn.swift; sourceTree = "<group>"; };
+		71323CA941FCBAB75C329A33 /* LibraryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryModels.swift; sourceTree = "<group>"; };
+		973B05AEF6E823CA40D1AE74 /* TVSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVSettings.swift; sourceTree = "<group>"; };
+		9E2CA195080A14869985F3BC /* TVComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVComponents.swift; sourceTree = "<group>"; };
+		B6285C8BCBEAAC3D90D280EC /* SundayRollTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SundayRollTVApp.swift; sourceTree = "<group>"; };
+		DC55E7360BC39B907CEA6F4C /* TVBrowse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVBrowse.swift; sourceTree = "<group>"; };
+		DE7B4471713B6F143E450942 /* TVModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVModel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		730C0D3965C3A7441E0E62CA /* SundayRollTV */ = {
+			isa = PBXGroup;
+			children = (
+				684DA3F7A666F408D992D062 /* Assets.xcassets */,
+				B6285C8BCBEAAC3D90D280EC /* SundayRollTVApp.swift */,
+				3208EA8CA36B12DC768A325F /* TVAppearance.swift */,
+				DC55E7360BC39B907CEA6F4C /* TVBrowse.swift */,
+				307CCD9C05E50E513F477012 /* TVClient.swift */,
+				2D6265BE91B6F326F9FA301A /* TVCollections.swift */,
+				9E2CA195080A14869985F3BC /* TVComponents.swift */,
+				07068DDFCD03E4734891A3A7 /* TVLibraryShell.swift */,
+				DE7B4471713B6F143E450942 /* TVModel.swift */,
+				973B05AEF6E823CA40D1AE74 /* TVSettings.swift */,
+				709E70BEC517C2E0D348D50B /* TVSignIn.swift */,
+				211F8B163CF300994735F208 /* TVViewer.swift */,
+			);
+			path = SundayRollTV;
+			sourceTree = "<group>";
+		};
+		884C08899DF7A47352AFBC2A /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				71323CA941FCBAB75C329A33 /* LibraryModels.swift */,
+			);
+			name = Models;
+			path = ../ios/Kindred/Models;
+			sourceTree = "<group>";
+		};
+		D600EE311540AF5195A2ACFB /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				6B46108A6FD4540E0686B6B0 /* KeychainHelper.swift */,
+			);
+			name = Services;
+			path = ../ios/Kindred/Services;
+			sourceTree = "<group>";
+		};
+		E2A91DAF62C77F9686497534 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5C50B594377443AC3D82282A /* SundayRollTV.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E8EF6C48486A43EB9285383B = {
+			isa = PBXGroup;
+			children = (
+				884C08899DF7A47352AFBC2A /* Models */,
+				D600EE311540AF5195A2ACFB /* Services */,
+				730C0D3965C3A7441E0E62CA /* SundayRollTV */,
+				E2A91DAF62C77F9686497534 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C75594DEEAF5537B23802173 /* SundayRollTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1FBA1041B8EB3066543A530 /* Build configuration list for PBXNativeTarget "SundayRollTV" */;
+			buildPhases = (
+				D0CCE9030496E424D6827736 /* Sources */,
+				CDBCA16BD18E06239330D5DC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SundayRollTV;
+			packageProductDependencies = (
+			);
+			productName = SundayRollTV;
+			productReference = 5C50B594377443AC3D82282A /* SundayRollTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3F03ABF7DD2EC1FBE46A2A62 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					C75594DEEAF5537B23802173 = {
+						DevelopmentTeam = L2T2KBN2GC;
+					};
+				};
+			};
+			buildConfigurationList = 4BEA246253CD64AF4DC8EE04 /* Build configuration list for PBXProject "SundayRollTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E8EF6C48486A43EB9285383B;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E2A91DAF62C77F9686497534 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C75594DEEAF5537B23802173 /* SundayRollTV */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CDBCA16BD18E06239330D5DC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9882C906E6213AC30227FBF3 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D0CCE9030496E424D6827736 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CA1A223F945176984B6B4E1A /* KeychainHelper.swift in Sources */,
+				72D94F4BB716874C851105D2 /* LibraryModels.swift in Sources */,
+				2231B234DCD9B028B568E74D /* SundayRollTVApp.swift in Sources */,
+				A17FFE7878FA5AA57BB3CC79 /* TVAppearance.swift in Sources */,
+				6D2789240AC466934A3489A9 /* TVBrowse.swift in Sources */,
+				30882678402CD71E7C29B127 /* TVClient.swift in Sources */,
+				524EE018041ECAC00D73DC83 /* TVCollections.swift in Sources */,
+				153C791A617CB336FC7B8872 /* TVComponents.swift in Sources */,
+				9DF1C6A7B3EEE705BE20A2E9 /* TVLibraryShell.swift in Sources */,
+				BCBA2FDB99537D56889E274D /* TVModel.swift in Sources */,
+				9D0DFD0F099C0222693430BF /* TVSettings.swift in Sources */,
+				49ED507350677F1A141E5F6C /* TVSignIn.swift in Sources */,
+				505254A92724CB65BDB965DD /* TVViewer.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		24C42004108A1564EB376678 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 172;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = L2T2KBN2GC;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 1.2.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		6C8BEFD20B219A36FDD0427B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 172;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = L2T2KBN2GC;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 1.2.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		786235F5C85A3D6EAF2D8124 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				"CODE_SIGN_ENTITLEMENTS[sdk=appletvsimulator*]" = SimulatorKeychain.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sunday Roll";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kindlingsignal.kindred;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		9C4DDC4981B87B3613F3A51B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				"CODE_SIGN_ENTITLEMENTS[sdk=appletvsimulator*]" = SimulatorKeychain.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sunday Roll";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kindlingsignal.kindred;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4BEA246253CD64AF4DC8EE04 /* Build configuration list for PBXProject "SundayRollTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				24C42004108A1564EB376678 /* Debug */,
+				6C8BEFD20B219A36FDD0427B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A1FBA1041B8EB3066543A530 /* Build configuration list for PBXNativeTarget "SundayRollTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9C4DDC4981B87B3613F3A51B /* Debug */,
+				786235F5C85A3D6EAF2D8124 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3F03ABF7DD2EC1FBE46A2A62 /* Project object */;
+}

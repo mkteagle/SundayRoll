@@ -33,6 +33,7 @@ from psycopg2.extras import RealDictCursor, execute_values
 from pgvector.psycopg2 import register_vector
 from datetime import date, datetime, timedelta, timezone
 from db_migrations import apply_migrations
+from device_auth import PUBLIC_TV_AUTH_PATHS, device_auth_router
 from library_junk import JunkMode
 from seasonal_events import Holiday
 from storage import LocalStorageProvider
@@ -119,7 +120,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # Skip auth for public endpoints
         if path in AUTH_SKIP_PATHS or path.startswith("/docs"):
             return await call_next(request)
-        if path == PUBLIC_PAIRING_PATH:
+        if path == PUBLIC_PAIRING_PATH or (request.method == "POST" and path in PUBLIC_TV_AUTH_PATHS):
             return await call_next(request)
         if path.startswith(PUBLIC_SHARE_PREFIX):
             # Deliberately anonymous. A share token grants exactly its own
@@ -347,10 +348,10 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
 
-def create_session(user_id: str, *, confirmed: bool = False) -> dict:
+def create_session(user_id: str, *, confirmed: bool = False, query=None) -> dict:
     token = secrets.token_hex(32)
     expires_at = datetime.now(timezone.utc) + timedelta(days=30)
-    db_query(
+    (query or db_query)(
         "INSERT INTO sessions (user_id, token, expires_at, confirmed_at) VALUES (%s, %s, %s, CASE WHEN %s THEN now() END)",
         (user_id, token, expires_at, confirmed),
         fetch=False,
@@ -8119,6 +8120,8 @@ def _register_phone_backup_resource(path, resource, manifest, owner):
 
 
 from phone_backups import router as phone_backup_router
+tv_auth_router = device_auth_router(get_db, db_query, get_current_user, create_session, PUBLIC_WEB_URL)
+app.include_router(tv_auth_router)
 app.include_router(phone_backup_router(get_current_user, PHOTO_STORAGE_ROOT, _register_phone_backup_resource))
 
 
