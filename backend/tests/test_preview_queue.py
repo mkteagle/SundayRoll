@@ -8,7 +8,7 @@ class PreviewCommitTests(unittest.TestCase):
     def test_ready_files_and_errors_are_committed_together(self):
         connection = MagicMock()
         cursor = connection.cursor.return_value.__enter__.return_value
-        ready = [('a', Capture()), ('b', Capture())]
+        ready = [('a', Capture(duration_seconds=73.5)), ('b', Capture())]
         with patch('prepare_nas_previews.execute_values') as bulk:
             commit_results(connection, ready, [('c', 'decoder error')])
         connection.commit.assert_called_once()
@@ -16,6 +16,7 @@ class PreviewCommitTests(unittest.TestCase):
         markers = [call.args[1][0] for call in cursor.execute.call_args_list if 'preview_ready_at=now()' in call.args[0]]
         self.assertEqual(markers, [['a','b']])
         self.assertEqual(bulk.call_args_list[-1].args[2], [('c','decoder error')])
+        self.assertEqual([row[-1] for row in bulk.call_args_list[0].args[2]], [73.5, None])
         self.assertIn('IS DISTINCT FROM',bulk.call_args_list[0].args[1])
 
     def test_failed_commit_rolls_back_the_batch_for_safe_retry(self):

@@ -60,6 +60,8 @@ import json
 import re
 import subprocess
 
+from video_preview import duration_from_ffprobe
+
 # Nicéphore Niépce's view from Le Gras, 1826. Nothing photographic predates it.
 FIRST_PHOTOGRAPH = datetime(1826, 1, 1, tzinfo=timezone.utc)
 # Clock skew between a camera, a phone and this server is minutes, not days.
@@ -105,6 +107,7 @@ class Capture:
     longitude: float | None = None
     location_source: str | None = None
     error: str | None = None
+    duration_seconds: float | None = None
 
     def or_else(self, other: "Capture") -> "Capture":
         """Fill this capture's gaps from a lower-precedence one."""
@@ -117,6 +120,8 @@ class Capture:
                              location_source=other.location_source)
         if merged.error is None and other.error is not None:
             merged = replace(merged, error=other.error)
+        if merged.duration_seconds is None and other.duration_seconds is not None:
+            merged = replace(merged, duration_seconds=other.duration_seconds)
         return merged
 
 
@@ -416,7 +421,7 @@ def capture_from_sidecar(data: dict, now: datetime | None = None) -> Capture:
 
 
 def capture_from_ffprobe(payload: dict, now: datetime | None = None) -> Capture:
-    """Container metadata from `ffprobe -show_entries format_tags:stream_tags`.
+    """Container metadata from ffprobe's format duration and media tags.
 
     `com.apple.quicktime.creationdate` carries the capture zone's own offset,
     so its wall clock is the local time we want. Plain `creation_time` is UTC
@@ -447,6 +452,7 @@ def capture_from_ffprobe(payload: dict, now: datetime | None = None) -> Capture:
         latitude=location[0] if location else None,
         longitude=location[1] if location else None,
         location_source="video:iso6709" if location else None,
+        duration_seconds=duration_from_ffprobe(payload),
     )
 
 
@@ -530,7 +536,7 @@ def read_image(path: Path, now: datetime | None = None) -> tuple:
 def read_video(path: Path, now: datetime | None = None, run=subprocess.run) -> Capture:
     """Container metadata for one video, via the ffprobe already in the image."""
     command = ["ffprobe", "-v", "error", "-print_format", "json",
-               "-show_entries", "format_tags:stream_tags", str(path)]
+               "-show_entries", "format=duration:format_tags:stream_tags", str(path)]
     try:
         completed = run(command, capture_output=True, text=True, timeout=FFPROBE_TIMEOUT)
     except Exception as exc:

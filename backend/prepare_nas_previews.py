@@ -96,13 +96,16 @@ def commit_results(connection, ready, failed):
             if ready:
                 execute_values(cur, '''UPDATE photos p SET taken_at=COALESCE(v.taken_at::timestamptz,p.taken_at),
                     latitude=COALESCE(p.latitude,v.latitude::double precision),
-                    longitude=COALESCE(p.longitude,v.longitude::double precision),updated_at=now()
-                    FROM (VALUES %s) AS v(photo_id,taken_at,latitude,longitude)
+                    longitude=COALESCE(p.longitude,v.longitude::double precision),
+                    duration_seconds=CASE WHEN v.duration IS NOT NULL AND COALESCE(p.duration_seconds,0)<=0
+                        THEN v.duration::double precision ELSE p.duration_seconds END,updated_at=now()
+                    FROM (VALUES %s) AS v(photo_id,taken_at,latitude,longitude,duration)
                     WHERE p.id=v.photo_id::uuid AND (
                         p.taken_at IS DISTINCT FROM COALESCE(v.taken_at::timestamptz,p.taken_at)
                         OR p.latitude IS DISTINCT FROM COALESCE(p.latitude,v.latitude::double precision)
-                        OR p.longitude IS DISTINCT FROM COALESCE(p.longitude,v.longitude::double precision))''',
-                    [(photo_id,m.taken_at,m.latitude,m.longitude) for photo_id,m in ready],page_size=128)
+                        OR p.longitude IS DISTINCT FROM COALESCE(p.longitude,v.longitude::double precision)
+                        OR (v.duration IS NOT NULL AND COALESCE(p.duration_seconds,0)<=0))''',
+                    [(photo_id,m.taken_at,m.latitude,m.longitude,m.duration_seconds) for photo_id,m in ready],page_size=128)
                 cur.execute('''UPDATE nas_source_files SET preview_ready_at=now(),metadata_ready_at=now()
                     WHERE photo_id=ANY(%s::uuid[])''',([photo_id for photo_id,_ in ready],))
             if failed:
