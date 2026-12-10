@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,9 +11,10 @@ import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states"
 import { fetchUgreenPeople, useSidebarPeople, type UgreenPerson } from "@/components/kx/use-people";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { UgreenPhotoGallery, ugreenPhotoGalleryKey, type UgreenPhotoPage } from "@/components/ugreen-categories";
+import { BirthStory } from "@/components/birth-story";
 
 type Birthday = { month: number; day: number; year?: number | null };
-type PersonProfile = { display_name: string | null; birthday: Birthday | null };
+type PersonProfile = { display_name: string | null; birthday: Birthday | null; has_birth_story?: boolean };
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", calendar: "gregory", timeZone: "UTC" });
 const birthdayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", calendar: "gregory", timeZone: "UTC" });
@@ -118,6 +120,7 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
     },
   });
   const displayName = profile.data ? profile.data.display_name : album.display_name;
+  const canOpenStory = profile.data?.has_birth_story || (isAdmin && Boolean(displayName?.trim() && profile.data?.birthday?.year));
   const correction = useMutation({
     mutationFn: async ({ photoId, remove }: { photoId: string; remove: boolean }): Promise<{ changed: boolean }> => {
       const response = await fetch(`${BACKEND}/ugreen${endpoint}/${photoId}/mismatch`, {
@@ -157,11 +160,16 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
           <h1 className="kx-title">{displayName || (profile.isPending && album.photo_count === null ? "Person" : "Unnamed person")}</h1>
           {count !== null && <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>}
         </div>
-        {isAdmin && <div className="kx-people-album-actions" role="group" aria-label="Manage album matches">
-          <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
-            onClick={() => setMode(mode === "correct" ? "browse" : "correct")}>Correct matches</button>
-          <button className={`kx-chip${viewingRemoved ? " is-active" : ""}`} aria-pressed={viewingRemoved}
-            onClick={() => setMode(viewingRemoved ? "browse" : "removed")}>Removed photos</button>
+        {(isAdmin || canOpenStory) && <div className="kx-people-album-actions" role="group" aria-label="Person actions">
+          {canOpenStory && <Link className="kx-chip" href={`/people?person=${album.album_id}&view=birth-story`}>
+            {profile.data?.has_birth_story ? "Birth story" : "Start birth story"}
+          </Link>}
+          {isAdmin && <>
+            <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
+              onClick={() => setMode(mode === "correct" ? "browse" : "correct")}>Correct matches</button>
+            <button className={`kx-chip${viewingRemoved ? " is-active" : ""}`} aria-pressed={viewingRemoved}
+              onClick={() => setMode(viewingRemoved ? "browse" : "removed")}>Removed photos</button>
+          </>}
         </div>}
       </div>
       {profile.data && displayName?.trim() && (isAdmin || profile.data.birthday) && (
@@ -189,10 +197,12 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
 
 export function UgreenPeople() {
   const router = useRouter();
-  const requestedPerson = useSearchParams().get("person");
+  const searchParams = useSearchParams();
+  const requestedPerson = searchParams.get("person");
+  const showingBirthStory = searchParams.get("view") === "birth-story";
   const personId = requestedPerson && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(requestedPerson)
     ? requestedPerson : null;
-  const shortcuts = useSidebarPeople(Boolean(personId));
+  const shortcuts = useSidebarPeople(Boolean(personId) && !showingBirthStory);
   const linkedPerson = personId && (shortcuts.data?.albums.find(person => person.album_id === personId)
     ?? { album_id: personId, display_name: null, photo_count: null });
   const page = useRef<HTMLElement>(null);
@@ -234,6 +244,7 @@ export function UgreenPeople() {
   }, [album, fetchNextPage, hasNextPage, isError, isFetching]);
 
   const selectedAlbum = linkedPerson || album;
+  if (personId && showingBirthStory) return <BirthStory key={personId} personId={personId} />;
   return <main className="kx-page kx-people-page" ref={page}>
     {personId && shortcuts.isPending ? <KxSkeletonCards count={8} minWidth={116} height={148} />
       : selectedAlbum ? <PeopleAlbum key={selectedAlbum.album_id} album={selectedAlbum} onBack={() => {

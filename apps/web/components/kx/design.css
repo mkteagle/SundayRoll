@@ -491,6 +491,40 @@ body:has(.kx-shell) { overflow:hidden; }
   font:14px var(--body);
 }
 .kx-people-birth-year { width:7.5em; }
+.kx-birth-story-range, .kx-birth-story-tools {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 12px;
+  align-items:center;
+  margin:12px 0;
+}
+.kx-birth-story-range { align-items:flex-end; border:0; padding:0; }
+.kx-birth-story-range legend { margin:0 0 8px; font-weight:600; }
+.kx-birth-story-range label { display:grid; gap:4px; color:var(--ink-2); font-size:13px; }
+.kx-birth-story-more { margin-top:16px; }
+.kx-birth-story-grid { --tile:140px; }
+.kx-tile.kx-birth-photo-selected { outline:3px solid var(--accent); outline-offset:-3px; }
+.kx-birth-photo-check {
+  position:absolute;
+  top:8px;
+  right:8px;
+  display:grid;
+  place-items:center;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:var(--brand-yellow);
+  color:var(--on-brand-yellow);
+  font-weight:700;
+}
+.kx-birth-photo-date {
+  position:absolute;
+  inset:auto 0 0;
+  padding:4px 8px;
+  background:rgb(0 0 0 / 72%);
+  color:white;
+  font:12px var(--body);
+}
 .kx-people-search {
   display:flex;
   align-items:center;
