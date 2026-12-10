@@ -65,11 +65,11 @@ export function OAuthHandoff({ onClose, onContinue }: OAuthHandoffProps) {
         <div className="oauth-handoff">
           {/* Step 1 */}
           <div className="oauth-step-card">
-            <div className="oauth-step-header">Step 1 &mdash; On Kindred</div>
+            <div className="oauth-step-header">Step 1 &mdash; On Sunday Roll</div>
             <h4>Confirm connection</h4>
             <p>
               We&apos;ll ask you to confirm that you want to connect your
-              Flickr photo library to this Kindred household.
+              Flickr photo library to this Sunday Roll household.
             </p>
             <div className="oauth-step-preview" style={{
               padding: 20,
@@ -111,7 +111,7 @@ export function OAuthHandoff({ onClose, onContinue }: OAuthHandoffProps) {
             <h4>Authorize on Flickr</h4>
             <p>
               You&apos;ll be taken to Flickr&apos;s site to authorize
-              Kindred to read your photo library. We never modify or delete photos.
+              Sunday Roll to read your photo library. We never modify or delete photos.
             </p>
             <div className="oauth-step-preview" style={{
               padding: 20,
@@ -142,7 +142,7 @@ export function OAuthHandoff({ onClose, onContinue }: OAuthHandoffProps) {
 
           {/* Step 3 */}
           <div className="oauth-step-card">
-            <div className="oauth-step-header">Step 3 &mdash; Back on Kindred</div>
+            <div className="oauth-step-header">Step 3 &mdash; Back on Sunday Roll</div>
             <h4>Import preview</h4>
             <p>
               Once connected, we&apos;ll show you a preview of your

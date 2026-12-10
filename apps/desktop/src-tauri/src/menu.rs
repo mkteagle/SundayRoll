@@ -32,11 +32,11 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     // conventions and macOS-only APIs; gating them keeps a Windows or Linux
     // build compiling rather than relying on them being silent no-ops there.
     let mut about = AboutMetadata::default();
-    about.name = Some("Kindred".to_string());
+    about.name = Some("Sunday Roll".to_string());
     about.version = Some(env!("CARGO_PKG_VERSION").to_string());
 
     #[allow(unused_mut)]
-    let mut app_menu = SubmenuBuilder::new(app, "Kindred")
+    let mut app_menu = SubmenuBuilder::new(app, "Sunday Roll")
         .about(Some(about))
         .separator()
         .item(&settings)

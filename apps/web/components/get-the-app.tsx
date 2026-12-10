@@ -18,7 +18,7 @@ import { BrandMark } from "@/components/brand-mark";
  */
 export function GetTheApp() {
   return (
-    <div className="app-gate" role="region" aria-label="Kindred on mobile">
+    <div className="app-gate" role="region" aria-label="Sunday Roll on mobile">
       <div className="app-gate-inner">
         <BrandMark className="app-gate-mark" size={56} />
         <h1 className="app-gate-title">Better in the app.</h1>
@@ -36,7 +36,7 @@ export function GetTheApp() {
           </a>
         </div>
         <p className="app-gate-note">
-          Already have it? Open Kindred and scan the pairing code from Settings
+          Already have it? Open Sunday Roll and scan the pairing code from Settings
           on a computer.
         </p>
         <p className="app-gate-note">

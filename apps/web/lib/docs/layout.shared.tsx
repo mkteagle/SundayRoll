@@ -19,10 +19,10 @@ export function baseOptions(): BaseLayoutProps {
       },
       {
         text: 'GitHub',
-        url: 'https://github.com/mkteagle/kindred',
+        url: 'https://github.com/mkteagle/SundayRoll',
         external: true,
       },
     ],
-    githubUrl: 'https://github.com/mkteagle/kindred',
+    githubUrl: 'https://github.com/mkteagle/SundayRoll',
   };
 }

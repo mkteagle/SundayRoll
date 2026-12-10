@@ -1,7 +1,7 @@
 [package]
 name = "kindred-uploader"
 version = "0.9.0"
-description = "Kindred desktop — household photo library"
+description = "Sunday Roll desktop — household photo library"
 authors = ["Michael Teagle"]
 edition = "2021"
 

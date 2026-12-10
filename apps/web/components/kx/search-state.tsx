@@ -32,6 +32,6 @@ export function KxSearchProvider({ children }: { children: ReactNode }) {
 
 export function useKxSearch() {
   const state = useContext(SearchContext);
-  if (!state) throw new Error("Search requires the Kindred app shell");
+  if (!state) throw new Error("Search requires the Sunday Roll app shell");
   return state;
 }

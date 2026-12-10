@@ -50,7 +50,7 @@ const KxUiContext = createContext<KxUiValue | null>(null);
 
 export function useKxUi(): KxUiValue {
   const value = useContext(KxUiContext);
-  if (!value) throw new Error("useKxUi must be used inside the Kindred app shell");
+  if (!value) throw new Error("useKxUi must be used inside the Sunday Roll app shell");
   return value;
 }
 

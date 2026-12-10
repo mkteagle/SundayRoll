@@ -131,14 +131,12 @@ export function Toggle({
 /* ── Brand ────────────────────────────────────────────────────────────── */
 
 /**
- * The reversed lockup for dark chrome. Never recoloured, and never on a
- * background plate — the handoff is explicit about both.
+ * The Sunday Roll wordmark for dark chrome.
  */
 export function Lockup() {
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 9, padding: "2px 6px" }}>
-      <img src="/logo-light.svg" alt="" style={{ width: 17, height: 19 }} />
-      <img src="/wordmark-light.svg" alt="Kindred" style={{ height: 16 }} />
+    <span style={{ display: "flex", alignItems: "center", padding: "2px 6px" }}>
+      <img src="/sunday-roll-wordmark-dark.png" alt="Sunday Roll" style={{ height: 21 }} />
     </span>
   );
 }

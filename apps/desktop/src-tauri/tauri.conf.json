@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Kindred",
+  "productName": "Sunday Roll",
   "version": "0.9.0",
   "identifier": "app.kindredphotos.desktop",
   "build": {

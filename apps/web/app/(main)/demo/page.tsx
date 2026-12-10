@@ -17,7 +17,7 @@ export default function DemoLibraryPage() {
           <div>
             <h2>Your Library</h2>
             <p>
-              Kindred has organized your photos into {fmt.format(totalGroups)} groups
+              Sunday Roll has organized your photos into {fmt.format(totalGroups)} groups
               across {DEMO_CATEGORIES.length} categories.
             </p>
           </div>
@@ -123,7 +123,7 @@ export default function DemoLibraryPage() {
             Ready to organize your own photos?
           </h2>
           <p style={{ margin: "0 auto 24px", maxWidth: 480, color: "#6f5648", fontSize: 16 }}>
-            Connect your library and let Kindred automatically recognize people, pets, and vehicles.
+            Connect your library and let Sunday Roll automatically recognize people, pets, and vehicles.
           </p>
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
             <Link href="/login" className="button primary" style={{ textDecoration: "none" }}>

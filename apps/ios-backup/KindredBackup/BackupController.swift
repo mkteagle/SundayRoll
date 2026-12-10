@@ -106,7 +106,7 @@ final class BackupController: NSObject, PHPhotoLibraryChangeObserver {
         guard !busy else { return }; busy = true; defer { busy = false }
         guard let url = URL(string: input.trimmingCharacters(in: .whitespacesAndNewlines)),
               url.scheme == "https", url.host != nil, url.user == nil, url.password == nil,
-              url.query == nil, url.fragment == nil else { throw BackupFailure("Enter your Kindred server's HTTPS address.") }
+              url.query == nil, url.fragment == nil else { throw BackupFailure("Enter your Sunday Roll server's HTTPS address.") }
         let server = url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         struct Session: Decodable { let token: String }
         struct User: Decodable { let id: String }

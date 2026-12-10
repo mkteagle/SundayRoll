@@ -157,7 +157,7 @@ final class SessionManager {
 
         var errorDescription: String? {
             switch self {
-            case .invalidServer: "Enter your Kindred server’s HTTPS address."
+            case .invalidServer: "Enter your Sunday Roll server’s HTTPS address."
             case .serverRequired: "Choose your household server first."
             case .signOutRequired: "Sign out before connecting to another household."
             case .busy: "Another sign-in is in progress."
@@ -309,7 +309,7 @@ final class SessionManager {
         let account = try await HostedSocialSignIn.shared.signIn(with: provider, ephemeral: true)
         guard account.user.id.caseInsensitiveCompare(user.id) == .orderedSame,
               self.sessionToken == token, self.serverURL == serverURL else {
-            throw PairingService.PairingError.rejected("Use the sign-in method for your current Kindred account.")
+            throw PairingService.PairingError.rejected("Use the sign-in method for your current Sunday Roll account.")
         }
         await restoreSession(token: account.session.token, user: account.user,
                              expiresAt: account.session.expires_at, serverURL: serverURL)
@@ -448,13 +448,13 @@ final class HostedSocialSignIn: NSObject, ASWebAuthenticationPresentationContext
             case .unavailable:
                 return "Sign-in is unavailable for this server."
             case .invalidCallback:
-                return "Kindred could not verify this sign-in. Please try again."
+                return "Sunday Roll could not verify this sign-in. Please try again."
             case .provider("account_not_linked"):
-                return "Link this sign-in to your household account in Kindred on the web, then try again."
+                return "Link this sign-in to your household account in Sunday Roll on the web, then try again."
             case .provider("provider_unavailable"):
                 return "This sign-in provider is unavailable. Try another option or scan a pairing code."
             case .provider("oauth_backend"):
-                return "Kindred could not reach your household account. Please try again."
+                return "Sunday Roll could not reach your household account. Please try again."
             case .provider:
                 return "Sign-in could not be completed. Please try again."
             }

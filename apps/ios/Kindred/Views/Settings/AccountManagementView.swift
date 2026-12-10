@@ -75,7 +75,7 @@ struct AccountManagementView: View {
                     }
                     actionButton(.household, icon: "house")
                 } else {
-                    Text("Delete your profile, sign-in methods, favorites, and share links from this Kindred server. Media in the household library stays in the household’s storage.")
+                    Text("Delete your profile, sign-in methods, favorites, and share links from this Sunday Roll server. Media in the household library stays in the household’s storage.")
                         .font(.kindredBody)
                     actionButton(.account, icon: "person.crop.circle.badge.minus")
                 }
@@ -110,7 +110,7 @@ struct AccountManagementView: View {
         .alert("Apple sign-in", isPresented: $showingAppleInstructions) {
             Button("Done") { finishDeletion() }
         } message: {
-            Text("Kindred deleted the account. In Apple Account settings, open Sign in with Apple and remove Kindred to finish disconnecting Apple sign-in.")
+            Text("Sunday Roll deleted the account. In Apple Account settings, open Sign in with Apple and remove Sunday Roll to finish disconnecting Apple sign-in.")
         }
     }
 
@@ -136,7 +136,7 @@ struct AccountManagementView: View {
                     ForEach(members) { Text($0.display_name).tag($0.id) }
                 }
             } else if current == .household {
-                Text("This permanently deletes the Kindred catalog, accounts, albums, favorites, invitations, and connections for everyone on this server. NAS originals, R2 thumbnails, and Flickr copies stay in their storage. Setting up Kindred again requires a new database.")
+                Text("This permanently deletes the Sunday Roll catalog, accounts, albums, favorites, invitations, and connections for everyone on this server. NAS originals, R2 thumbnails, and Flickr copies stay in their storage. Setting up Sunday Roll again requires a new database.")
             } else {
                 Text("This permanently deletes your account and signs you out on every device. The shared library stays available to other household members.")
             }

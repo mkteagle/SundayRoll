@@ -85,10 +85,10 @@ export default function ManageAccountPage() {
       }
       setDeleted(true);
       setMessage((operation === "delete-household" ? "Household deleted." : "Account deleted.") +
-        (data.manual_apple_revocation ? " To disconnect Apple sign-in, remove Kindred in your Apple Account’s Sign in with Apple settings." : ""));
+        (data.manual_apple_revocation ? " To disconnect Apple sign-in, remove Sunday Roll in your Apple Account’s Sign in with Apple settings." : ""));
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {
-      setError("Could not reach your Kindred server. Check your connection and try again.");
+      setError("Could not reach your Sunday Roll server. Check your connection and try again.");
     } finally {
       setBusy(false);
       setPassword("");
@@ -120,7 +120,7 @@ export default function ManageAccountPage() {
           </select>
         </label> : <>
           <p>{operation === "delete-household"
-            ? "This deletes everyone’s Kindred accounts and the household catalog, albums, and connections. NAS originals, R2 thumbnails, and Flickr copies remain in storage. A new installation requires a new database."
+            ? "This deletes everyone’s Sunday Roll accounts and the household catalog, albums, and connections. NAS originals, R2 thumbnails, and Flickr copies remain in storage. A new installation requires a new database."
             : "This deletes your profile, favorites, sign-in methods, and share links. Media in the household library remains available to the household."}</p>
           <label>Type {required} to confirm
             <input value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" required />

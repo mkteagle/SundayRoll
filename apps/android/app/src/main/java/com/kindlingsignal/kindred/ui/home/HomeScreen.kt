@@ -28,11 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kindlingsignal.kindred.R
 import com.kindlingsignal.kindred.ui.components.DockedSearchBar
 import com.kindlingsignal.kindred.ui.components.KindredAvatar
 import com.kindlingsignal.kindred.ui.components.KindredDayHeader
@@ -92,7 +94,7 @@ fun HomeScreen(
                     KindredMark(size = 18.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "Kindred",
+                        text = stringResource(R.string.app_name),
                         style = KindredType.AppBarTitle,
                         color = colors.inkPrimary,
                         modifier = Modifier.semantics { heading() },

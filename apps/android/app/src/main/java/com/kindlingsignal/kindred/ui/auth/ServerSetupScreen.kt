@@ -69,7 +69,7 @@ fun ServerSetupScreen(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "K",
+                text = "S",
                 style = KindredType.display(42),
                 color = KindredColors.OnAccentInk,
             )
@@ -84,7 +84,7 @@ fun ServerSetupScreen(
         )
 
         Text(
-            text = "Enter the URL of your Kindred backend\nto get started.",
+            text = "Enter the URL of your Sunday Roll backend\nto get started.",
             style = KindredType.Body,
             color = KindredColors.InkBody,
             textAlign = TextAlign.Center,

@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Kindred Backup</string>
+	<string>Sunday Roll Backup</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -32,7 +32,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Connect to your own Kindred server on your home network.</string>
+	<string>Connect to your own Sunday Roll server on your home network.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose albums to back up to your NAS, and review verified items before deleting originals from Photos.</string>
 	<key>UIBackgroundModes</key>

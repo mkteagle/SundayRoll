@@ -52,7 +52,7 @@ export default function LibrarySettingsPage() {
           onChange={event => save.mutate({ hide_junk: event.target.checked })} />
       </label>
       {isAdmin && <label className="kx-setting-toggle">
-        <span><strong>Automatically mark junk</strong><small>Kindred flags likely screenshots, receipts, documents, standalone codes, and blank images in the shared library.</small></span>
+        <span><strong>Automatically mark junk</strong><small>Sunday Roll flags likely screenshots, receipts, documents, standalone codes, and blank images in the shared library.</small></span>
         <input type="checkbox" role="switch" checked={preferences.data.auto_mark} disabled={save.isPending}
           onChange={event => save.mutate({ auto_mark: event.target.checked })} />
       </label>}

@@ -23,7 +23,7 @@ enum BackgroundUploadError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            return "Kindred returned an unreadable upload response."
+            return "Sunday Roll returned an unreadable upload response."
         case .nasOriginalUnconfirmed:
             return "The NAS did not confirm a saved original."
         case let .http(status, message):

@@ -376,7 +376,7 @@ export function LibraryWindow() {
 
   return (
     <div className="k-root">
-      <TitleBar title={`Kindred — ${VIEW_TITLES[view]}`} />
+      <TitleBar title={`Sunday Roll — ${VIEW_TITLES[view]}`} />
       <div className="k-body">
         <Sidebar
           current={view}
@@ -528,7 +528,7 @@ function Toolbar({
         <Button variant="primary" onClick={onUpload}>
           Upload
         </Button>
-        <Avatar name="Kindred" />
+        <Avatar name="Sunday Roll" />
       </span>
     </div>
   );

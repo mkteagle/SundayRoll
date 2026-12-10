@@ -148,7 +148,7 @@ export function PairDeviceForm() {
             ) : (
               <>
                 <p className="kx-pair-label">
-                  {showClassic || !code.browserUrl ? "Scan this code in Kindred." : "Scan with your iPhone Camera or in Kindred."}
+                  {showClassic || !code.browserUrl ? "Scan this code in Sunday Roll." : "Scan with your iPhone Camera or in Sunday Roll."}
                 </p>
                 <div>
                   <p className="kx-pair-label">Or enter this code in the app</p>
@@ -165,7 +165,7 @@ export function PairDeviceForm() {
                 </div>
                 {code.browserUrl && (
                   <button className="kx-button" type="button" onClick={() => setShowClassic(!showClassic)}>
-                    {showClassic ? "Show Camera-compatible code" : "Show code for older Kindred versions"}
+                    {showClassic ? "Show Camera-compatible code" : "Show code for older Sunday Roll versions"}
                   </button>
                 )}
                 <p className="kx-pair-expiration">Expires in <span>{formatCountdown(remaining)}</span></p>

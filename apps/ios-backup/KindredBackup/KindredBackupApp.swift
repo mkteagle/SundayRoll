@@ -46,7 +46,7 @@ struct BackupRootView: View {
                 BackupAlbumsView().tabItem { Label("Albums",systemImage:"rectangle.stack") }
                 BackupSettingsView().tabItem { Label("Settings",systemImage:"slider.horizontal.3") }
             } }
-        }.alert("Kindred Backup",isPresented:Binding(get:{controller.message != nil},set:{if !$0 {controller.message=nil}})) { Button("OK",role:.cancel) { controller.message=nil } } message: { Text(controller.message ?? "") }
+        }.alert("Sunday Roll Backup",isPresented:Binding(get:{controller.message != nil},set:{if !$0 {controller.message=nil}})) { Button("OK",role:.cancel) { controller.message=nil } } message: { Text(controller.message ?? "") }
     }
 }
 struct ConnectBackupView: View {
@@ -65,12 +65,12 @@ struct ConnectBackupView: View {
                     Text("Back up your chosen photo albums to your own NAS. Review verified copies before removing originals from Photos.").foregroundStyle(.secondary)
                 }.padding(.vertical,20)
             }.listRowBackground(Color.clear)
-            Section("Your Kindred server") {
+            Section("Your Sunday Roll server") {
                 TextField("https://your-server.example",text:$server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Picker("Sign in with",selection:$pairing) { Text("Pairing code").tag(true); Text("Account").tag(false) }.pickerStyle(.segmented)
                 if pairing {
                     SecureField("One-time pairing code",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Text("Get a code from Kindred’s Pair device screen. Google and Apple sign-in stay on the website.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Get a code from Sunday Roll’s Pair device screen. Google and Apple sign-in stay on the website.").font(.footnote).foregroundStyle(.secondary)
                 } else {
                     TextField("Username or email",text:$username).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Password",text:$password)
@@ -107,7 +107,7 @@ struct BackupHomeView: View {
             }
             Section {
                 Button { cleanup=true } label: { Label("Review backed-up items",systemImage:"checkmark.shield") }.disabled(controller.verified.isEmpty)
-                Text("Review first. Kindred checks the NAS copies again before Photos asks you to confirm deletion.").font(.footnote).foregroundStyle(.secondary)
+                Text("Review first. Sunday Roll checks the NAS copies again before Photos asks you to confirm deletion.").font(.footnote).foregroundStyle(.secondary)
             }
             if !controller.records.isEmpty { Section("Recent activity") {
                 ForEach(Array(controller.records.prefix(30))) { record in
@@ -179,11 +179,11 @@ struct BackupSettingsView:View {
             }
             Section("Your library") {
                 LabeledContent("Server",value:URL(string:controller.account?.server ?? "")?.host ?? "Your server")
-                Text("Uploads go to your own Kindred installation. No shared Kindling database or cloud-storage account.").font(.footnote).foregroundStyle(.secondary)
+                Text("Uploads go to your own Sunday Roll installation. No shared Kindling database or cloud-storage account.").font(.footnote).foregroundStyle(.secondary)
                 Button("Disconnect",role:.destructive) { Task {do {try await controller.disconnect()} catch {controller.message=error.localizedDescription}} }.disabled(controller.busy)
             }
             Section("Removing originals") {
-                Text("Kindred never deletes automatically. It checks every original resource again, then asks Photos to confirm your selected deletions.")
+                Text("Sunday Roll never deletes automatically. It checks every original resource again, then asks Photos to confirm your selected deletions.")
                 Text("With iCloud Photos enabled, deleting from Photos also deletes from iCloud and your other synced devices. Deleted items remain in Recently Deleted according to iOS’s retention rules.").font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle("Settings") }
@@ -199,7 +199,7 @@ struct CleanupBackupView:View {
         NavigationStack {
             List(selection:$selection) {
                 Section {
-                    Text("Choose up to 50 verified items. Kindred checks their NAS originals again before asking Photos to delete anything.")
+                    Text("Choose up to 50 verified items. Sunday Roll checks their NAS originals again before asking Photos to delete anything.")
                     Text("With iCloud Photos enabled, deletion also affects iCloud and synced devices. NAS copies stay.").font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(controller.verified) { record in

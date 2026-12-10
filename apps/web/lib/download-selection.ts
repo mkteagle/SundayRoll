@@ -65,7 +65,7 @@ export async function downloadSelection(ids: string[], signal: AbortSignal) {
   const url = URL.createObjectURL(new Blob(parts, { type: "application/zip" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "Kindred selection.zip";
+  link.download = "Sunday Roll selection.zip";
   document.body.appendChild(link);
   link.click();
   link.remove();

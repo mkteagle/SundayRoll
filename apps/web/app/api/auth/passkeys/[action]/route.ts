@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ action
   const { action } = await context.params;
   if (!ACTIONS.has(action)) return json({ detail: "Unknown passkey operation." }, 404);
   const origin = authOrigin(req);
-  if (req.headers.get("origin") !== origin) return json({ detail: "Open the configured Kindred sign-in address." }, 403);
+  if (req.headers.get("origin") !== origin) return json({ detail: "Open the configured Sunday Roll sign-in address." }, 403);
   if (!process.env.API_KEY || !process.env.COOKIE_SECRET) return json({ detail: "Passkeys are unavailable on this server." }, 503);
 
   const login = action.startsWith("login-");
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ action
   };
   if (!login) {
     const session = getSessionFromRequest(req);
-    if (!session) return json({ detail: "Sign in to your Kindred account first." }, 401);
+    if (!session) return json({ detail: "Sign in to your Sunday Roll account first." }, 401);
     headers["X-Session-Token"] = session.session_token;
   }
 
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ action
     const data = await response.json();
     if (!response.ok) {
       if (response.status >= 500 || response.status === 404) return json({ detail: "Passkeys are unavailable on this server." }, 503);
-      return json({ detail: typeof data.detail === "string" ? data.detail : "Kindred could not verify that passkey." }, response.status);
+      return json({ detail: typeof data.detail === "string" ? data.detail : "Sunday Roll could not verify that passkey." }, response.status);
     }
     if (login && verifying) {
       const user = data.user;
@@ -84,6 +84,6 @@ export async function POST(req: NextRequest, context: { params: Promise<{ action
     if (verifying) result.cookies.set(cookie, "", { ...COOKIE, secure, maxAge: 0 });
     return result;
   } catch {
-    return json({ detail: "Kindred could not reach the passkey service." }, 503);
+    return json({ detail: "Sunday Roll could not reach the passkey service." }, 503);
   }
 }

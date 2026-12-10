@@ -122,7 +122,7 @@ function ConnectionTab({ onSignedOut }: { onSignedOut: () => void }) {
 
         <Field
           label="API key"
-          hint={s.api_key_set ? "A key is saved. Enter a new one to replace, or leave blank." : "Paste your knd_ key from Kindred → Settings → API Keys."}
+          hint={s.api_key_set ? "A key is saved. Enter a new one to replace, or leave blank." : "Paste your knd_ key from Sunday Roll → Settings → API Keys."}
           action={apiKey.length > 0 && (
             <LinkBtn onClick={() => setShowKey((v) => !v)}>
               {showKey ? "Hide" : "Show"}
@@ -172,7 +172,7 @@ function ConnectionTab({ onSignedOut }: { onSignedOut: () => void }) {
         <div>
           <button
             onClick={async () => {
-              if (!confirm("Disconnect from Kindred? Your queue stays, but the key is removed.")) return;
+              if (!confirm("Disconnect from Sunday Roll? Your queue stays, but the key is removed.")) return;
               await api.setSettings({ apiKey: "" });
               onSignedOut();
             }}

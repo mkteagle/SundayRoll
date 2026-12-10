@@ -17,7 +17,7 @@ async function session(path: string, init: RequestInit): Promise<Session> {
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(body?.detail || `Upload failed (${response.status})`);
   if (!body || typeof body.upload_id !== "string" || !Number.isSafeInteger(body.next_offset)) {
-    throw new Error("Kindred returned an unreadable upload position.");
+    throw new Error("Sunday Roll returned an unreadable upload position.");
   }
   return body;
 }
@@ -34,7 +34,7 @@ export async function uploadBackup(
   });
   let state = await start();
   if (state.next_offset < 0 || state.next_offset > file.size) {
-    throw new Error("Kindred returned an invalid upload position.");
+    throw new Error("Sunday Roll returned an invalid upload position.");
   }
   while (!state.receipt && state.next_offset < file.size) {
     const end = Math.min(state.next_offset + CHUNK_BYTES, file.size);
@@ -43,7 +43,7 @@ export async function uploadBackup(
       method: "PUT", headers: { "Content-Type": "application/octet-stream" },
       body: file.slice(state.next_offset, end), signal,
     });
-    if (state.next_offset !== end) throw new Error("Kindred did not confirm the uploaded bytes. Retry to resume.");
+    if (state.next_offset !== end) throw new Error("Sunday Roll did not confirm the uploaded bytes. Retry to resume.");
     reportProgress(Math.round(95 * end / file.size));
   }
 
@@ -60,7 +60,7 @@ export async function uploadBackup(
 
   const receipt = state.receipt;
   if (receipt?.nas_status !== "available" || !receipt.kindred_photo_id) {
-    throw new Error("Kindred has not confirmed the NAS copy. Retry to check or resume.");
+    throw new Error("Sunday Roll has not confirmed the NAS copy. Retry to check or resume.");
   }
   return { kindredPhotoId: receipt.kindred_photo_id,
     flickrPhotoId: receipt.flickr_status === "available" ? receipt.photo_id || undefined : undefined };

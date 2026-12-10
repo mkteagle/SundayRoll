@@ -91,7 +91,7 @@ struct TogetherPickerView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 14)
 
-            Text("Choose two or more \u{2014} Kindred will surface every photo where they all appear together.")
+            Text("Choose two or more \u{2014} Sunday Roll will surface every photo where they all appear together.")
                 .font(.kindredCaption)
                 .foregroundStyle(KindredTheme.pine)
                 .lineSpacing(2)

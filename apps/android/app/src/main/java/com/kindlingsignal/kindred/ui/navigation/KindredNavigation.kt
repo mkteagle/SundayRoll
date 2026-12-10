@@ -40,9 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kindlingsignal.kindred.R
 import com.kindlingsignal.kindred.ui.auth.AuthViewModel
 import com.kindlingsignal.kindred.ui.auth.JoinScreen
 import com.kindlingsignal.kindred.ui.auth.LoginScreen
@@ -191,7 +193,7 @@ fun KindredNavigation() {
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = colors.sheet) {
                 Text(
-                    text = "Kindred",
+                    text = stringResource(R.string.app_name),
                     style = KindredType.AppBarTitle,
                     color = colors.inkPrimary,
                     modifier = Modifier.padding(24.dp),

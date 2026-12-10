@@ -51,12 +51,12 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
                     self.sessionQueue.async { self.configure() }
                 } else {
                     DispatchQueue.main.async {
-                        self.onFailure?("Kindred needs camera access to scan a pairing code. You can also type the code instead.")
+                        self.onFailure?("Sunday Roll needs camera access to scan a pairing code. You can also type the code instead.")
                     }
                 }
             }
         default:
-            onFailure?("Camera access is off for Kindred. Turn it on in Settings, or type the code instead.")
+            onFailure?("Camera access is off for Sunday Roll. Turn it on in Settings, or type the code instead.")
         }
     }
 

@@ -73,7 +73,7 @@ export function SidebarShell({ current, onNavigate, children }: Props) {
                 letterSpacing: "-0.005em",
               }}
             >
-              Kindred Backup
+              Sunday Roll Backup
             </span>
           </div>
           <div className="mt-3">
@@ -140,7 +140,7 @@ export function SidebarShell({ current, onNavigate, children }: Props) {
                   lineHeight: 1.2,
                 }}
               >
-                Kindred
+                Sunday Roll
               </div>
               <div
                 style={{
