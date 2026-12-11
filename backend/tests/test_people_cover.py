@@ -112,3 +112,42 @@ def test_people_cover_is_batched_private_and_respects_corrections(monkeypatch):
     finally:
         connection.rollback()
         connection.close()
+
+
+def test_catalog_role_can_save_only_the_people_fields_it_edits():
+    dsn = os.environ.get("SUNDAYROLL_MEDIA_TEST_DATABASE")
+    if not dsn:
+        pytest.skip("Set SUNDAYROLL_MEDIA_TEST_DATABASE to a disposable pgvector database")
+    from db_migrations import MIGRATIONS_DIR
+    from ugreen_people import set_person_hidden, set_person_name
+
+    apply_migrations(dsn)
+    connection = psycopg2.connect(dsn, cursor_factory=RealDictCursor)
+    try:
+        def query(sql, params=(), *, fetch=True):
+            with connection.cursor() as cur:
+                cur.execute(sql, params)
+                return [dict(row) for row in cur.fetchall()] if fetch else None
+
+        roles = query("SELECT 1 FROM pg_roles WHERE rolname = 'kindred_catalog_api'")
+        if not roles:
+            query("CREATE ROLE kindred_catalog_api NOLOGIN", fetch=False)
+        query("GRANT SELECT ON ugreen_people_albums TO kindred_catalog_api", fetch=False)
+        migration = MIGRATIONS_DIR / "050_catalog_people_edit_permissions.sql"
+        query(migration.read_text(encoding="utf-8"), fetch=False)
+        album = str(uuid4())
+        query("INSERT INTO ugreen_people_albums (album_id, source_key, photo_count) VALUES (%s,'fixture',1)",
+              (album,), fetch=False)
+        query("SET LOCAL ROLE kindred_catalog_api", fetch=False)
+        assert set_person_hidden(query, album, True) == {"hidden_from_unnamed": True}
+        assert set_person_hidden(query, album, False) == {"hidden_from_unnamed": False}
+        assert set_person_name(query, album, "Noor Rahman") == {"display_name": "Noor Rahman"}
+        assert query("""
+            SELECT
+                has_column_privilege(current_user, 'ugreen_people_albums', 'cover_photo_id', 'UPDATE') AS cover,
+                has_column_privilege(current_user, 'ugreen_people_albums', 'photo_count', 'UPDATE') AS count,
+                has_table_privilege(current_user, 'ugreen_people_albums', 'DELETE') AS delete
+        """) == [{"cover": False, "count": False, "delete": False}]
+    finally:
+        connection.rollback()
+        connection.close()
