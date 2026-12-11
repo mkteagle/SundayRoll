@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { decryptToken } from "@/lib/oauth";
 
+const RETIRED_HOST = "kindredphotos.app";
+
 export function proxy(request: NextRequest) {
+  if (request.nextUrl.hostname === RETIRED_HOST) {
+    return NextResponse.redirect("https://sundayroll.app/404", 303);
+  }
+
   const session = request.cookies.get("kindred_session");
   const flickrToken = request.cookies.get("flickr_token");
   const { pathname } = request.nextUrl;
@@ -29,6 +35,7 @@ export function proxy(request: NextRequest) {
     pathname === "/demo" ||
     pathname.startsWith("/demo/") ||
     pathname === "/login" ||
+    pathname === "/404" ||
     pathname === "/pair" ||
     pathname === "/activate" ||
     pathname === "/.well-known/webauthn" ||
@@ -61,5 +68,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    { source: "/:path*", has: [{ type: "host", value: "kindredphotos.app" }] },
+    "/((?!_next/static|_next/image|favicon.ico).*)",
+  ],
 };
