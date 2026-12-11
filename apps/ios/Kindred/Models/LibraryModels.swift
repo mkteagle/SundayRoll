@@ -279,6 +279,7 @@ struct Album: Codable, Identifiable, Hashable, Sendable {
         case comedy = "Comedy Shows"
         case theater = "Plays & Musicals"
         case seasonal = "Seasonal"
+        case christmasCards = "Christmas Cards"
     }
 
     var eventSection: EventSection? {
@@ -303,6 +304,7 @@ struct Album: Codable, Identifiable, Hashable, Sendable {
 
 enum SeasonalHoliday: String, CaseIterable, Codable, Identifiable, Sendable {
     case christmas
+    case christmasCards = "christmas-cards"
     case halloween
     case newYears = "new-years"
     case valentinesDay = "valentines-day"
@@ -313,11 +315,16 @@ enum SeasonalHoliday: String, CaseIterable, Codable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .christmas: "Christmas"
+        case .christmasCards: "Christmas Cards"
         case .halloween: "Halloween"
         case .newYears: "New Year’s"
         case .valentinesDay: "Valentine’s Day"
         case .easter: "Easter"
         }
+    }
+
+    func collectionTitle(year: Int) -> String {
+        year == 0 ? "Undated Christmas Cards" : "\(title) \(year)"
     }
 }
 

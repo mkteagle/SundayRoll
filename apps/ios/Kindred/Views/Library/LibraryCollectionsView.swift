@@ -160,9 +160,10 @@ struct LibraryCollectionsView<Header: View>: View {
 }
 
 struct SeasonalCollectionsView<Header: View>: View {
+    var cardsOnly = false
     @ViewBuilder var header: () -> Header
     @Environment(\.horizontalSizeClass) private var widthClass
-    @State private var holiday: SeasonalHoliday = .christmas
+    @State private var selectedHoliday: SeasonalHoliday = .christmas
     @State private var collections: [SeasonalHoliday: [SeasonalCollection]] = [:]
     @State private var failed: Set<SeasonalHoliday> = []
 
@@ -170,17 +171,19 @@ struct SeasonalCollectionsView<Header: View>: View {
     private var gutter: CGFloat { expanded ? KindredTabletLayout.gutter : KindredTheme.gutter }
     private var grid: [GridItem] { [GridItem(.adaptive(minimum: expanded ? 190 : 144), spacing: 14)] }
 
+    private var holiday: SeasonalHoliday { cardsOnly ? .christmasCards : selectedHoliday }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                Text("Seasonal")
+                Text(cardsOnly ? SeasonalHoliday.christmasCards.title : "Seasonal")
                     .font(.display(34, weight: .bold, relativeTo: .largeTitle))
                     .foregroundStyle(KindredTheme.ink)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.horizontal, gutter)
                 header()
                 VStack(alignment: .leading, spacing: 16) {
-                    holidayPicker
+                    if !cardsOnly { holidayPicker }
                     holidayAlbums
                 }
                 .padding(.horizontal, gutter)
@@ -201,8 +204,8 @@ struct SeasonalCollectionsView<Header: View>: View {
                 .foregroundStyle(KindredTheme.ink)
                 .accessibilityHidden(true)
             Spacer()
-            Picker("Holiday", selection: $holiday) {
-                ForEach(SeasonalHoliday.allCases) { option in
+            Picker("Holiday", selection: $selectedHoliday) {
+                ForEach(SeasonalHoliday.allCases.filter { $0 != .christmasCards }) { option in
                     Text(option.title).tag(option)
                 }
             }
@@ -221,7 +224,7 @@ struct SeasonalCollectionsView<Header: View>: View {
         if let albums = collections[holiday], !albums.isEmpty {
             LazyVGrid(columns: grid, alignment: .leading, spacing: 14) {
                 ForEach(albums) { album in
-                    let title = "\(holiday.title) \(album.year)"
+                    let title = holiday.collectionTitle(year: album.year)
                     NavigationLink {
                         HomeGalleryView(title: title, source: .seasonal(holiday: holiday, year: album.year))
                     } label: {

@@ -35,7 +35,7 @@ from datetime import date, datetime, timedelta, timezone
 from db_migrations import apply_migrations
 from device_auth import PUBLIC_TV_AUTH_PATHS, device_auth_router
 from library_junk import JunkMode
-from seasonal_events import Holiday
+from seasonal_events import CHRISTMAS_CARD_TEXT, UNDATED_CARD_YEAR, Holiday
 from storage import LocalStorageProvider
 from storage.local import managed_originals
 from backup_status import build_backup_status_items
@@ -4815,9 +4815,9 @@ def _detected_events(time_gap_hours, visual_threshold, min_photos):
             SELECT DISTINCT ON (photo_id) thumb_url, flickr_url, photo_title, photo_url
             FROM detections WHERE photo_id = pm.photo_id LIMIT 1
         ) d ON true
-        WHERE pm.date_taken IS NOT NULL
+        WHERE pm.date_taken IS NOT NULL AND COALESCE(d.photo_title, '') !~* %s
         ORDER BY pm.date_taken ASC
-    """)
+    """, (CHRISTMAS_CARD_TEXT,))
 
     if len(rows) < min_photos:
         result = {"events": [], "count": 0}
@@ -6746,11 +6746,15 @@ def get_library_photos(response: Response, sort: str = "newest",
                        birthday_tagged: bool = False,
                        christmas_year: int | None = Query(None, ge=1900, le=9998),
                        holiday: Holiday | None = None,
-                       seasonal_year: int | None = Query(None, ge=1900, le=9998),
+                       seasonal_year: int | None = Query(None, ge=0, le=9998),
                        limit: int = Query(48, ge=1, le=100), user=Depends(get_current_user)):
     from library_api import gallery
     if (holiday is None) != (seasonal_year is None) or (holiday is not None and christmas_year is not None):
         raise HTTPException(400, "Supply either a holiday and seasonal year or a Christmas year.")
+    if seasonal_year is not None and seasonal_year < 1900 and not (
+        holiday == "christmas-cards" and seasonal_year == UNDATED_CARD_YEAR
+    ):
+        raise HTTPException(422, "Seasonal year must be at least 1900.")
     seasonal = (holiday, seasonal_year) if holiday is not None else (
         ("christmas", christmas_year) if christmas_year is not None else None
     )

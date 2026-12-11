@@ -8,10 +8,10 @@ import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states"
 import { ScrollLoad } from "@/components/kx/scroll-load";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { BACKEND, fmt } from "@/lib/constants";
-import { HOLIDAYS, isHoliday, seasonalEventsURL, type Holiday } from "@/lib/seasonal";
+import { HOLIDAYS, isHoliday, seasonalCollectionTitle, seasonalEventsURL, type Holiday } from "@/lib/seasonal";
 
 const PAGE_SIZE = 12;
-const holidayChoices = Object.keys(HOLIDAYS).filter(isHoliday);
+const holidayChoices = Object.keys(HOLIDAYS).filter(isHoliday).filter(holiday => holiday !== "christmas-cards");
 
 type HolidayCollection = {
   year: number;
@@ -23,7 +23,7 @@ type HolidayCollection = {
 
 export function SeasonalEvents() {
   const requested = useSearchParams().get("holiday");
-  const holiday = isHoliday(requested) ? requested : "christmas";
+  const holiday = isHoliday(requested) && requested !== "christmas-cards" ? requested : "christmas";
   return (
     <>
       <nav className="kx-chiprow" aria-label="Holidays">
@@ -38,7 +38,7 @@ export function SeasonalEvents() {
   );
 }
 
-function HolidayCollections({ holiday }: { holiday: Holiday }) {
+export function HolidayCollections({ holiday }: { holiday: Holiday }) {
   const [visible, setVisible] = useState(PAGE_SIZE);
   const query = useQuery({
     queryKey: ["kx-seasonal-events", holiday],
@@ -55,6 +55,8 @@ function HolidayCollections({ holiday }: { holiday: Holiday }) {
 
   if (query.error) return <KxErrorBanner detail={query.error.message} onRetry={() => void query.refetch()} />;
   if (query.isPending) return <KxSkeletonCards />;
+  if (!collections.length && holiday === "christmas-cards") return <KxEmpty title="No Christmas cards yet."
+    body="Cards with Christmas or holiday card names appear here automatically." />;
   if (!collections.length) return <KxEmpty title={`No ${HOLIDAYS[holiday]} collections yet.`}
     body="Collections use the holiday’s dates and nearby photos and videos with matching holiday labels." />;
 
@@ -62,11 +64,11 @@ function HolidayCollections({ holiday }: { holiday: Holiday }) {
     <>
       <div className="kx-album-cards">
         {collections.slice(0, visible).map(({ year, count, cover_photo_id, cover_media_kind, thumbnail_url }) => (
-          <Link key={year} href={`/albums/events/seasonal/${holiday}/${year}`} className="kx-album-card" prefetch={false}>
+          <Link key={year} href={`/albums/events/seasonal/${holiday}/${year === 0 ? "undated" : year}`} className="kx-album-card" prefetch={false}>
             <span className="kx-album-cover" aria-hidden="true">
               <OptimizedPhoto photoId={cover_photo_id} video={cover_media_kind === "video"} thumbnailUrl={thumbnail_url} />
             </span>
-            <strong>{HOLIDAYS[holiday]} {year}</strong>
+            <strong>{seasonalCollectionTitle(holiday, year)}</strong>
             <small>{fmt.format(count)} {count === 1 ? "item" : "items"}</small>
           </Link>
         ))}

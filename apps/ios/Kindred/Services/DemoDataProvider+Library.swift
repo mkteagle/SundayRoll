@@ -74,6 +74,7 @@ extension DemoDataProvider {
     private func seasonalPhotosByYear(holiday: SeasonalHoliday, media: MediaFilter = .all) -> [Int: [LibraryPhoto]] {
         libraryPage(media: media).photos.reduce(into: [:]) { years, photo in
             guard photo.photo_title?.localizedCaseInsensitiveContains(holiday.title) == true,
+                  holiday != .christmas || photo.photo_title?.localizedCaseInsensitiveContains(SeasonalHoliday.christmasCards.title) != true,
                   let captured = photo.date_taken, let year = Int(captured.prefix(4)) else { return }
             years[year, default: []].append(photo)
         }

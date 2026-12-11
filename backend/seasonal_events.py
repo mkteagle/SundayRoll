@@ -11,10 +11,23 @@ from r2_thumbnails import THUMBNAIL_PREFIX
 
 CHRISTMAS_TEXT = r"\m(christmas|xmas|opening presents|unwrapping gifts|wrapped presents|christmas tree)\M"
 CHRISTMAS_TAG = r"\m(christmas|xmas)\M"
+CHRISTMAS_CARD_TEXT = r"(?:^|[^[:alnum:]])(?:christmas|x[ _-]?mas|holiday)[ _-]+cards?(?:$|[^[:alnum:]])"
+CARD_YEAR = r"(?:^|[^[:alnum:]])((?:19[0-9]{2}|20[0-9]{2}))(?:$|[^[:alnum:]])"
+# These fields have trigram indexes. Search the indexed columns directly so
+# opening a card album does not scan the entire photo catalog on each page.
+CHRISTMAS_CARD_IDS = """
+    SELECT id AS photo_id FROM photos
+    WHERE title ~* %s OR original_filename ~* %s
+       OR (description <> '' AND description ~* %s)
+    UNION
+    SELECT photo_id FROM photo_copies
+    WHERE provider = 'nas' AND status = 'available' AND provider_key ~* %s
+"""
+UNDATED_CARD_YEAR = 0
 GIFT_DISTANCE = 0.76
 
 
-Holiday = Literal["christmas", "halloween", "new-years", "valentines-day", "easter"]
+Holiday = Literal["christmas", "christmas-cards", "halloween", "new-years", "valentines-day", "easter"]
 
 
 @dataclass(frozen=True)
@@ -25,7 +38,7 @@ class HolidayRule:
     days_after: int
 
 
-HOLIDAY_RULES: dict[Holiday, HolidayRule] = {
+HOLIDAY_RULES: dict[str, HolidayRule] = {
     "christmas": HolidayRule((12, 25), CHRISTMAS_TEXT, 4, 3),
     "halloween": HolidayRule((10, 31), r"halloween|trick[ _-]+or[ _-]+treat(ing)?|trunk[ _-]+or[ _-]+treat(ing)?", 7, 3),
     "new-years": HolidayRule((1, 1), r"new[ _-]+year(['’]?s)?", 2, 2),
@@ -61,8 +74,36 @@ def _vector_match():
     return match, [*encoded, GIFT_DISTANCE]
 
 
+def _christmas_card_matches(year):
+    # A card's printed year can be earlier than when it was scanned.
+    params = [CARD_YEAR, CARD_YEAR, CARD_YEAR, UNDATED_CARD_YEAR, *([CHRISTMAS_CARD_TEXT] * 4)]
+    year_filter = ""
+    if year is not None:
+        year_filter = "WHERE year = %s"
+        params.append(year)
+    sql = f"""
+        SELECT photo_id, year, taken_at, media_kind, TRUE AS has_holiday_cue
+        FROM (
+            SELECT p.id AS photo_id, p.taken_at, p.media_kind,
+                   COALESCE(substring(p.title FROM %s)::integer,
+                            substring(p.original_filename FROM %s)::integer,
+                            substring(source.provider_key FROM %s)::integer,
+                            EXTRACT(YEAR FROM p.taken_at)::integer, %s) AS year
+            FROM photos p
+            JOIN ({CHRISTMAS_CARD_IDS}) matches ON matches.photo_id = p.id
+            LEFT JOIN photo_copies source ON source.photo_id = p.id
+              AND source.provider = 'nas' AND source.status = 'available'
+        ) cards
+        {year_filter}
+    """
+    return sql, params
+
+
 def holiday_matches(holiday: Holiday, year=None):
-    """Find seasonal media within each holiday's capture-date window."""
+    """Find cards or holiday media grouped by year."""
+    if holiday == "christmas-cards":
+        return _christmas_card_matches(year)
+
     rule = HOLIDAY_RULES[holiday]
     is_new_years = holiday == "new-years"
     year_list = [year] if year is not None else range(1900, date.today().year + 1 + int(is_new_years))
@@ -78,7 +119,7 @@ def holiday_matches(holiday: Holiday, year=None):
     # An underscore separates words in many imported filenames.
     pattern = rule.pattern if christmas else rf"(?:^|[^[:alnum:]])(?:{rule.pattern})(?:$|[^[:alnum:]])"
     params = [dates, int(is_new_years), pattern, pattern, CHRISTMAS_TAG if christmas else pattern,
-              *visual_params, rule.days_before, rule.days_after + 1]
+              *visual_params, rule.days_before, rule.days_after + 1, *([CHRISTMAS_CARD_TEXT] * 4)]
     sql = f"""
         WITH years AS (
             SELECT EXTRACT(YEAR FROM holiday_date)::integer AS year, holiday_date
@@ -101,6 +142,7 @@ def holiday_matches(holiday: Holiday, year=None):
             FROM years y
             JOIN photos p ON {order} >= y.holiday_date - %s
                          AND {order} < y.holiday_date + %s
+            WHERE p.id NOT IN ({CHRISTMAS_CARD_IDS})
         )
         SELECT photo_id, year, taken_at, media_kind, has_holiday_cue
         FROM candidates WHERE {membership}

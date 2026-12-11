@@ -68,6 +68,7 @@ export const eventCategories = {
   "comedy-shows": "Comedy Shows",
   "plays-and-musicals": "Plays & Musicals",
   seasonal: "Seasonal",
+  "christmas-cards": "Christmas Cards",
   "other-events": "Other Events",
 } as const;
 

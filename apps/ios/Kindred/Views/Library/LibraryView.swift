@@ -71,6 +71,9 @@ struct LibraryView: View {
                     case .events:
                         if eventSection == .seasonal {
                             SeasonalCollectionsView { eventHeader }
+                        } else if eventSection == .christmasCards {
+                            SeasonalCollectionsView(cardsOnly: true) { eventHeader }
+                                .id(Album.EventSection.christmasCards)
                         } else if let eventSection {
                             LibraryCollectionsView(kind: .events(eventSection)) { eventHeader }
                                 .id(eventSection)

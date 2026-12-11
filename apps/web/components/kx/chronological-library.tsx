@@ -19,7 +19,7 @@ import { useLibraryDayLabels } from "@/components/kx/day-labels";
 import { formatDuration, groupByDay, thumbUrl, type LibraryPhoto } from "@/components/kx/photos";
 import { eventCategoryURL, eventSection, type Album } from "@/components/kx/album-card";
 import { ConcertDetails } from "@/components/kx/concert-details";
-import { HOLIDAYS, seasonalEventsURL, type Holiday } from "@/lib/seasonal";
+import { seasonalCollectionTitle, seasonalEventsLabel, seasonalEventsURL, type Holiday } from "@/lib/seasonal";
 
 type Page = {
   photos: LibraryPhoto[];
@@ -402,8 +402,8 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
           {albumId && <Link href={albumBack.href} className="kx-connection-help">← {albumBack.label}</Link>}
           {junkOnly && <Link href="/gallery" className="kx-connection-help">← Library</Link>}
           {professionalOnly && <Link href="/categories" className="kx-connection-help">← Categories</Link>}
-          {seasonal && <Link href={seasonalEventsURL(seasonal.holiday)} className="kx-connection-help">← Seasonal</Link>}
-          <h1 className="kx-title">{seasonal ? `${HOLIDAYS[seasonal.holiday]} ${seasonal.year}` : albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : professionalOnly ? "Professional Photos" : "Library"}</h1>
+          {seasonal && <Link href={seasonalEventsURL(seasonal.holiday)} className="kx-connection-help">← {seasonalEventsLabel(seasonal.holiday)}</Link>}
+          <h1 className="kx-title">{seasonal ? seasonalCollectionTitle(seasonal.holiday, seasonal.year) : albumId ? album.data?.name || "Album" : timeline ? "Timeline" : junkOnly ? "Junk" : professionalOnly ? "Professional Photos" : "Library"}</h1>
         </div>
         {mainLibrary && <KxSearchPopover library />}
         <div className="kx-pagehead-pills">
@@ -482,8 +482,8 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
           {!isPending && !error && photos.length === 0 && (junkOnly
             ? <KxEmpty title="No marked photos here" body="Photos that Sunday Roll marks will appear here." />
             : seasonal ? <KxEmpty title="No matches in this collection"
-                body="Browse Seasonal for more holiday photos and videos."
-                action={{ label: "Browse Seasonal", href: seasonalEventsURL(seasonal.holiday) }} />
+                body={seasonal.holiday === "christmas-cards" ? "Choose another year to browse more cards." : "Browse Seasonal for more holiday photos and videos."}
+                action={{ label: `Browse ${seasonalEventsLabel(seasonal.holiday)}`, href: seasonalEventsURL(seasonal.holiday) }} />
             : professional ? <KxEmpty title="No professional photos match these filters" body={professionalOnly ? "Clear the date filter or browse all photos." : "Choose another date or select All media."}
                 action={professionalOnly ? { label: "Browse the library", href: "/gallery" } : undefined} /> : <KxEmptyLibrary />)}
           {error && (
