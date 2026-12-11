@@ -4363,15 +4363,23 @@ def get_ugreen_category_photos(
 
 @app.get("/ugreen/people")
 def list_ugreen_people(
+    response: Response,
     name_state: Literal["named", "unnamed"] = "named",
     q: str = Query("", max_length=120),
     limit: int = Query(48, ge=1, le=96),
     offset: int = Query(0, ge=0),
+    signed_thumbnails: bool = False,
     user=Depends(get_current_user),
 ):
+    from r2_thumbnails import attach_published_urls
     from ugreen_people import list_people
 
-    return list_people(db_query, name_state, q.strip(), limit, offset)
+    bucket = os.environ.get("KINDRED_R2_BUCKET") if signed_thumbnails else None
+    page = list_people(db_query, name_state, q.strip(), limit, offset, thumbnail_bucket=bucket)
+    if signed_thumbnails:
+        attach_published_urls(page["albums"])
+        response.headers["Cache-Control"] = "private, no-store"
+    return page
 
 
 class BirthdayDate(BaseModel):
@@ -4395,13 +4403,38 @@ class CollectionPhotosRequest(BaseModel):
 
 
 @app.get("/ugreen/people/{album_id}")
-def get_ugreen_person_profile(album_id: uuid.UUID, user=Depends(get_current_user)):
+def get_ugreen_person_profile(album_id: uuid.UUID, response: Response, signed_thumbnails: bool = False,
+                              user=Depends(get_current_user)):
+    from r2_thumbnails import attach_published_urls
     from ugreen_people import person_profile
 
-    profile = person_profile(db_query, str(album_id))
+    bucket = os.environ.get("KINDRED_R2_BUCKET") if signed_thumbnails else None
+    profile = person_profile(db_query, str(album_id), thumbnail_bucket=bucket)
     if profile is None:
         raise HTTPException(404, "Person not found")
+    if signed_thumbnails:
+        attach_published_urls([profile])
+        response.headers["Cache-Control"] = "private, no-store"
     return profile
+
+
+class PersonNameRequest(BaseModel):
+    display_name: str = Field(min_length=1, max_length=120)
+
+
+@app.put("/ugreen/people/{album_id}/name")
+def update_ugreen_person_name(album_id: uuid.UUID, body: PersonNameRequest, admin=Depends(require_admin)):
+    from ugreen_people import set_person_name
+
+    display_name = " ".join(body.display_name.split())
+    if not display_name:
+        raise HTTPException(422, "Enter a name.")
+    if any(not char.isprintable() for char in display_name):
+        raise HTTPException(422, "The name contains an unsupported character.")
+    person = set_person_name(db_query, str(album_id), display_name)
+    if person is None:
+        raise HTTPException(404, "Person not found")
+    return person
 
 
 @app.put("/ugreen/people/{album_id}/birthday")

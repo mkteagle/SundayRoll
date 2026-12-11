@@ -244,7 +244,8 @@ function PeopleShortcuts({ open, collapsed, enabled, onNavigate, onShowTip, onHi
           <Link key={person.album_id} href={`/people?person=${encodeURIComponent(person.album_id)}`}
             prefetch={false} className="kx-sidebar-avatar" {...tipHandlers(person.display_name ?? "Person")}>
             <span aria-hidden="true">{person.display_name?.trim().slice(0, 1).toLocaleUpperCase() ?? "?"}</span>
-            {person.cover_photo_id && <OptimizedPhoto photoId={person.cover_photo_id} video={person.cover_media_kind === "video"} />}
+            {person.cover_photo_id && <OptimizedPhoto photoId={person.cover_photo_id} video={person.cover_media_kind === "video"}
+              thumbnailUrl={person.thumbnail_url} />}
           </Link>
         ))}
         <Link href="/people" prefetch={false} className="kx-sidebar-avatar" {...tipHandlers("Show all people")}>

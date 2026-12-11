@@ -57,6 +57,7 @@ export interface UgreenPerson {
   photo_count: number;
   cover_photo_id: string | null;
   cover_media_kind: "photo" | "video" | null;
+  thumbnail_url?: string;
 }
 
 export interface UgreenPeoplePage {
@@ -74,7 +75,7 @@ export function useSidebarPeople(enabled: boolean) {
   return useQuery({
     queryKey: ["ugreen-people", "sidebar"],
     enabled,
-    queryFn: ({ signal }) => fetchUgreenPeople(new URLSearchParams({ name_state: "named", limit: "4" }), signal),
+    queryFn: ({ signal }) => fetchUgreenPeople(new URLSearchParams({ name_state: "named", limit: "4", signed_thumbnails: "true" }), signal),
     staleTime: 60_000,
   });
 }

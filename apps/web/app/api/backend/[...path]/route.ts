@@ -218,7 +218,9 @@ async function handleRequest(
 
     const data = await backendResp.json();
     const responseHeaders = new Headers();
-    if (galleryThumbnail) responseHeaders.set("Cache-Control", "private, no-store");
+    if (galleryThumbnail || (/^ugreen\/people(?:\/[^/]+)?$/.test(pathStr) && previewQuery.get("signed_thumbnails") === "true")) {
+      responseHeaders.set("Cache-Control", "private, no-store");
+    }
     if (pathStr === "library/photos") {
       responseHeaders.set("Cache-Control", "private, no-store");
       if (backendResp.ok && session?.session_token) {

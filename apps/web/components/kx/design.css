@@ -575,9 +575,42 @@ body:has(.kx-shell) { overflow:hidden; }
   justify-content:space-between;
   gap:12px 24px;
 }
+.kx-people-album-identity { display:flex; align-items:center; gap:16px; min-width:0; }
+.kx-people-album-cover {
+  display:grid;
+  justify-items:center;
+  gap:5px;
+  flex:none;
+  padding:0;
+  border:0;
+  border-radius:9px;
+  background:none;
+  color:var(--ink-2);
+  font:600 12px var(--body);
+  cursor:zoom-in;
+}
+.kx-people-album-cover:hover { color:var(--accent); }
+.kx-people-album-cover .kx-photo-thumbnail {
+  width:88px;
+  height:88px;
+  border-radius:9px;
+  overflow:hidden;
+}
+.kx-people-album-cover .kx-photo-thumbnail img { width:100%; height:100%; object-fit:cover; }
 .kx-people-album-heading .kx-title { margin:0; overflow-wrap:anywhere; }
 .kx-people-album-count { margin:4px 0 0; color:var(--ink-3); font:13px/1.5 var(--body); }
 .kx-people-album-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.kx-people-name-editor { display:flex; align-items:end; flex-wrap:wrap; gap:8px; }
+.kx-people-name-editor label { display:grid; gap:4px; color:var(--ink-2); font-size:13px; }
+.kx-people-name-editor input {
+  width:min(13rem, 100%);
+  padding:6px 9px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--ink);
+  font:inherit;
+}
 .kx-people-birthday {
   display:flex;
   align-items:center;

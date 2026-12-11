@@ -9,12 +9,16 @@ import { useUser } from "@/lib/use-user";
 import { ChevronLeftIcon, SearchIcon } from "@/components/kx/icons";
 import { KxEmpty, KxErrorBanner, KxSkeletonCards } from "@/components/kx/states";
 import { fetchUgreenPeople, useSidebarPeople, type UgreenPerson } from "@/components/kx/use-people";
+import { useLightbox } from "@/components/photo-lightbox";
+import { thumbUrl } from "@/components/kx/photos";
 import { OptimizedPhoto } from "@/components/optimized-photo";
 import { UgreenPhotoGallery, ugreenPhotoGalleryKey, type UgreenPhotoPage } from "@/components/ugreen-categories";
 import { BirthStory } from "@/components/birth-story";
 
 type Birthday = { month: number; day: number; year?: number | null };
-type PersonProfile = { display_name: string | null; birthday: Birthday | null; has_birth_story?: boolean };
+type PersonCover = Pick<UgreenPerson, "cover_photo_id" | "cover_media_kind" | "thumbnail_url">;
+type PersonProfile = Partial<PersonCover> & { display_name: string | null; birthday: Birthday | null; has_birth_story?: boolean };
+type LinkedPerson = { album_id: string; display_name: null; photo_count: null } & Partial<PersonCover>;
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", calendar: "gregory", timeZone: "UTC" });
 const birthdayFormat = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", calendar: "gregory", timeZone: "UTC" });
@@ -49,7 +53,7 @@ function PersonBirthday({ albumId, birthday, isAdmin }: { albumId: string; birth
       return response.json();
     },
     onSuccess: (profile) => {
-      queryClient.setQueryData(["ugreen-person-profile", albumId], profile);
+      queryClient.setQueryData<PersonProfile>(["ugreen-person-profile", albumId], current => ({ ...current, ...profile }));
       setEditing(false);
     },
   });
@@ -102,8 +106,63 @@ function PersonBirthday({ albumId, birthday, isAdmin }: { albumId: string; birth
   </div>;
 }
 
-function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: string; display_name: null; photo_count: null }; onBack: () => void }) {
+function PersonNameEditor({ albumId, displayName }: { albumId: string; displayName: string | null }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const editButton = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  };
+  const save = useMutation({
+    mutationFn: async (name: string): Promise<{ display_name: string }> => {
+      const response = await fetch(`${BACKEND}/ugreen/people/${albumId}/name`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ display_name: name }),
+      });
+      if (!response.ok) throw new Error("The name could not be saved. Try again.");
+      return response.json();
+    },
+    onSuccess: ({ display_name }) => {
+      queryClient.setQueryData<PersonProfile>(["ugreen-person-profile", albumId],
+        current => ({ ...current, birthday: current?.birthday ?? null, display_name }));
+      void queryClient.invalidateQueries({ queryKey: ["ugreen-person-profile", albumId], exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
+      close();
+    },
+  });
+
+  if (!editing) return <button className="kx-chip" type="button" ref={editButton} onClick={() => {
+    save.reset();
+    setDraft(displayName ?? "");
+    setEditing(true);
+  }}>{displayName ? "Rename person" : "Name this person"}</button>;
+
+  const name = draft.trim();
+  return <form className="kx-people-name-editor" onSubmit={event => {
+    event.preventDefault();
+    if (name && !save.isPending) save.mutate(name);
+  }}>
+    <label>Person’s name
+      <input autoFocus autoComplete="off" maxLength={120} value={draft} disabled={save.isPending}
+        onChange={event => setDraft(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === "Escape" && !save.isPending) close();
+        }} />
+    </label>
+    <button className="kx-chip is-active" type="submit" disabled={!name || save.isPending}>
+      {save.isPending ? "Saving…" : "Save name"}
+    </button>
+    <button className="kx-chip" type="button" disabled={save.isPending} onClick={close}>Cancel</button>
+    {save.error && <span className="kx-cardmeta" role="alert">{save.error.message}</span>}
+  </form>;
+}
+
+function PeopleAlbum({ album, onBack }: { album: UgreenPerson | LinkedPerson; onBack: () => void }) {
   const { isAdmin } = useUser();
+  const { openLightbox } = useLightbox();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<"browse" | "correct" | "removed">("browse");
   const [count, setCount] = useState(album.photo_count);
@@ -114,12 +173,16 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
   const profile = useQuery({
     queryKey: ["ugreen-person-profile", album.album_id],
     queryFn: async ({ signal }): Promise<PersonProfile> => {
-      const response = await fetch(`${BACKEND}/ugreen/people/${album.album_id}`, { signal });
+      const response = await fetch(`${BACKEND}/ugreen/people/${album.album_id}?signed_thumbnails=true`, { signal });
       if (!response.ok) throw new Error("Person details could not be loaded.");
       return response.json();
     },
   });
   const displayName = profile.data ? profile.data.display_name : album.display_name;
+  const cover = profile.data?.cover_photo_id === undefined ? album : profile.data;
+  const coverId = cover.cover_photo_id;
+  const coverKind = cover.cover_media_kind ?? "photo";
+  const coverThumbnail = cover.thumbnail_url ?? (coverId === album.cover_photo_id ? album.thumbnail_url : undefined);
   const canOpenStory = profile.data?.has_birth_story || (isAdmin && Boolean(displayName?.trim() && profile.data?.birthday?.year));
   const correction = useMutation({
     mutationFn: async ({ photoId, remove }: { photoId: string; remove: boolean }): Promise<{ changed: boolean }> => {
@@ -141,6 +204,7 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
       setLastRemoved(remove ? photoId : null);
       void queryClient.invalidateQueries({ queryKey: to, exact: true });
       void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
+      void queryClient.invalidateQueries({ queryKey: ["ugreen-person-profile", album.album_id], exact: true });
       void queryClient.invalidateQueries({ queryKey: ["avatar-library", album.album_id], exact: true });
       void queryClient.invalidateQueries({
         queryKey: ["ugreen-photo-gallery"],
@@ -156,9 +220,23 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
         Back to people
       </button>
       <div className="kx-people-album-heading">
-        <div className="kx-pagehead-copy">
-          <h1 className="kx-title">{displayName || (profile.isPending && album.photo_count === null ? "Person" : "Unnamed person")}</h1>
-          {count !== null && <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>}
+        <div className="kx-people-album-identity">
+          {coverId && <button className="kx-people-album-cover" type="button"
+            aria-label={coverKind === "video" ? "Play cover video" : "View full cover photo"}
+            onClick={() => openLightbox(coverId, [{
+              photo_id: coverId,
+              media_kind: coverKind,
+              thumbnail_url: coverThumbnail,
+              thumb_url: thumbUrl({ photo_id: coverId, media_kind: coverKind }),
+              photo_title: displayName ? `Cover photo for ${displayName}` : "Person cover photo",
+            }])}>
+            <OptimizedPhoto key={coverId} photoId={coverId} video={coverKind === "video"} thumbnailUrl={coverThumbnail} />
+            <span>{coverKind === "video" ? "Play video" : "View full photo"}</span>
+          </button>}
+          <div className="kx-pagehead-copy">
+            <h1 className="kx-title">{displayName || (profile.isPending && album.photo_count === null ? "Person" : "Unnamed person")}</h1>
+            {count !== null && <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>}
+          </div>
         </div>
         {(isAdmin || canOpenStory || displayName?.trim()) && <div className="kx-people-album-actions" role="group" aria-label="Person actions">
           {displayName?.trim() && <Link className="kx-chip" href={`/albums/events?category=birthdays&person=${album.album_id}`}>
@@ -168,6 +246,7 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | { album_id: stri
             {profile.data?.has_birth_story ? "Birth story" : "Start birth story"}
           </Link>}
           {isAdmin && <>
+            <PersonNameEditor albumId={album.album_id} displayName={displayName} />
             <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
               onClick={() => setMode(mode === "correct" ? "browse" : "correct")}>Correct matches</button>
             <button className={`kx-chip${viewingRemoved ? " is-active" : ""}`} aria-pressed={viewingRemoved}
@@ -205,7 +284,7 @@ export function UgreenPeople() {
   const showingBirthStory = searchParams.get("view") === "birth-story";
   const personId = requestedPerson && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(requestedPerson)
     ? requestedPerson : null;
-  const shortcuts = useSidebarPeople(Boolean(personId) && !showingBirthStory);
+  const shortcuts = useSidebarPeople(false);
   const linkedPerson = personId && (shortcuts.data?.albums.find(person => person.album_id === personId)
     ?? { album_id: personId, display_name: null, photo_count: null });
   const page = useRef<HTMLElement>(null);
@@ -225,7 +304,7 @@ export function UgreenPeople() {
     enabled: !personId,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ name_state: nameState, offset: String(pageParam) });
+      const params = new URLSearchParams({ name_state: nameState, offset: String(pageParam), signed_thumbnails: "true" });
       if (nameState === "named" && query) params.set("q", query);
       return fetchUgreenPeople(params, signal);
     },
@@ -249,8 +328,7 @@ export function UgreenPeople() {
   const selectedAlbum = linkedPerson || album;
   if (personId && showingBirthStory) return <BirthStory key={personId} personId={personId} />;
   return <main className="kx-page kx-people-page" ref={page}>
-    {personId && shortcuts.isPending ? <KxSkeletonCards count={8} minWidth={116} height={148} />
-      : selectedAlbum ? <PeopleAlbum key={selectedAlbum.album_id} album={selectedAlbum} onBack={() => {
+    {selectedAlbum ? <PeopleAlbum key={selectedAlbum.album_id} album={selectedAlbum} onBack={() => {
         setAlbum(null);
         if (personId) router.replace("/people");
       }} /> : <>
@@ -281,7 +359,8 @@ export function UgreenPeople() {
             setAlbum(person);
             page.current?.closest(".kx-content")?.scrollTo({ top: 0 });
           }}>
-            {person.cover_photo_id ? <OptimizedPhoto photoId={person.cover_photo_id} video={person.cover_media_kind === "video"} />
+            {person.cover_photo_id ? <OptimizedPhoto photoId={person.cover_photo_id} video={person.cover_media_kind === "video"}
+              thumbnailUrl={person.thumbnail_url} />
               : <span className="kx-personcard-fallback" aria-hidden="true">?</span>}
             <span className="kx-personcard-name">{person.display_name || "Unnamed person"}</span>
             <span className="kx-personcard-count">{fmt.format(person.photo_count)} photos</span>

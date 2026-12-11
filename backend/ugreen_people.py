@@ -10,7 +10,30 @@ MISMATCH_EXISTS = """EXISTS (
 )"""
 
 
-def list_people(query, name_state, name_search, limit, offset):
+VISIBLE_COVER = f"""CASE WHEN EXISTS (
+    SELECT 1 FROM ugreen_people_mismatches m
+    WHERE m.album_id = a.album_id AND m.photo_id = a.cover_photo_id
+) THEN (
+    SELECT membership.photo_id FROM ugreen_people_photos membership
+    WHERE membership.album_id = a.album_id AND NOT {MISMATCH_EXISTS}
+    ORDER BY membership.photo_id LIMIT 1
+) ELSE a.cover_photo_id END"""
+
+
+def cover_thumbnail(thumbnail_bucket):
+    if not thumbnail_bucket:
+        return "", "", ()
+    from r2_thumbnails import THUMBNAIL_PREFIX
+
+    return (
+        ", thumbnail.object_key AS thumbnail_object_key",
+        """LEFT JOIN r2_thumbnail_objects thumbnail ON thumbnail.bucket = %s
+            AND thumbnail.object_key = %s || a.cover_photo_id::text || '.jpg'""",
+        (thumbnail_bucket, THUMBNAIL_PREFIX),
+    )
+
+
+def list_people(query, name_state, name_search, limit, offset, *, thumbnail_bucket=None):
     name_filter = "IS NOT NULL" if name_state == "named" else "IS NULL"
     people = matching_people(query, name_search) if name_search and name_state == "named" else []
     params = (limit + 1, offset)
@@ -21,6 +44,7 @@ def list_people(query, name_state, name_search, limit, offset):
     elif name_search:
         search_filter = "AND strpos(lower(a.display_name), lower(%s)) > 0"
         params = (name_search, *params)
+    thumbnail_column, thumbnail_join, thumbnail_params = cover_thumbnail(thumbnail_bucket)
     rows = query(f"""
         WITH page AS MATERIALIZED (
             SELECT a.album_id, a.display_name, a.photo_count, a.cover_photo_id
@@ -30,14 +54,7 @@ def list_people(query, name_state, name_search, limit, offset):
         ), visible AS (
             SELECT a.album_id, a.display_name, a.photo_count AS imported_count,
                    greatest(a.photo_count - corrections.total, 0) AS photo_count,
-                   CASE WHEN EXISTS (
-                       SELECT 1 FROM ugreen_people_mismatches m
-                       WHERE m.album_id = a.album_id AND m.photo_id = a.cover_photo_id
-                   ) THEN (
-                       SELECT membership.photo_id FROM ugreen_people_photos membership
-                       WHERE membership.album_id = a.album_id AND NOT {MISMATCH_EXISTS}
-                       ORDER BY membership.photo_id LIMIT 1
-                   ) ELSE a.cover_photo_id END AS cover_photo_id
+                   {VISIBLE_COVER} AS cover_photo_id
             FROM page a
             CROSS JOIN LATERAL (
                 SELECT count(*) AS total FROM ugreen_people_mismatches m
@@ -46,10 +63,11 @@ def list_people(query, name_state, name_search, limit, offset):
             ) corrections
         )
         SELECT a.album_id::text, a.display_name, a.photo_count, a.cover_photo_id::text,
-               cover.media_kind AS cover_media_kind
+               cover.media_kind AS cover_media_kind {thumbnail_column}
         FROM visible a LEFT JOIN photos cover ON cover.id = a.cover_photo_id
+        {thumbnail_join}
         ORDER BY a.imported_count DESC, a.album_id DESC
-    """, params)
+    """, (*params, *thumbnail_params))
     return {"albums": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
 
 
@@ -65,15 +83,33 @@ def people_photos(query, album_id, cursor, limit, removed=False, *, media=None):
     """, params, cursor, limit)
 
 
-def person_profile(query, album_id):
+def person_profile(query, album_id, *, thumbnail_bucket=None):
+    thumbnail_column, thumbnail_join, thumbnail_params = cover_thumbnail(thumbnail_bucket)
+    rows = query(f"""
+        WITH profile AS (
+            SELECT a.display_name, CASE WHEN a.birthday_month IS NOT NULL THEN
+                json_build_object('month', a.birthday_month, 'day', a.birthday_day, 'year', a.birthday_year)
+                END AS birthday,
+                EXISTS (SELECT 1 FROM person_birth_stories WHERE person_id = a.album_id) AS has_birth_story,
+                {VISIBLE_COVER} AS cover_photo_id
+            FROM ugreen_people_albums a
+            WHERE a.album_id = %s
+        )
+        SELECT a.display_name, a.birthday, a.has_birth_story, a.cover_photo_id::text,
+            cover.media_kind AS cover_media_kind {thumbnail_column}
+        FROM profile a LEFT JOIN photos cover ON cover.id = a.cover_photo_id
+        {thumbnail_join}
+    """, (album_id, *thumbnail_params))
+    return rows[0] if rows else None
+
+
+def set_person_name(query, album_id, display_name):
     rows = query("""
-        SELECT display_name, CASE WHEN birthday_month IS NOT NULL
-            THEN json_build_object('month', birthday_month, 'day', birthday_day, 'year', birthday_year)
-            END AS birthday,
-            EXISTS (SELECT 1 FROM person_birth_stories WHERE person_id = p.album_id) AS has_birth_story
-        FROM ugreen_people_albums p
-        WHERE p.album_id = %s
-    """, (album_id,))
+        UPDATE ugreen_people_albums
+        SET display_name = %s, display_name_edited = TRUE
+        WHERE album_id = %s
+        RETURNING display_name
+    """, (display_name, album_id))
     return rows[0] if rows else None
 
 

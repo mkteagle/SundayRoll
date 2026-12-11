@@ -40,11 +40,16 @@ def publish(cursor, source_key):
         SELECT album_id, %s, min(display_name), count(*),
                COALESCE(min(photo_id::text) FILTER (WHERE is_cover), min(photo_id::text))::uuid
         FROM ugreen_next_people GROUP BY album_id
-        ON CONFLICT (album_id) DO UPDATE SET display_name = EXCLUDED.display_name,
+        ON CONFLICT (album_id) DO UPDATE SET display_name = CASE
+                WHEN ugreen_people_albums.display_name_edited THEN ugreen_people_albums.display_name
+                ELSE EXCLUDED.display_name END,
             photo_count = EXCLUDED.photo_count, cover_photo_id = EXCLUDED.cover_photo_id
         WHERE ugreen_people_albums.source_key = EXCLUDED.source_key
           AND (ugreen_people_albums.display_name, ugreen_people_albums.photo_count, ugreen_people_albums.cover_photo_id)
-              IS DISTINCT FROM (EXCLUDED.display_name, EXCLUDED.photo_count, EXCLUDED.cover_photo_id)
+              IS DISTINCT FROM (
+                  CASE WHEN ugreen_people_albums.display_name_edited THEN ugreen_people_albums.display_name
+                      ELSE EXCLUDED.display_name END,
+                  EXCLUDED.photo_count, EXCLUDED.cover_photo_id)
     """, (source_key,))
     cursor.execute("""
         DELETE FROM ugreen_people_albums a WHERE a.source_key = %s
