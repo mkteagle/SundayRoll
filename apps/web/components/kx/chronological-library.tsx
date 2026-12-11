@@ -114,12 +114,12 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
   useEffect(() => {
     if (!mainLibrary) return;
     try {
-      setShowLivePhotos(window.localStorage.getItem(LIVE_PHOTOS_KEY) !== "off");
+      setShowLivePhotos(window.localStorage.getItem(LIVE_PHOTOS_KEY) === "on");
     } catch {
-      setShowLivePhotos(true);
+      setShowLivePhotos(false);
     }
   }, [mainLibrary]);
-  const includeLivePhotos = !showLivePhotosToggle || showLivePhotos !== false;
+  const includeLivePhotos = !showLivePhotosToggle || showLivePhotos === true;
   const filtersReady = !showLivePhotosToggle || showLivePhotos !== null;
   function toggleLivePhotos() {
     const next = !includeLivePhotos;
