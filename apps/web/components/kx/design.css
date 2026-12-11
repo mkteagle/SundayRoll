@@ -677,7 +677,16 @@ body:has(.kx-shell) { overflow:hidden; }
 .kx-people-tabs { margin:0 0 16px; }
 .kx-people-page .kx-peoplegrid { grid-template-columns:repeat(auto-fill,minmax(116px,1fr)); gap:22px 14px; }
 .kx-people-page .kx-personcard { border-radius:12px; text-align:center; gap:8px; }
-.kx-people-page :is(.kx-personcard img, .kx-personcard-fallback, .kx-skel.round) { max-width:104px; justify-self:center; }
+.kx-people-page .kx-personcard > :is(img, .kx-photo-thumbnail, .kx-personcard-fallback, .kx-skel.round) {
+  max-width:104px;
+}
+.kx-people-page .kx-personcard > .kx-photo-thumbnail {
+  flex:none;
+  height:auto;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:var(--tile-bg);
+}
 .kx-people-page .kx-personcard-name { font-size:15px; max-width:100%; overflow-wrap:anywhere; }
 .kx-people-page .kx-personcard-count { margin-top:-4px; font:12px var(--body); }
 .kx-people-page .kx-person-placeholder { cursor:default; }
