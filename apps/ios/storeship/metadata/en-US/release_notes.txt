@@ -1,3 +1,3 @@
-• Meet Sunday Roll, the new name for Kindred Photos.
-• Library and album thumbnails load faster and stay cached as you scroll.
-• Browse events and professional photography from the library on iPhone and iPad.
+• Browse the new Categories hub for People & Pets, Trips & Events, Places, Collections, and Professional photos.
+• Filter Library photos by date, media type, and people, and browse Live Photos in their own gallery.
+• Discover birthday memories and browse professional portraits.
