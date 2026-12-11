@@ -134,14 +134,15 @@ export function VirtualPhotoRows({ sections, selected, selecting, onSelectDay, o
               className={`kx-tile ${selected.has(photo.photo_id) ? "is-selected" : ""}`}
 
               aria-pressed={selecting ? selected.has(photo.photo_id) : undefined}
-              aria-label={photo.photo_title || (photo.media_kind === "video" ? "Open video" : "Open photo")}
+              aria-label={photo.photo_title ? `${photo.photo_title}${photo.is_live_photo ? ", Live Photo" : ""}`
+                : photo.is_live_photo ? "Open Live Photo" : photo.media_kind === "video" ? "Open video" : "Open photo"}
               onClick={() => onTileClick(photo)}>
               <OptimizedPhoto photoId={photo.photo_id} video={photo.media_kind === "video"}
                 thumbnailUrl={photo.thumbnail_url} thumbnailScope={thumbnailScope}
                 priority={priority} onSettled={onThumbnailSettled} />
               {selected.has(photo.photo_id) && <span className="kx-selected-mark" aria-hidden="true">✓</span>}
               {photo.junk_reason && <span className="kx-tile-video">{JUNK_LABELS[photo.junk_reason]}</span>}
-              {photo.media_kind === "video" && <span className="kx-tile-video"><PlayIcon size={9} />{formatDuration(photo.duration_seconds) ?? "Video"}</span>}
+              {photo.media_kind === "video" && <span className="kx-tile-video"><PlayIcon size={9} />{photo.is_live_photo ? "Live" : formatDuration(photo.duration_seconds) ?? "Video"}</span>}
             </button>)}
           </div>}
       </div>;

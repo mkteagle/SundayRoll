@@ -6737,6 +6737,7 @@ def get_seasonal_events(response: Response, holiday: Holiday | None = None, user
 @app.get("/library/photos")
 def get_library_photos(response: Response, sort: str = "newest",
                        media: str = Query("all", description="all, photo, video, or live_photo"),
+                       include_live_photos: bool = True,
                        cursor: str | None = Query(None, description="next_cursor from the previous page"),
                        date_from: str | None = Query(None, description="ISO date, inclusive"),
                        date_to: str | None = Query(None, description="ISO date, inclusive"),
@@ -6769,7 +6770,8 @@ def get_library_photos(response: Response, sort: str = "newest",
                    date_from=date_from, date_to=date_to, min_duration=min_duration, album_id=album_id,
                    junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
                    thumbnail_bucket=thumbnail_bucket, professional=professional, seasonal=seasonal,
-                   birthday_tagged=birthday_tagged, person_cluster_ids=person_cluster_id)
+                   birthday_tagged=birthday_tagged, person_cluster_ids=person_cluster_id,
+                   include_live_photos=include_live_photos)
     if christmas_year is not None:
         page["christmas_year"] = christmas_year
     if holiday is not None:
@@ -6963,8 +6965,9 @@ def remove_favorite(photo_id: str, user=Depends(get_current_user)):
 
 
 @app.get("/library/years")
-def get_library_years(media: str = Query("all", description="all, photo, or video"),
-                      junk: JunkMode = "default", professional: bool = False, user=Depends(get_current_user)):
+def get_library_years(media: str = Query("all", description="all, photo, video, or live_photo"),
+                      junk: JunkMode = "default", professional: bool = False,
+                      include_live_photos: bool = True, user=Depends(get_current_user)):
     """Every year the library covers, for the year scrubber.
 
     Returned whole rather than derived from the pages fetched so far, so the
@@ -6974,10 +6977,11 @@ def get_library_years(media: str = Query("all", description="all, photo, or vide
     from library_junk import preferences
     if junk == "default" and not preferences(db_query, user.get("user_id"))["hide_junk"]:
         junk = "all"
-    key = f"library_years_{media}_{junk}_{professional}"
+    key = f"library_years_{media}_{junk}_{professional}_{include_live_photos}"
     cached = get_cached(key, ttl_seconds=60)
     if cached is None:
-        cached = {"years": years(db_query, media=media, junk=junk, professional=professional)}
+        cached = {"years": years(db_query, media=media, junk=junk, professional=professional,
+                                 include_live_photos=include_live_photos)}
         set_cached(key,cached)
     return cached
 

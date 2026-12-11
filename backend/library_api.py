@@ -38,14 +38,15 @@ SORTS = {
     "name": ("lower(COALESCE(NULLIF(p.title,''),p.original_filename,''))", "ASC"),
 }
 
-def facet_clauses(media, date_from=None, date_to=None, min_duration=None, *, capture_order=None):
+def facet_clauses(media, date_from=None, date_to=None, min_duration=None, *, capture_order=None,
+                  include_live_photos=True):
     """Filters the gallery understands beyond its media kind.
 
     The video screen's "this year" and "over a minute" chips need these: a
     client-side filter over the current page would silently hide matches that
     simply had not been scrolled to yet.
     """
-    sql, params = media_clause(media)
+    sql, params = media_clause(media, include_live_photos=include_live_photos)
     clauses = [sql]
     date_column = capture_order or "p.taken_at"
     if capture_order and (date_from or date_to):
@@ -64,14 +65,14 @@ def facet_clauses(media, date_from=None, date_to=None, min_duration=None, *, cap
     return " AND ".join(clauses), params
 
 
-def years(query, media="all", junk="all", professional=False):
+def years(query, media="all", junk="all", professional=False, include_live_photos=True):
     """Every year the library covers, newest first, with a count each.
 
     The year scrubber needs the whole span up front; deriving it from the pages
     fetched so far would show a list that grows as you scroll, which is exactly
     the thing a scrubber exists to avoid.
     """
-    kind_sql, params = media_clause(media)
+    kind_sql, params = media_clause(media, include_live_photos=include_live_photos)
     junk_sql, junk_params = visibility(junk)
     if professional:
         kind_sql += f" AND {PROFESSIONAL_PHOTO}"
@@ -86,11 +87,14 @@ def years(query, media="all", junk="all", professional=False):
     return [{"year": int(row["year"]), "count": int(row["count"])} for row in rows]
 
 
-def media_clause(media):
+def media_clause(media, *, include_live_photos=True):
     """Return (sql, params) restricting to one media kind."""
     if media not in MEDIA_KINDS:
         raise HTTPException(400, "media must be all, photo, video, or live_photo")
-    return media_predicate(media)
+    sql, params = media_predicate(media)
+    if not include_live_photos:
+        sql += f" AND NOT ({LIVE_PHOTO})"
+    return sql, params
 
 
 def encode_cursor(sort_value, photo_id):
@@ -154,7 +158,7 @@ def gallery(query, sort, limit, media="all", cursor=None,
             date_from=None, date_to=None, min_duration=None, favorited_by=None, album_id=None,
             junk="all", viewer_id=None, thumbnail_bucket=None, professional=False, seasonal=None,
             birth_story_person=None, birthday_event_id=None, birthday_tagged=False,
-            person_cluster_ids=()):
+            person_cluster_ids=(), include_live_photos=True):
     """One page of the catalog, ordered by `sort` and filtered by `media`.
 
     Pages by keyset rather than OFFSET: the cursor carries the last row's sort
@@ -165,7 +169,8 @@ def gallery(query, sort, limit, media="all", cursor=None,
         raise HTTPException(400, 'Unsupported gallery sort')
     order_expr, direction = SORTS[sort]
     capture_order = order_expr if sort in {"newest", "oldest"} else None
-    kind_sql, params = facet_clauses(media, date_from, date_to, min_duration, capture_order=capture_order)
+    kind_sql, params = facet_clauses(media, date_from, date_to, min_duration, capture_order=capture_order,
+                                    include_live_photos=include_live_photos)
 
     if favorited_by:
         # Favourites are one member's own, so this is always scoped to a user
@@ -235,7 +240,7 @@ def gallery(query, sort, limit, media="all", cursor=None,
     page_sql = f"""SELECT p.id::text AS photo_id,
         COALESCE(NULLIF(p.title,''),p.original_filename,'Untitled') AS photo_title,
         p.taken_at AS date_taken,
-        p.media_kind, p.duration_seconds,
+        p.media_kind, p.duration_seconds, p.live_photo_content_id IS NOT NULL AS is_live_photo,
         CASE WHEN {JUNK} THEN p.junk_classification END AS junk_reason,
         {order_expr} AS sort_value,
         f.remote_url AS flickr_url

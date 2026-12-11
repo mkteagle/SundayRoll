@@ -10,6 +10,7 @@ export interface LibraryPhoto {
   /** null when no capture date could be recovered; grouped as "Undated". */
   date_taken: string | null;
   media_kind: "photo" | "video";
+  is_live_photo?: boolean;
   duration_seconds: number | null;
   flickr_url?: string;
   thumbnail_url?: string;

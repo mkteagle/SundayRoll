@@ -123,14 +123,23 @@ class CatalogTests(unittest.TestCase):
     def test_live_photo_motion_lists_separately_and_keeps_short_standalone_video(self):
         self.db.execute("UPDATE photos SET duration_seconds=2 WHERE id='c'")
         self.db.execute("""
-            INSERT INTO photos (id, media_type, duration_seconds, live_photo_content_id)
-            VALUES ('live', 'video/quicktime', 2, '162ccaf9-dde9-40ab-9763-bece5e8f62d2')
+            INSERT INTO photos (id, media_type, duration_seconds, live_photo_content_id, taken_at)
+            VALUES ('live', 'video/quicktime', 2, '162ccaf9-dde9-40ab-9763-bece5e8f62d2', '2023-02-07')
         """)
         self.db.execute("INSERT INTO photo_copies VALUES ('live','nas','available','clip.mov',NULL)")
         videos = gallery(self.query, 'newest', 48, media='video')['photos']
         live = gallery(self.query, 'newest', 48, media='live_photo')['photos']
         self.assertEqual([row['photo_id'] for row in videos], ['c'])
         self.assertEqual([(row['photo_id'], row['media_kind']) for row in live], [('live', 'video')])
+        mixed = gallery(self.query, 'newest', 2)['photos']
+        self.assertEqual([(row['photo_id'], bool(row['is_live_photo'])) for row in mixed],
+                         [('live', True), ('c', False)])
+        filtered = gallery(self.query, 'newest', 2, include_live_photos=False)
+        self.assertEqual([row['photo_id'] for row in filtered['photos']], ['c', 'b'])
+        next_page = gallery(self.query, 'newest', 2, cursor=filtered['next_cursor'], include_live_photos=False)
+        self.assertEqual([row['photo_id'] for row in next_page['photos']], ['a'])
+        self.assertEqual([row['year'] for row in years(self.query)], [2023, 2022, 2021, 2020])
+        self.assertEqual([row['year'] for row in years(self.query, include_live_photos=False)], [2022, 2021, 2020])
         self.assertEqual(counts(self.query)['videos'], 1)
         self.assertEqual(counts(self.query)['live_photos'], 1)
 

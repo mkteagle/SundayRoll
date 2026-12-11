@@ -486,6 +486,10 @@ body:has(.kx-shell) { overflow:hidden; }
 .kx-library-page .kx-pagehead-pills .kx-button { border-radius:999px; }
 .kx-shell .kx-chip { border:1px solid transparent; background:var(--chip-ground); color:var(--ink-2); }
 .kx-shell .kx-chip.is-active { background:var(--selected-ground); color:var(--selected-ink); border-color:transparent; }
+.kx-library-live-toggle { display:inline-flex; align-items:center; gap:7px; }
+.kx-library-switch-track { display:flex; align-items:center; width:25px; height:14px; padding:2px; border:1px solid currentColor; border-radius:99px; }
+.kx-library-switch-track::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+.kx-library-live-toggle[aria-checked="true"] .kx-library-switch-track { justify-content:flex-end; color:var(--selected-ink); background:var(--selected-ground); }
 .kx-shell .kx-chip:hover { border-color:var(--focus); }
 .kx-shell :is(.kx-library-page, .kx-people-page, .kx-search-page, .kx-settings-page) { padding-top:18px; animation:none; }
 .kx-library-page .kx-pagehead { align-items:center; margin-bottom:14px; }

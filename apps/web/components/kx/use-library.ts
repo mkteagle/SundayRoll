@@ -31,7 +31,7 @@ export function useLibraryCounts() {
 
 /** Visible totals for the Library and Junk views. Storage still uses the full catalog. */
 export function useLibraryMediaCounts(view: "library" | "junk", enabled: boolean) {
-  return useQuery<Pick<LibraryCounts, "total_files" | "photos" | "videos">>({
+  return useQuery<Pick<LibraryCounts, "total_files" | "photos" | "videos" | "live_photos">>({
     queryKey: ["library-counts", view],
     enabled,
     queryFn: async ({ signal }) => {

@@ -7,7 +7,7 @@ import { VirtualPhotoRows } from "./virtual-photo-rows";
 import { KxSearchPopover } from "./search-popover";
 import { ChevronDownIcon, NavIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
 
-import { Fragment, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { BACKEND, fmt } from "@/lib/constants";
 import { useLightbox, type LightboxPhoto } from "@/components/photo-lightbox";
@@ -32,6 +32,7 @@ type Page = {
 
 /** Movement in px before a mouse-down turns into a marquee sweep. */
 const DRAG_THRESHOLD = 8;
+const LIVE_PHOTOS_KEY = "sundayroll-library-live-photos";
 
 function yearStops(years: number[], selected: number | null) {
   const last = years.length - 1;
@@ -108,6 +109,30 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
     ? mediaParam : "all";
   const professional = professionalOnly || mediaChoice === "professional";
   const media = professional ? "photo" : mediaChoice;
+  const showLivePhotosToggle = mainLibrary && media === "all";
+  const [showLivePhotos, setShowLivePhotos] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!mainLibrary) return;
+    try {
+      setShowLivePhotos(window.localStorage.getItem(LIVE_PHOTOS_KEY) !== "off");
+    } catch {
+      setShowLivePhotos(true);
+    }
+  }, [mainLibrary]);
+  const includeLivePhotos = !showLivePhotosToggle || showLivePhotos !== false;
+  const filtersReady = !showLivePhotosToggle || showLivePhotos !== null;
+  function toggleLivePhotos() {
+    const next = !includeLivePhotos;
+    try {
+      window.localStorage.setItem(LIVE_PHOTOS_KEY, next ? "on" : "off");
+    } catch {
+      // The filter still works when the browser blocks storage.
+    }
+    setShowLivePhotos(next);
+    if (!next && selected.size) setSelected(new Set());
+    setVisibleYear(null);
+    scrollToTop();
+  }
   function changeMedia(value: string) {
     replaceFilterParams({ media: value === "all" ? null : value });
     setVisibleYear(null);
@@ -122,10 +147,12 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
 
   const { data, error, isPending, isFetchingNextPage, hasNextPage, fetchNextPage, refetch } =
     useInfiniteQuery<Page>({
-      queryKey: ["library-mosaic", media, seekYear, dateFrom, dateTo, albumId, junkOnly, professional, seasonal],
+      queryKey: ["library-mosaic", media, seekYear, dateFrom, dateTo, albumId, junkOnly, professional, seasonal, includeLivePhotos],
+      enabled: filtersReady,
       initialPageParam: null as string | null,
       queryFn: async ({ pageParam, signal }) => {
         const params = new URLSearchParams({ sort: "newest", media, limit: "96", signed_thumbnails: "true" });
+        if (!includeLivePhotos) params.set("include_live_photos", "false");
         if (junkOnly) params.set("junk", "only");
         if (pageParam) params.set("cursor", pageParam as string);
         if (albumId) params.set("album_id", albumId);
@@ -192,10 +219,11 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
   // give a scrubber that grows as you scroll, which is the one thing a
   // scrubber exists to avoid; /library/years answers it in a single group-by.
   const { data: yearRows } = useQuery<{ years: { year: number; count: number }[] }>({
-    queryKey: ["library-years", media, junkOnly, Boolean(albumId), professional],
-    enabled: !seasonal,
+    queryKey: ["library-years", media, junkOnly, Boolean(albumId), professional, includeLivePhotos],
+    enabled: !seasonal && filtersReady,
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ media, junk: junkOnly ? "only" : albumId ? "all" : "default" });
+      if (!includeLivePhotos) params.set("include_live_photos", "false");
       if (professional) params.set("professional", "true");
       const response = await fetch(`${BACKEND}/library/years?${params}`, { signal });
       if (!response.ok) throw new Error("The year list could not be loaded.");
@@ -205,7 +233,7 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
   });
 
   const years = useMemo(() => {
-    if (yearRows?.years?.length) return yearRows.years.map((row) => row.year);
+    if (yearRows) return yearRows.years.map((row) => row.year);
     // Until it lands, the years already on screen are better than none.
     const seen: number[] = [];
     for (const section of sections) {
@@ -393,7 +421,9 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
   const showProfessionalChip = Boolean(professionalCount) && album.data?.slug !== "professional-photos";
   const totalItems = professional ? professionalCount
     : albumId ? album.data?.photo_count
-    : media === "photo" ? counts?.photos : media === "video" ? counts?.videos : counts?.total_files;
+    : media === "photo" ? counts?.photos : media === "video" ? counts?.videos
+    : !includeLivePhotos ? (counts?.live_photos === undefined ? undefined : counts.total_files - counts.live_photos)
+    : counts?.total_files;
 
   return (
     <main className={`kx-page kx-library-page${mainLibrary ? " kx-library-main" : ""}`}>
@@ -423,6 +453,10 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
             ...(showProfessionalChip ? [["professional", "Professional Photos"]] : [])].map(([value, label]) => (
             <button key={value} className={`kx-chip ${mediaChoice === value ? "is-active" : ""}`} aria-pressed={mediaChoice === value} onClick={() => changeMedia(value)}>{label}</button>
           ))}
+          {showLivePhotosToggle && <button type="button" className="kx-chip kx-library-live-toggle" role="switch"
+            aria-checked={includeLivePhotos} disabled={!filtersReady} onClick={toggleLivePhotos}>
+            <span className="kx-library-switch-track" aria-hidden="true" /> Show Live Photos
+          </button>}
           {mainLibrary && <Link className="kx-chip kx-categories-entry" href="/categories" prefetch={false}>
             Categories <NavIcon d="M9 6l6 6-6 6" size={15} />
           </Link>}
@@ -440,7 +474,7 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
             <button className="kx-iconbutton" onClick={zoomIn} disabled={tile >= TILE_MAX} aria-label="Bigger tiles"><ZoomInIcon /></button>
           </div>}
         </div>
-        {totalItems !== undefined && !timeline && <span className="kx-library-total">{fmt.format(totalItems)} items</span>}
+        {filtersReady && totalItems !== undefined && !timeline && <span className="kx-library-total">{fmt.format(totalItems)} items</span>}
         {timeline && <div className="kx-grain" role="group" aria-label="Group timeline">
           {(["years", "months", "days"] as const).map(value => <button key={value} className={grain === value ? "is-active" : ""} aria-pressed={grain === value} onClick={() => setGrain(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}
         </div>}
@@ -485,7 +519,9 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
                 body={seasonal.holiday === "christmas-cards" ? "Choose another year to browse more cards." : "Browse Seasonal for more holiday photos and videos."}
                 action={{ label: `Browse ${seasonalEventsLabel(seasonal.holiday)}`, href: seasonalEventsURL(seasonal.holiday) }} />
             : professional ? <KxEmpty title="No professional photos match these filters" body={professionalOnly ? "Clear the date filter or browse all photos." : "Choose another date or select All media."}
-                action={professionalOnly ? { label: "Browse the library", href: "/gallery" } : undefined} /> : <KxEmptyLibrary />)}
+                action={professionalOnly ? { label: "Browse the library", href: "/gallery" } : undefined} />
+            : !includeLivePhotos ? <KxEmpty title="No items match these filters" body="Live Photos are hidden from this view."
+                action={{ label: "Show Live Photos", onClick: toggleLivePhotos }} /> : <KxEmptyLibrary />)}
           {error && (
             <KxErrorBanner
               detail={(error as Error).message}
@@ -496,15 +532,6 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
             <div className="kx-library-loading" role="status">
               <span className="kx-spinner-ring" aria-hidden="true" />
               Loading more items…
-            </div>
-          )}
-          {/* An explicit control as well as the observer: infinite scroll fails
-              silently if the sentinel never enters the viewport. */}
-          {hasNextPage && !isFetchingNextPage && (
-            <div className="kx-loadmore">
-              <button className="kx-button" onClick={() => void fetchNextPage()}>
-                Load more photos
-              </button>
             </div>
           )}
           {!hasNextPage && photos.length > 0 && <p className="kx-status">That&rsquo;s everything.</p>}
