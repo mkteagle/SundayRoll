@@ -68,7 +68,9 @@ export function usePagedSearchResults(params: string, limit: number, enabled: bo
   const quick = useSearchPages(params, limit, "quick", enabled);
   const filters = new URLSearchParams(params);
   const canSearchVisually = (filters.get("q")?.trim().length ?? 0) >= 3 && filters.get("media") !== "video";
-  const runVisual = enabled && canSearchVisually && !quick.hasNextPage;
+  const firstPage = quick.data?.pages[0];
+  const runVisual = enabled && canSearchVisually && !quick.hasNextPage
+    && firstPage !== undefined && firstPage.visual_pending !== false;
   const visual = useSearchPages(params, limit, "visual", runVisual);
   const nextSource = quick.hasNextPage ? quick : visual;
   const visualPages = runVisual ? visual.data : undefined;
@@ -126,13 +128,13 @@ export function useSearchResults(params: string, limit: number, enabled: boolean
   });
 
   const results = useMemo(() => {
-    if (!visual.data) return direct;
+    if (!runVisual || !visual.data) return direct;
     const byId = new Map(direct.map((row) => [row.photo_id, row]));
     for (const row of visual.data.results) {
       if (!byId.has(row.photo_id)) byId.set(row.photo_id, row);
     }
     return Array.from(byId.values()).slice(0, limit);
-  }, [direct, visual.data, limit]);
+  }, [direct, visual.data, limit, runVisual]);
 
   const loading = quick.isFetching || (runVisual && visual.isFetching);
   const visualError = runVisual && visual.isError;

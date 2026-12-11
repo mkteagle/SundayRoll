@@ -166,3 +166,20 @@ I/O is at most 15% and memory at most 1%. In-flight items finish normally.
 This favors interactive browsing over import throughput; sustained pressure
 from other NAS services can keep processing waiting. Worker logs report waiting
 and resuming. Hosts without PSI retain the existing processing behavior.
+
+## Alternate names in search
+
+Search recognizes common nicknames and can also use aliases confirmed by the
+library owner, such as a former surname. A nickname search can find multiple
+people with that first name. It leaves their records separate.
+
+After applying the catalog migrations, register a confirmed group of names
+from the API container. The first argument supplies the display name. Supply
+each alternate full name as a separate argument.
+
+```sh
+docker compose exec api python person_search_aliases.py "Eleanor Harper" "Ellie Harper" "Eleanor Ellis" "Ellie Ellis"
+```
+
+The catalog stores these names privately. Registering them leaves the source
+albums, face groups, and tags intact.

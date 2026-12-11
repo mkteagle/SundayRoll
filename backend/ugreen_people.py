@@ -1,5 +1,6 @@
 """Read imported People albums and apply Kindred's saved corrections."""
 
+from person_search_aliases import matching_people, name_key
 from ugreen_categories import matched_photo_page
 
 
@@ -11,8 +12,15 @@ MISMATCH_EXISTS = """EXISTS (
 
 def list_people(query, name_state, name_search, limit, offset):
     name_filter = "IS NOT NULL" if name_state == "named" else "IS NULL"
-    search_filter = "AND strpos(lower(a.display_name), lower(%s)) > 0" if name_search else ""
-    params = (name_search, limit + 1, offset) if name_search else (limit + 1, offset)
+    people = matching_people(query, name_search) if name_search and name_state == "named" else []
+    params = (limit + 1, offset)
+    search_filter = ""
+    if people:
+        search_filter = "AND lower(btrim(a.display_name)) = ANY(%s)"
+        params = ([name_key(person.display_name) for person in people], *params)
+    elif name_search:
+        search_filter = "AND strpos(lower(a.display_name), lower(%s)) > 0"
+        params = (name_search, *params)
     rows = query(f"""
         WITH page AS MATERIALIZED (
             SELECT a.album_id, a.display_name, a.photo_count, a.cover_photo_id

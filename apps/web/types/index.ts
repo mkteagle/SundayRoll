@@ -106,6 +106,7 @@ export interface SearchResult {
   match_type?: string;
   match_name?: string;
   match_cluster_id?: string;
+  match_person_album_id?: string | null;
   match_category?: string;
 }
 

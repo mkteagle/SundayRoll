@@ -4006,13 +4006,21 @@ async def search_photos(
 ):
     """Return direct matches first, with optional CLIP visual matches."""
     import search_api
+    from person_search_aliases import matching_people
+
+    position = None
+    if cursor is not None:
+        if mode == "full":
+            raise HTTPException(400, "Search pagination requires quick or visual mode")
+        position = search_api.SearchCursor.parse(cursor)
 
     query = q.strip()
     inferred = None
+    people = await asyncio.to_thread(matching_people, db_query, query) if query else []
 
     # Explicit facets always win: a filter the person set in the UI is never
     # overridden by something the model guessed.
-    if smart and query and OLLAMA_URL:
+    if not people and smart and query and OLLAMA_URL:
         inferred = await _parse_query(query)
         if inferred:
             if media == "all":
@@ -4030,10 +4038,19 @@ async def search_photos(
         junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
     )
 
-    if cursor is not None:
-        if mode == "full":
-            raise HTTPException(400, "Search pagination requires quick or visual mode")
-        position = search_api.SearchCursor.parse(cursor)
+    if people:
+        results, next_page = [], None
+        if mode != "visual":
+            source = partial(search_api.by_people, db_query, people, facets, sort)
+            if position is not None:
+                results, next_page = await asyncio.to_thread(search_api.read_page, [source], position, limit)
+            else:
+                results = await asyncio.to_thread(source, limit)
+        return {"results": results, "query": query, "facets": _facet_summary(facets),
+                "inferred": None, "visual_pending": False,
+                **({"next_cursor": next_page.encode() if next_page else None} if cursor is not None else {})}
+
+    if position is not None:
         can_search_visually = len(query) >= 3 and media != "video"
         if mode == "quick":
             results, next_page = await asyncio.to_thread(_direct_search_page, query, facets, sort, position, limit)

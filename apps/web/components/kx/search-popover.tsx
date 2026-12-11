@@ -81,7 +81,7 @@ export function KxSearchPopover({ library = false }: { library?: boolean }) {
 
   /** One pill per matched person, with how many of the results are theirs. */
   const people = useMemo(() => {
-    const byName = new Map<string, { name: string; count: number; clusterId?: string; category: string }>();
+    const byName = new Map<string, { name: string; count: number; clusterId?: string; albumId?: string | null; category: string }>();
     for (const result of results) {
       if (result.match_type !== "person" || !result.match_name) continue;
       const existing = byName.get(result.match_name);
@@ -91,6 +91,7 @@ export function KxSearchPopover({ library = false }: { library?: boolean }) {
           name: result.match_name,
           count: 1,
           clusterId: result.match_cluster_id,
+          albumId: result.match_person_album_id,
           category: result.match_category || "people",
         });
     }
@@ -187,7 +188,8 @@ export function KxSearchPopover({ library = false }: { library?: boolean }) {
                 {people.map((person) => (
                   <Link
                     key={person.name}
-                    href={person.clusterId ? `/${person.category}/${person.clusterId}` : "/people"}
+                    href={person.albumId ? `/people?person=${person.albumId}`
+                      : person.clusterId ? `/${person.category}/${person.clusterId}` : "/people"}
                     prefetch={false}
                     className="kx-personpill"
                     onClick={close}

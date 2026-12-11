@@ -495,7 +495,8 @@ struct SearchView: View {
     private func applyHits(_ hits: [SearchHit]) {
         photos = hits.uniquedByPhoto().map(\.asLibraryPhoto)
         for hit in hits {
-            guard let id = hit.match_cluster_id, let name = hit.match_name else { continue }
+            guard let name = hit.match_name else { continue }
+            let id = hit.match_cluster_id ?? name
             people[id] = name
             personForPhoto[hit.photo_id] = id
         }

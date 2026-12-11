@@ -13,6 +13,7 @@ filter those, widening the pool when facets are active. With no text at all
 the facets stand alone and the query is a plain indexed range scan.
 """
 from dataclasses import dataclass
+import json
 import re
 
 from fastapi import HTTPException
@@ -162,6 +163,66 @@ def browse(query, facets, sort="newest", limit=60, offset=0):
         tuple(params + [limit, offset]),
     )
     return [dict(row) for row in rows]
+
+
+def by_people(query, people, facets, sort="newest", limit=60, offset=0):
+    """Find distinct photos for matched people across albums, face groups, and tags."""
+    if sort not in SORTS:
+        raise HTTPException(400, "sort must be newest or oldest")
+    clauses, params = facets.where()
+    profiles = json.dumps([{"name": person.display_name, "keys": person.keys} for person in people])
+    rows = query(
+        f"""WITH aliases AS (
+                SELECT profile.name, unnest(profile.keys) AS key
+                FROM jsonb_to_recordset(%s::jsonb) AS profile(name text, keys text[])
+            ), person_albums AS (
+                SELECT a.album_id, a.display_name, a.photo_count, aliases.name
+                FROM ugreen_people_albums a JOIN aliases ON aliases.key = lower(btrim(a.display_name))
+            ), face_refs AS (
+                SELECT DISTINCT d.photo_id, aliases.name FROM clusters c
+                JOIN aliases ON aliases.key = lower(btrim(c.label))
+                JOIN detection_clusters dc ON dc.cluster_id = c.id AND dc.category = c.category
+                JOIN detections d ON d.id = dc.detection_id
+                WHERE c.category = 'people'
+            ), matches AS (
+                SELECT membership.photo_id, a.name FROM person_albums a
+                JOIN ugreen_people_photos membership USING (album_id)
+                UNION ALL
+                SELECT tags.photo_id, aliases.name FROM photo_people_tags tags
+                JOIN aliases ON aliases.key = lower(btrim(tags.name))
+                UNION ALL
+                SELECT hit.id, r.name FROM face_refs r
+                CROSS JOIN LATERAL (
+                    SELECT id FROM photos WHERE id = CASE
+                        WHEN r.photo_id ~ '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'
+                        THEN r.photo_id::uuid END
+                    UNION ALL
+                    SELECT id FROM photos WHERE legacy_photo_id = r.photo_id
+                    UNION ALL
+                    SELECT photo_id FROM photo_copies
+                    WHERE provider = 'flickr' AND status = 'available' AND provider_key = r.photo_id
+                ) hit
+            ), matched AS (
+                SELECT m.photo_id, min(m.name) AS name FROM matches m
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM ugreen_people_mismatches correction
+                    JOIN person_albums a ON a.album_id = correction.album_id
+                    WHERE correction.photo_id = m.photo_id AND a.name = m.name
+                )
+                GROUP BY m.photo_id
+            )
+            SELECT {SELECT_COLUMNS}, matched.name AS match_name, (
+                SELECT album_id::text FROM person_albums a WHERE a.name = matched.name
+                ORDER BY (lower(btrim(a.display_name)) = lower(matched.name)) DESC,
+                         photo_count DESC, album_id LIMIT 1
+            ) AS match_person_album_id
+            {JOINS} JOIN matched ON matched.photo_id = p.id
+            WHERE {' AND '.join(clauses)}
+            ORDER BY {TAKEN} {SORTS[sort]}, p.id {SORTS[sort]}
+            LIMIT %s OFFSET %s""",
+        (profiles, *params, limit, offset),
+    )
+    return [dict(row, match_type="person", match_category="people", distance=0.0) for row in rows]
 
 
 def candidate_pool(limit, facets):
