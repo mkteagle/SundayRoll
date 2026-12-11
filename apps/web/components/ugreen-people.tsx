@@ -17,7 +17,7 @@ import { BirthStory } from "@/components/birth-story";
 
 type Birthday = { month: number; day: number; year?: number | null };
 type PersonCover = Pick<UgreenPerson, "cover_photo_id" | "cover_media_kind" | "thumbnail_url">;
-type PersonProfile = Partial<PersonCover> & { display_name: string | null; birthday: Birthday | null; has_birth_story?: boolean };
+type PersonProfile = Partial<PersonCover> & { display_name: string | null; birthday: Birthday | null; has_birth_story?: boolean; hidden_from_unnamed?: boolean };
 type LinkedPerson = { album_id: string; display_name: null; photo_count: null } & Partial<PersonCover>;
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", calendar: "gregory", timeZone: "UTC" });
@@ -127,7 +127,7 @@ function PersonNameEditor({ albumId, displayName }: { albumId: string; displayNa
     },
     onSuccess: ({ display_name }) => {
       queryClient.setQueryData<PersonProfile>(["ugreen-person-profile", albumId],
-        current => ({ ...current, birthday: current?.birthday ?? null, display_name }));
+        current => ({ ...current, birthday: current?.birthday ?? null, display_name, hidden_from_unnamed: false }));
       void queryClient.invalidateQueries({ queryKey: ["ugreen-person-profile", albumId], exact: true });
       void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
       close();
@@ -184,6 +184,23 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | LinkedPerson; on
   const coverKind = cover.cover_media_kind ?? "photo";
   const coverThumbnail = cover.thumbnail_url ?? (coverId === album.cover_photo_id ? album.thumbnail_url : undefined);
   const canOpenStory = profile.data?.has_birth_story || (isAdmin && Boolean(displayName?.trim() && profile.data?.birthday?.year));
+  const hidden = profile.data?.hidden_from_unnamed;
+  const changeVisibility = useMutation({
+    mutationFn: async (nextHidden: boolean): Promise<{ hidden_from_unnamed: boolean }> => {
+      const response = await fetch(`${BACKEND}/ugreen/people/${album.album_id}/hidden`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hidden: nextHidden }),
+      });
+      if (!response.ok) throw new Error("The change could not be saved. Try again.");
+      return response.json();
+    },
+    onSuccess: ({ hidden_from_unnamed }) => {
+      queryClient.setQueryData<PersonProfile>(["ugreen-person-profile", album.album_id],
+        current => current && { ...current, hidden_from_unnamed });
+      void queryClient.invalidateQueries({ queryKey: ["ugreen-people"] });
+    },
+  });
   const correction = useMutation({
     mutationFn: async ({ photoId, remove }: { photoId: string; remove: boolean }): Promise<{ changed: boolean }> => {
       const response = await fetch(`${BACKEND}/ugreen${endpoint}/${photoId}/mismatch`, {
@@ -236,6 +253,7 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | LinkedPerson; on
           <div className="kx-pagehead-copy">
             <h1 className="kx-title">{displayName || (profile.isPending && album.photo_count === null ? "Person" : "Unnamed person")}</h1>
             {count !== null && <p className="kx-people-album-count">{fmt.format(count)} {count === 1 ? "photo" : "photos"}</p>}
+            {hidden && <p className="kx-people-album-count" role="status">Hidden from Unnamed. Photos stay in the library.</p>}
           </div>
         </div>
         {(isAdmin || canOpenStory || displayName?.trim()) && <div className="kx-people-album-actions" role="group" aria-label="Person actions">
@@ -247,6 +265,11 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | LinkedPerson; on
           </Link>}
           {isAdmin && <>
             <PersonNameEditor albumId={album.album_id} displayName={displayName} />
+            {!displayName && hidden !== undefined &&
+              <button className="kx-chip" type="button" disabled={changeVisibility.isPending}
+                onClick={() => changeVisibility.mutate(!hidden)}>
+                {changeVisibility.isPending ? "Saving…" : hidden ? "Restore to Unnamed" : "Hide from Unnamed"}
+              </button>}
             <button className={`kx-chip${mode === "correct" ? " is-active" : ""}`} aria-pressed={mode === "correct"}
               onClick={() => setMode(mode === "correct" ? "browse" : "correct")}>Correct matches</button>
             <button className={`kx-chip${viewingRemoved ? " is-active" : ""}`} aria-pressed={viewingRemoved}
@@ -257,6 +280,8 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | LinkedPerson; on
       {profile.data && displayName?.trim() && (isAdmin || profile.data.birthday) && (
         <PersonBirthday albumId={album.album_id} birthday={profile.data.birthday} isAdmin={isAdmin} />
       )}
+      {changeVisibility.error && <KxErrorBanner detail={changeVisibility.error.message}
+        onRetry={() => changeVisibility.mutate(!hidden)} />}
       {profile.isError && <KxErrorBanner detail={profile.error.message} onRetry={() => void profile.refetch()} />}
     </header>
     {lastRemoved && !viewingRemoved && <div className="kx-chiprow" role="status">
@@ -278,6 +303,7 @@ function PeopleAlbum({ album, onBack }: { album: UgreenPerson | LinkedPerson; on
 }
 
 export function UgreenPeople() {
+  const { isAdmin } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedPerson = searchParams.get("person");
@@ -290,7 +316,7 @@ export function UgreenPeople() {
   const page = useRef<HTMLElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [album, setAlbum] = useState<UgreenPerson | null>(null);
-  const [nameState, setNameState] = useState<"named" | "unnamed">("named");
+  const [nameState, setNameState] = useState<"named" | "unnamed" | "hidden">("named");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
 
@@ -347,12 +373,16 @@ export function UgreenPeople() {
           onClick={() => setNameState("named")}>Named</button>
         <button className={`kx-chip${nameState === "unnamed" ? " is-active" : ""}`} aria-pressed={nameState === "unnamed"}
           onClick={() => { setNameState("unnamed"); setInput(""); setQuery(""); }}>Unnamed</button>
+        {isAdmin && <button className={`kx-chip${nameState === "hidden" ? " is-active" : ""}`}
+          aria-pressed={nameState === "hidden"}
+          onClick={() => { setNameState("hidden"); setInput(""); setQuery(""); }}>Hidden</button>}
       </div>
       {isPending && <KxSkeletonCards count={8} minWidth={116} height={148} />}
       {isError && <KxErrorBanner detail="People could not be loaded." onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())} />}
       {!isPending && !isError && people.length === 0 && <KxEmpty
-        title={query ? "No matching people" : "No people to show"}
-        body={query ? "Try another name." : "People appear here after UGREEN’s albums are synced."} />}
+        title={nameState === "hidden" ? "No hidden people" : query ? "No matching people" : "No people to show"}
+        body={nameState === "hidden" ? "People you hide from Unnamed will appear here."
+          : query ? "Try another name." : "People appear here after UGREEN’s albums are synced."} />}
       <div className="kx-peoplegrid">
         {people.map(person => (
           <button key={person.album_id} className="kx-personcard" onClick={() => {

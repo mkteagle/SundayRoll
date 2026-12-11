@@ -4364,7 +4364,7 @@ def get_ugreen_category_photos(
 @app.get("/ugreen/people")
 def list_ugreen_people(
     response: Response,
-    name_state: Literal["named", "unnamed"] = "named",
+    name_state: Literal["named", "unnamed", "hidden"] = "named",
     q: str = Query("", max_length=120),
     limit: int = Query(48, ge=1, le=96),
     offset: int = Query(0, ge=0),
@@ -4374,6 +4374,8 @@ def list_ugreen_people(
     from r2_thumbnails import attach_published_urls
     from ugreen_people import list_people
 
+    if name_state == "hidden" and user["role"] != "admin":
+        raise HTTPException(403, "Admin access required")
     bucket = os.environ.get("KINDRED_R2_BUCKET") if signed_thumbnails else None
     page = list_people(db_query, name_state, q.strip(), limit, offset, thumbnail_bucket=bucket)
     if signed_thumbnails:
@@ -4435,6 +4437,20 @@ def update_ugreen_person_name(album_id: uuid.UUID, body: PersonNameRequest, admi
     if person is None:
         raise HTTPException(404, "Person not found")
     return person
+
+
+class PersonHiddenRequest(BaseModel):
+    hidden: bool = Field(strict=True)
+
+
+@app.put("/ugreen/people/{album_id}/hidden")
+def update_ugreen_person_hidden(album_id: uuid.UUID, body: PersonHiddenRequest, admin=Depends(require_admin)):
+    from ugreen_people import set_person_hidden
+
+    status = set_person_hidden(db_query, str(album_id), body.hidden)
+    if status is None:
+        raise HTTPException(404, "Unnamed person not found")
+    return status
 
 
 @app.put("/ugreen/people/{album_id}/birthday")

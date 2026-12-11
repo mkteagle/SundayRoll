@@ -45,7 +45,7 @@ def supports_route(route):
         "/photos/{photo_id}/favorite", "/library/junk-settings", "/photos/{photo_id}/keep-in-library",
         "/ugreen/people/{album_id}/photos/{photo_id}/mismatch", "/ugreen/people/{album_id}/birthday",
         "/ugreen/people/{album_id}/birth-story", "/ugreen/people/{album_id}/birth-story/photos",
-        "/ugreen/people/{album_id}/name",
+        "/ugreen/people/{album_id}/name", "/ugreen/people/{album_id}/hidden",
         "/birthday-events", "/birthday-events/suggestions",
         "/birthday-events/people", "/birthday-events/anniversaries",
         "/birthday-events/{event_id}", "/birthday-events/{event_id}/photos",

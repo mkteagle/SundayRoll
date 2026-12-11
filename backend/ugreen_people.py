@@ -34,7 +34,11 @@ def cover_thumbnail(thumbnail_bucket):
 
 
 def list_people(query, name_state, name_search, limit, offset, *, thumbnail_bucket=None):
-    name_filter = "IS NOT NULL" if name_state == "named" else "IS NULL"
+    name_filter = {
+        "named": "a.display_name IS NOT NULL",
+        "unnamed": "a.display_name IS NULL AND NOT a.hidden_from_unnamed",
+        "hidden": "a.display_name IS NULL AND a.hidden_from_unnamed",
+    }[name_state]
     people = matching_people(query, name_search) if name_search and name_state == "named" else []
     params = (limit + 1, offset)
     search_filter = ""
@@ -49,7 +53,7 @@ def list_people(query, name_state, name_search, limit, offset, *, thumbnail_buck
         WITH page AS MATERIALIZED (
             SELECT a.album_id, a.display_name, a.photo_count, a.cover_photo_id
             FROM ugreen_people_albums a
-            WHERE a.display_name {name_filter} {search_filter}
+            WHERE {name_filter} {search_filter}
             ORDER BY a.photo_count DESC, a.album_id DESC LIMIT %s OFFSET %s
         ), visible AS (
             SELECT a.album_id, a.display_name, a.photo_count AS imported_count,
@@ -87,7 +91,8 @@ def person_profile(query, album_id, *, thumbnail_bucket=None):
     thumbnail_column, thumbnail_join, thumbnail_params = cover_thumbnail(thumbnail_bucket)
     rows = query(f"""
         WITH profile AS (
-            SELECT a.display_name, CASE WHEN a.birthday_month IS NOT NULL THEN
+            SELECT a.display_name, (a.display_name IS NULL AND a.hidden_from_unnamed) AS hidden_from_unnamed,
+                CASE WHEN a.birthday_month IS NOT NULL THEN
                 json_build_object('month', a.birthday_month, 'day', a.birthday_day, 'year', a.birthday_year)
                 END AS birthday,
                 EXISTS (SELECT 1 FROM person_birth_stories WHERE person_id = a.album_id) AS has_birth_story,
@@ -95,7 +100,7 @@ def person_profile(query, album_id, *, thumbnail_bucket=None):
             FROM ugreen_people_albums a
             WHERE a.album_id = %s
         )
-        SELECT a.display_name, a.birthday, a.has_birth_story, a.cover_photo_id::text,
+        SELECT a.display_name, a.birthday, a.has_birth_story, a.hidden_from_unnamed, a.cover_photo_id::text,
             cover.media_kind AS cover_media_kind {thumbnail_column}
         FROM profile a LEFT JOIN photos cover ON cover.id = a.cover_photo_id
         {thumbnail_join}
@@ -106,10 +111,20 @@ def person_profile(query, album_id, *, thumbnail_bucket=None):
 def set_person_name(query, album_id, display_name):
     rows = query("""
         UPDATE ugreen_people_albums
-        SET display_name = %s, display_name_edited = TRUE
+        SET display_name = %s, display_name_edited = TRUE, hidden_from_unnamed = FALSE
         WHERE album_id = %s
         RETURNING display_name
     """, (display_name, album_id))
+    return rows[0] if rows else None
+
+
+def set_person_hidden(query, album_id, hidden):
+    rows = query("""
+        UPDATE ugreen_people_albums
+        SET hidden_from_unnamed = %s
+        WHERE album_id = %s AND display_name IS NULL
+        RETURNING hidden_from_unnamed
+    """, (hidden, album_id))
     return rows[0] if rows else None
 
 

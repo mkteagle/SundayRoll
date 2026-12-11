@@ -23,7 +23,7 @@ export function catalogRequest(method: string, path: string, query: URLSearchPar
   if (method === "GET" && /^users\/me\/avatar\/(?:google|sources)$/.test(path)) return true;
   if (/^photos\/[^/]+\/favorite$/.test(path) && ["PUT", "DELETE"].includes(method)) return true;
   if (/^ugreen\/people\/[^/]+\/photos\/[^/]+\/mismatch$/.test(path) && ["PUT", "DELETE"].includes(method)) return true;
-  if (method === "PUT" && /^ugreen\/people\/[^/]+\/(?:birthday|name)$/.test(path)) return true;
+  if (method === "PUT" && /^ugreen\/people\/[^/]+\/(?:birthday|name|hidden)$/.test(path)) return true;
   if (/^ugreen\/people\/[^/]+\/birth-story(?:\/photos)?$/.test(path)) return ["GET", "PUT"].includes(method);
   if (path === "birthday-events") return method === "GET" || method === "POST";
   if (/^birthday-events\/(?:suggestions|people|anniversaries)$/.test(path)) return method === "GET";

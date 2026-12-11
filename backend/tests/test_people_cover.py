@@ -78,6 +78,18 @@ def test_people_cover_is_batched_private_and_respects_corrections(monkeypatch):
         assert client.put(rename, json=body).status_code == 401
         assert client.put(rename, headers=headers, json=body).status_code == 403
         admin = {"X-Session-Token": "admin"}
+        visibility = f"{path}/{unnamed}/hidden"
+        assert client.put(visibility, headers=headers, json={"hidden": True}).status_code == 403
+        assert client.put(visibility, headers=admin, json={"hidden": True}).json() == {"hidden_from_unnamed": True}
+        assert client.get(f"{path}?name_state=unnamed", headers=headers).json()["albums"] == []
+        assert client.get(f"{path}?name_state=hidden", headers=headers).status_code == 403
+        hidden = client.get(f"{path}?name_state=hidden", headers=admin).json()["albums"]
+        assert [person["album_id"] for person in hidden] == [unnamed]
+        photos = client.get(f"{path}/{unnamed}/photos", headers=headers).json()["photos"]
+        assert [photo["photo_id"] for photo in photos] == [unpublished]
+        assert client.put(visibility, headers=admin, json={"hidden": False}).json() == {"hidden_from_unnamed": False}
+        assert [person["album_id"] for person in client.get(f"{path}?name_state=unnamed", headers=headers).json()["albums"]] == [unnamed]
+        assert client.put(visibility, headers=admin, json={"hidden": True}).status_code == 200
         assert client.put(rename, headers=admin, json={"display_name": " "}).status_code == 422
         assert client.put(rename, headers=admin, json=body).json() == {"display_name": "Noor Rahman"}
 
@@ -89,7 +101,10 @@ def test_people_cover_is_batched_private_and_respects_corrections(monkeypatch):
             """)
             cur.execute("INSERT INTO ugreen_next_people VALUES (%s,%s,NULL,TRUE)", (unnamed, unpublished))
             publish(cur, unnamed)
-        assert client.get(f"{path}/{unnamed}", headers=headers).json()["display_name"] == "Noor Rahman"
+        profile = client.get(f"{path}/{unnamed}", headers=headers).json()
+        assert profile["display_name"] == "Noor Rahman"
+        assert profile["hidden_from_unnamed"] is False
+        assert client.get(f"{path}?name_state=hidden", headers=admin).json()["albums"] == []
         search = client.get(path, headers=headers, params={"q": "noor", "name_state": "named"}).json()
         assert [person["album_id"] for person in search["albums"]] == [unnamed]
         assert client.get(f"{path}?name_state=unnamed", headers=headers).json()["albums"] == []
