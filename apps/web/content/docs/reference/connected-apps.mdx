@@ -1,0 +1,133 @@
+---
+title: Connected Media API
+description: Configure and test album access for Family Vault and Mellow.
+---
+
+This API lets an external app pull media from one album after a SundayRoll administrator approves it. Family Vault uses an OAuth callback and receives `media.read` for photos and videos. Mellow uses a device code and receives `videos.read` for video playback. Both scopes are read-only.
+
+See [Connected Apps](/docs/features/connected-apps) for the household approval steps. The existing Family Vault share-link importer is separate. The OAuth and device flows each require client implementation.
+
+## Deployment
+
+1. Deploy the SundayRoll web app and NAS API from the same release. Apply the backend migrations through `044_connected_media.sql`. Run `python -m db_migrations` from the backend environment with `DATABASE_URL` set to apply pending migrations explicitly.
+2. Set `PUBLIC_WEB_URL` on the NAS API to the SundayRoll web origin Mellow can reach. Use an HTTPS origin with no path. Loopback HTTP works for local device approval tests.
+3. Set `BACKEND_URL` on the web app to the backend serving NAS media.
+4. For Family Vault, deploy its callback and set `SUNDAYROLL_FAMILY_VAULT_REDIRECT_URI` on the NAS API to that exact HTTPS URL. Include the path. Omit query parameters and fragments. Family Vault approval is disabled when this variable is blank.
+
+For Docker Compose on UGREEN, set the backend variables in the deployment's `.env`. See [Environment Variables](/docs/self-hosting/environment) for server configuration.
+
+Send the requests below to the **SundayRoll web origin**. The examples use a placeholder deployment. Replace it with your origin.
+
+```bash
+SUNDAYROLL_ORIGIN=https://photos.example.com
+API="$SUNDAYROLL_ORIGIN/api/connected-media"
+```
+
+## Family Vault callback
+
+Use [OAuth authorization code with S256 PKCE](https://www.rfc-editor.org/rfc/rfc7636.html). In the Family Vault server, generate a random, single-use `state` and a random PKCE verifier. Store both in the initiating user's session. Redirect their browser to `GET /connect` on SundayRoll with the following query parameters.
+
+| Parameter | Value |
+| --- | --- |
+| `client_id` | `family-vault` |
+| `response_type` | `code` |
+| `redirect_uri` | The exact registered Family Vault callback |
+| `scope` | `media.read` |
+| `state` | The random value stored for this request |
+| `code_challenge` | SHA-256 of the verifier, encoded as base64url without padding |
+| `code_challenge_method` | `S256` |
+
+The administrator chooses an album. SundayRoll redirects to the registered callback with `code` and `state`. If the administrator cancels, it returns `error=access_denied` and `state`. In both cases, validate and consume the stored `state` before handling the response. The code expires after ten minutes and works once.
+
+Exchange the code on the Family Vault server. Use the verifier saved for this request and the same redirect URI used in the authorization request.
+
+```bash
+curl -sS "$API/token" \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode 'client_id=family-vault' \
+  --data-urlencode "code=$AUTHORIZATION_CODE" \
+  --data-urlencode "redirect_uri=$FAMILY_VAULT_CALLBACK" \
+  --data-urlencode "code_verifier=$PKCE_VERIFIER"
+```
+
+Associate the returned tokens with the Family Vault user who started the flow. Keep credentials on the server. Use the photo `preview` when a web-sized copy is appropriate for a story.
+
+## Mellow device approval
+
+Use the [OAuth device authorization grant](https://www.rfc-editor.org/rfc/rfc8628.html). Start a connection from Apple TV with this form request.
+
+```bash
+curl -sS "$API/device" --data-urlencode 'client_id=mellow'
+```
+
+Display `user_code` and `verification_uri` on the TV. The app can also show the verification URL as a QR code. Keep `device_code` on the TV. The administrator opens the URL on another device, enters the displayed code, and selects an album.
+
+After the returned `interval` in seconds, submit this form request with the private device code.
+
+```bash
+curl -sS "$API/token" \
+  --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:device_code' \
+  --data-urlencode 'client_id=mellow' \
+  --data-urlencode "device_code=$DEVICE_CODE"
+```
+
+Both `authorization_pending` and `slow_down` arrive as OAuth error responses. On `authorization_pending`, wait the current interval and poll again. On `slow_down`, add five seconds to the interval for subsequent polls. Stop on success, cancellation, a terminal error, or the deadline from the device response's `expires_in`. A successful exchange consumes the device code. Save the tokens in the tvOS Keychain.
+
+Use a signed original URL for AVPlayer. It supports byte ranges and serves the original file without transcoding. The source codec must be playable on Apple TV.
+
+## Token lifetime and refresh
+
+Successful token responses include `access_token`, `refresh_token`, `token_type`, `expires_in` in seconds, and `scope`. Access tokens last up to one hour. The underlying connection expires 30 days after approval. Refreshing does not extend that approval.
+
+```bash
+curl -sS "$API/token" \
+  --data-urlencode 'grant_type=refresh_token' \
+  --data-urlencode "client_id=$CLIENT_ID" \
+  --data-urlencode "refresh_token=$REFRESH_TOKEN"
+```
+
+Use the client ID from the original flow. Serialize refreshes per connection and store both new tokens together. The old access token stops working after refresh. Reuse of a spent refresh token revokes the connection. If refresh fails because the connection is expired or revoked, start approval again.
+
+## Browse and retrieve media
+
+Send the access token in the `Authorization` header. Do not put it in a query string. Keep access tokens, refresh tokens, device codes, and signed media URLs out of logs and analytics.
+
+| Request | Response |
+| --- | --- |
+| `GET /api/connected-media/media` | JSON with `items` and `next_cursor`. Items are ordered by ID. Optional `kind=photo` or `kind=video` filters results. Mellow can request videos only. The default `limit` is 40 and the maximum is 100. |
+| `GET /api/connected-media/media/{id}/content` | Streams media bytes. Use `variant=thumb` for a thumbnail, `variant=preview` for a web-sized photo or video poster, or `variant=original` for original bytes. The default is `original`. |
+| `POST /api/connected-media/media/{id}/ticket` | Returns a signed relative `url` and `expires_at` as a Unix timestamp in seconds. Accepts the same `variant` values. Resolve the URL against the SundayRoll origin. |
+
+Use `next_cursor` as the `cursor` query parameter when the user scrolls near the end of the list. Keep fetching until `next_cursor` is `null`. Each item contains `id`, `kind`, `title`, `content_type`, `duration_seconds`, and `taken_at`. Metadata can be missing.
+
+```bash
+curl -sS "$API/media?limit=40" \
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+Request a signed URL for a player that needs to fetch without an authorization header. A ticket lasts up to four hours. Use the returned URL as supplied and request a fresh one when it expires. The URL stops working if the item leaves the album or the connection is revoked.
+
+```bash
+curl -sS "$API/media/$MEDIA_ID/ticket?variant=original" \
+  --request POST \
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+Check for seeking support using the full signed URL returned above. A valid range returns `206 Partial Content` with a `Content-Range` header.
+
+```bash
+curl -sS "$SIGNED_MEDIA_URL" \
+  --range 0-1023 \
+  --dump-header - \
+  --output /dev/null
+```
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| Family Vault approval is invalid or unavailable | The configured callback must exactly match the `redirect_uri` in both requests. Check the requested scope, S256 challenge, and whether the code has expired or already been exchanged. |
+| Mellow keeps waiting | Confirm the administrator approved the code currently shown on the TV. Check the returned polling interval and device code expiration. |
+| Media returns `401` | Refresh an expired bearer token or obtain a fresh playback URL. If the grant is revoked or expired, approve the connection again. |
+| An album item is missing or returns `404` | Check that it is still in the approved album and has an available NAS original. Mellow omits photos and both apps omit Flickr-only items. |
+| A video is listed but will not play on Apple TV | Test the original's codecs on Apple TV. SundayRoll does not transcode it for the connection. |

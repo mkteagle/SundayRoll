@@ -1,0 +1,37 @@
+---
+title: Connected Apps
+description: Share one SundayRoll album with Family Vault or Mellow.
+---
+
+A SundayRoll administrator can give another app read access to one album at a time. Family Vault can import photos and videos. Mellow can play videos on Apple TV. The app can also see eligible items added to the album after approval.
+
+This feature requires a SundayRoll deployment and a client build that supports the connection. Family Vault's existing share-link photo import works independently.
+
+| App | How you approve | What the app can read |
+| --- | --- | --- |
+| Family Vault | Follow the sign-in request opened by Family Vault | Photos and videos from the selected album |
+| Mellow | Enter the code shown on Apple TV | Videos from the selected album |
+
+## Approve Family Vault
+
+1. Start the SundayRoll connection in a Family Vault build that supports it.
+2. Sign in to SundayRoll as a library administrator.
+3. Choose the album you want to share and select **Allow Family Vault**. SundayRoll returns you to Family Vault to finish the connection.
+
+## Approve Mellow
+
+1. Start the connection in a Mellow build that supports SundayRoll. Leave the code visible on Apple TV.
+2. On your phone or computer, open the address shown on the TV. You can also sign in to SundayRoll and open [Settings → Connections → Connected apps](/settings/integrations#connected-apps), then select **Enter code**.
+3. Enter the code, choose an album, and select **Allow Mellow**. Return to Apple TV after approval.
+
+## Manage access
+
+Open [Settings → Connections → Connected apps](/settings/integrations#connected-apps) to see the album and expiration date for each connection you approved. Select **Disconnect** to stop future access. Connections expire after 30 days. Approve a new connection to share a different album or reconnect after expiration.
+
+Removing an item from the album stops future requests for that item. Disconnecting also invalidates playback links. Media already copied into another app remains there until you remove it in that app.
+
+Only items with an available NAS original are eligible. A Flickr-only item does not appear in the connected app. Mellow plays the original file, so Apple TV must support its video and audio codecs.
+
+## Set up an integration
+
+See the [Connected Media API](/docs/reference/connected-apps) for deployment, callback configuration, and request examples.

@@ -29,12 +29,12 @@ NAS_ORIGIN = os.environ.get("KINDRED_NAS_API_URL", "").rstrip("/")
 REQUEST_HEADERS = {
     "accept", "authorization", "content-length", "content-type", "if-modified-since",
     "if-none-match", "if-range", "range", "user-agent", "x-api-key",
-    "x-integration-secret", "x-session-token",
+    "x-integration-secret", "x-session-token", "x-sundayroll-connection-action",
 }
 RESPONSE_HEADERS = {
     "accept-ranges", "content-disposition", "content-encoding", "content-length",
     "content-range", "content-type", "etag", "last-modified", "location", "retry-after",
-    "x-content-type-options",
+    "x-content-type-options", "www-authenticate",
 }
 
 

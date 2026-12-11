@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export function ScrollLoad({ onReach }: { onReach: () => void }) {
+export function ScrollLoad({ onReach, scrollWithin = ".kx-content" }: { onReach: () => void; scrollWithin?: string }) {
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -13,10 +13,10 @@ export function ScrollLoad({ onReach }: { onReach: () => void }) {
         observer.disconnect();
         onReach();
       }
-    }, { root: target.closest(".kx-content"), rootMargin: "0px 0px 240px 0px" });
+    }, { root: target.closest(scrollWithin), rootMargin: "0px 0px 240px 0px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [onReach]);
+  }, [onReach, scrollWithin]);
 
   return <div ref={sentinel} aria-hidden="true" />;
 }

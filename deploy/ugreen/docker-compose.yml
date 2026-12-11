@@ -35,6 +35,7 @@ services:
       API_KEY: ${API_KEY:?Set API_KEY in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://kindredphotos.app,https://nas.kindredphotos.app}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://nas.kindredphotos.app}
+      SUNDAYROLL_FAMILY_VAULT_REDIRECT_URI: ${SUNDAYROLL_FAMILY_VAULT_REDIRECT_URI:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
       APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
       APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
