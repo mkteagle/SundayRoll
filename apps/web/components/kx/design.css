@@ -934,9 +934,26 @@ body:has(.kx-shell) { overflow:hidden; }
 .kx-search-filters { margin:10px 0 14px; flex-wrap:wrap; }
 .kx-search-facets { margin:0 0 12px; flex-wrap:wrap; }
 .kx-search-filters .kx-more-search-filters { margin-left:auto; }
+.kx-search-results { min-width:0; }
+.kx-search-seek { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-bottom:8px; color:var(--ink-3); font-size:13px; }
+.kx-search-day-picker { display:none; }
 .kx-search-count { color:var(--ink-3); font-size:13px; margin:0 0 8px; }
-.kx-search-results-group { margin:0 0 16px; }
+.kx-search-results-group { margin:0 0 16px; scroll-margin-top:12px; }
 .kx-search-results-group h2 { margin:0 0 8px; }
+@media (width > 900px) {
+  .kx-search-results-layout.has-day-timeline { display:grid; grid-template-columns:minmax(0,1fr) 64px; grid-template-areas:"results timeline"; gap:12px; }
+  .has-day-timeline .kx-search-results { grid-area:results; }
+  .kx-search-day-navigation { grid-area:timeline; align-self:start; position:sticky; top:12px; }
+  .kx-search-day-rail { position:static; min-height:0; max-height:var(--day-rail-height, calc(100dvh - 24px)); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+  .kx-search-day-rail ol { margin:0; }
+  .kx-search-day-rail button { min-height:24px; }
+}
+@media (width <= 900px) {
+  .kx-search-day-navigation { position:sticky; top:0; z-index:2; background:var(--bg); }
+  .kx-search-day-picker { display:flex; align-items:center; gap:10px; padding:6px 0; margin-bottom:8px; color:var(--ink-2); font-size:13px; }
+  .kx-search-day-picker select { width:auto; max-width:100%; }
+  .has-day-timeline .kx-search-results-group { scroll-margin-top:60px; }
+}
 .kx-search-page .kx-resultgrid { grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:0; }
 .kx-search-page .kx-resultcard { border-radius:14px; aspect-ratio:1.15; }
 .kx-thumbnail-unavailable { display:none; }

@@ -15,10 +15,11 @@ import { useNamedPeople } from "@/components/kx/use-people";
 import { photoThumb } from "@/lib/photo-url";
 import { usePagedSearchResults } from "@/lib/use-search-results";
 import { ClearSearchButton } from "@/components/kx/clear-search-button";
+import { SearchDayTimeline } from "@/components/kx/search-day-timeline";
 import { useKxSearch } from "@/components/kx/search-state";
 import { useKxUi } from "@/components/kx/ui-state";
 import { formatDuration, type LibraryPhoto } from "@/components/kx/photos";
-import { searchCaptureMonth } from "@/lib/search-capture-date";
+import { captureMonthDays, formatCaptureDay, searchCaptureMonth } from "@/lib/search-capture-date";
 
 type Media = "all" | "photo" | "video";
 
@@ -54,6 +55,8 @@ function SearchContent() {
   const urlQuery = searchParams.get("q");
   const lastUrlQuery = useRef<string | null | undefined>(urlQuery === null ? null : undefined);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const pinnedDay = useRef<{ day: string; scrollTop: number } | null>(null);
   const resultsEnd = useRef<HTMLDivElement>(null);
   const focusOnArrival = searchParams.get("focus") === "1";
   const { query: input, debouncedQuery: debouncedQ, setQuery: setInput, commitQuery } = useKxSearch();
@@ -67,6 +70,8 @@ function SearchContent() {
   const [recents, setRecents] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [person, setPerson] = useState(searchParams.get("cluster_id") || "");
+  const [seek, setSeek] = useState<{ searchKey: string; day: string } | null>(null);
+  const [visibleDay, setVisibleDay] = useState<string | null>(null);
   const initialCategory = searchParams.get("category");
 
   const trimmed = input.trim();
@@ -79,6 +84,8 @@ function SearchContent() {
   const explicitDates = Boolean(dates.from || dates.to);
   const inferredMonth = explicitDates ? null : month;
   const range = inferredMonth?.range ?? dates;
+  const monthEnd = inferredMonth?.range.to;
+  const monthDays = useMemo(() => monthEnd ? captureMonthDays(monthEnd) : [], [monthEnd]);
   const textQuery = month ? "" : debouncedQ;
   const submit = (query: string) => {
     commitQuery(query);
@@ -144,15 +151,29 @@ function SearchContent() {
   const queryReady = lastUrlQuery.current === urlQuery || urlQuery === input;
   const ready = enabled && !settling && queryReady && !searchOpen;
   const captureBrowse = !textQuery && !person && range.field === "taken" && (media !== "all" || Boolean(range.from || range.to));
-  const textResults = usePagedSearchResults(params.toString(), FIRST_RESULTS, ready && !captureBrowse);
+  const searchKey = params.toString();
+  // Keep the month in the search and address bar. A seek just starts paging from an earlier day.
+  const seekDay = inferredMonth && seek?.searchKey === searchKey ? seek.day : null;
+  const pageEnd = seekDay ?? range.to;
+  const pageKey = useMemo(() => {
+    if (!seekDay) return searchKey;
+    const next = new URLSearchParams(searchKey);
+    next.set("date_to", seekDay);
+    return next.toString();
+  }, [searchKey, seekDay]);
+  useEffect(() => {
+    setSeek(null);
+    pinnedDay.current = null;
+  }, [searchKey]);
+  const textResults = usePagedSearchResults(pageKey, FIRST_RESULTS, ready && !captureBrowse);
   const catalog = useInfiniteQuery<{ photos: LibraryPhoto[]; next_cursor: string | null }>({
-    queryKey: ["kx-search-capture", media, range.from, range.to],
+    queryKey: ["kx-search-capture", media, range.from, pageEnd],
     enabled: ready && captureBrowse,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam, signal }) => {
       const query = new URLSearchParams({ media, limit: "48", sort: "newest", signed_thumbnails: "true" });
       if (range.from) query.set("date_from", range.from);
-      if (range.to) query.set("date_to", range.to);
+      if (pageEnd) query.set("date_to", pageEnd);
       if (pageParam) query.set("cursor", pageParam as string);
       const response = await fetch(`${BACKEND}/library/photos?${query}`, { signal });
       if (!response.ok) throw new Error("Search is unavailable");
@@ -183,7 +204,7 @@ function SearchContent() {
     }, { root: target.closest(".kx-content"), rootMargin: "0px 0px 600px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [canLoadNextPage, fetchNextPage]);
+  }, [canLoadNextPage, fetchNextPage, pageKey]);
   useEffect(() => {
     if (ready && !searching && !error && debouncedQ) {
       rememberSearch(debouncedQ);
@@ -193,7 +214,7 @@ function SearchContent() {
 
   const groups = useMemo(() => {
     const byDay = new Map<string, SearchResult[]>();
-    if (!captureBrowse) return [["", results] as const];
+    if (!captureBrowse && !inferredMonth) return [["", results] as const];
     for (const result of results) {
       const date = result.date_taken?.slice(0, 10) ?? "";
       const rows = byDay.get(date);
@@ -201,7 +222,62 @@ function SearchContent() {
       else byDay.set(date, [result]);
     }
     return Array.from(byDay);
-  }, [captureBrowse, results]);
+  }, [captureBrowse, inferredMonth, results]);
+
+  const showTimeline = Boolean(inferredMonth && ready && (showResults || seekDay));
+
+  useEffect(() => {
+    const column = resultsRef.current;
+    const scroller = column?.closest<HTMLElement>(".kx-content");
+    if (!showTimeline || !column || !scroller) return;
+    const sections = Array.from(column.querySelectorAll<HTMLElement>("[data-search-day]"));
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const pinned = pinnedDay.current;
+      if (pinned && pinned.scrollTop === scroller.scrollTop && sections.some(section => section.dataset.searchDay === pinned.day)) {
+        setVisibleDay(pinned.day);
+        return;
+      }
+      pinnedDay.current = null;
+      const top = scroller.getBoundingClientRect().top + 76;
+      const current = sections.find(section => section.getBoundingClientRect().bottom > top) ?? sections.at(-1);
+      setVisibleDay(current?.dataset.searchDay ?? seekDay);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(column);
+    resize.observe(scroller);
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    update();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      scroller.removeEventListener("scroll", schedule);
+    };
+  }, [groups, seekDay, showTimeline]);
+
+  function jumpToDay(day: string) {
+    const column = resultsRef.current;
+    const scroller = column?.closest<HTMLElement>(".kx-content");
+    if (!column || !scroller) return;
+    const section = column.querySelector<HTMLElement>(`[data-search-day="${day}"]`);
+    if (section) {
+      section.scrollIntoView({ block: "start" });
+      pinnedDay.current = { day, scrollTop: scroller.scrollTop };
+    } else {
+      pinnedDay.current = null;
+      setSeek(day === monthEnd ? null : { searchKey, day });
+      scroller.scrollTo({ top: 0 });
+    }
+    setVisibleDay(day);
+  }
+
+  function resetDaySeek() {
+    pinnedDay.current = null;
+    setSeek(null);
+    resultsRef.current?.closest(".kx-content")?.scrollTo({ top: 0 });
+  }
 
   const lightboxPhotos = useMemo<LightboxPhoto[]>(
     () =>
@@ -291,40 +367,55 @@ function SearchContent() {
         >With {candidate.label}</button>)}
       </div>}
 
-      {searching && !showResults && <KxSkeletonCards count={8} minWidth={170} height={178} />}
-      {enabled && !settling && error && <p className="kx-status" role="alert">
-        {showResults ? "Some results could not load." : "Search is unavailable."}{" "}
-        <button className="kx-chip" onClick={() => void retry()}>Retry</button>
-      </p>}
-      {enabled && !searching && !error && !showResults && !searchOpen && <KxEmptyResults onClear={clearFilters} />}
-
-      {showResults && <>
-        <p className="kx-search-count" role="status">
-          {fmt.format(results.length)}{hasMoreResults ? "+" : ""} {results.length === 1 ? "result" : "results"}
-        </p>
-        {groups.map(([day, items]) => <section key={day} className="kx-search-results-group">
-          {day && <h2>{new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(day))}</h2>}
-          <div className="kx-resultgrid">
-            {items.map(result => <button
-              key={result.photo_id}
-              className="kx-resultcard"
-              onClick={() => openLightbox(result.photo_id, lightboxPhotos)}
-              aria-label={result.photo_title || (result.media_kind === "video" ? "Open video" : "Open photo")}
-            >
-              <OptimizedPhoto photoId={result.photo_id} video={result.media_kind === "video"} thumbnailUrl={result.thumbnail_url} />
-              {result.media_kind === "video" && <span className="kx-tile-video"><PlayIcon size={10} />{formatDuration(result.duration_seconds) ?? "Video"}</span>}
-              {result.match_type === "person" && result.match_name && <span className="kx-matchbadge">{result.match_name}</span>}
-            </button>)}
-          </div>
-        </section>)}
-        {(captureBrowse ? catalog.isFetchingNextPage : textResults.isFetchingNextPage) && (
-          <div className="kx-library-loading" role="status">
-            <span className="kx-spinner-ring" aria-hidden="true" />
-            Loading more results…
-          </div>
+      <div className={`kx-search-results-layout${showTimeline ? " has-day-timeline" : ""}`}>
+        {showTimeline && inferredMonth && (
+          <SearchDayTimeline days={monthDays} month={inferredMonth.label} activeDay={visibleDay} onJump={jumpToDay} />
         )}
-        {hasMoreResults && <div ref={resultsEnd} aria-hidden="true" style={{ height: 1 }} />}
-      </>}
+        <div className="kx-search-results" ref={resultsRef}>
+          {seekDay && showTimeline && <div className="kx-search-seek">
+            <span>{showResults && groups[0]?.[0] !== seekDay
+              ? `No results on ${formatCaptureDay(seekDay)}. Showing earlier dates.`
+              : `Showing ${formatCaptureDay(seekDay)} and earlier`}</span>
+            <button className="kx-chip" type="button" onClick={resetDaySeek}>Show full month</button>
+          </div>}
+          {searching && !showResults && <KxSkeletonCards count={8} minWidth={170} height={178} />}
+          {enabled && !settling && error && <p className="kx-status" role="alert">
+            {showResults ? "Some results could not load." : "Search is unavailable."}{" "}
+            <button className="kx-chip" onClick={() => void retry()}>Retry</button>
+          </p>}
+          {enabled && !searching && !error && !showResults && !searchOpen && (seekDay
+            ? <p className="kx-status" role="status">No results on or before {formatCaptureDay(seekDay)} in {inferredMonth?.label}.</p>
+            : <KxEmptyResults onClear={clearFilters} />)}
+
+          {showResults && <>
+            <p className="kx-search-count" role="status">
+              {fmt.format(results.length)}{hasMoreResults ? "+" : ""} {results.length === 1 ? "result" : "results"}
+            </p>
+            {groups.map(([day, items]) => <section key={day} className="kx-search-results-group" data-search-day={day || undefined}>
+              {day && <h2>{formatCaptureDay(day)}</h2>}
+              <div className="kx-resultgrid">
+                {items.map(result => <button
+                  key={result.photo_id}
+                  className="kx-resultcard"
+                  onClick={() => openLightbox(result.photo_id, lightboxPhotos)}
+                  aria-label={result.photo_title || (result.media_kind === "video" ? "Open video" : "Open photo")}
+                >
+                  <OptimizedPhoto photoId={result.photo_id} video={result.media_kind === "video"} thumbnailUrl={result.thumbnail_url} />
+                  {result.media_kind === "video" && <span className="kx-tile-video"><PlayIcon size={10} />{formatDuration(result.duration_seconds) ?? "Video"}</span>}
+                  {result.match_type === "person" && result.match_name && <span className="kx-matchbadge">{result.match_name}</span>}
+                </button>)}
+              </div>
+            </section>)}
+            {(captureBrowse ? catalog.isFetchingNextPage : textResults.isFetchingNextPage) && (
+              <div className="kx-library-loading" role="status">
+                <span className="kx-spinner-ring" aria-hidden="true" />
+                Loading more results…
+              </div>
+            )}
+          </>}
+          {showResults && hasMoreResults && <div ref={resultsEnd} aria-hidden="true" style={{ height: 1 }} />}
+        </div>
+      </div>
     </>
   );
 }

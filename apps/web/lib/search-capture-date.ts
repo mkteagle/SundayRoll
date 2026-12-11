@@ -1,6 +1,7 @@
 import type { DateRange } from "@/components/kx/date-facet";
 
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 const months = Array.from({ length: 12 }, (_, index) =>
   monthFormat.format(new Date(Date.UTC(2000, index, 1))),
 );
@@ -19,4 +20,14 @@ export function searchCaptureMonth(query: string): { range: DateRange; label: st
   const from = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
   const to = new Date(Date.UTC(year, month + 1, 0)).toISOString().slice(0, 10);
   return { range: { field: "taken", from, to }, label: `${months[month]} ${year}` };
+}
+
+export function captureMonthDays(lastDay: string): string[] {
+  const month = lastDay.slice(0, 7);
+  const count = Number(lastDay.slice(8));
+  return Array.from({ length: count }, (_, index) => `${month}-${String(count - index).padStart(2, "0")}`);
+}
+
+export function formatCaptureDay(day: string): string {
+  return dayFormat.format(new Date(day));
 }
