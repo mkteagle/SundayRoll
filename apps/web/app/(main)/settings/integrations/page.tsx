@@ -8,6 +8,7 @@ import { StorageCard } from "@/components/kx/storage-card";
 import { useLibraryCounts, useStorageStatus } from "@/components/kx/use-library";
 import { KxErrorBanner } from "@/components/kx/states";
 import { useEffect, useState } from "react";
+import { ConnectedMediaSettings } from "@/components/kx/connected-media-settings";
 import { PasskeySettings } from "@/components/kx/passkey-settings";
 
 async function read<T>(url: string): Promise<T> {
@@ -49,6 +50,7 @@ export default function IntegrationsPage() {
         })}
       </div>
     </section>
+    {isAdmin && user && <ConnectedMediaSettings userId={user.userId} />}
     <section className="kx-connection-section" id="storage-connections"><div className="kx-section-copy"><h2>Storage and backups</h2><p>Sunday Roll saves originals to your NAS. Everyone in the household uses the same Flickr destination for the second copy.</p></div>
       <div className="kx-connection-list"><StorageCard full />
         {isAdmin && <Link href="/storage" className="kx-button" style={{ marginBottom: 18 }}>Browse NAS folders →</Link>}

@@ -14,6 +14,8 @@ description: All configuration options for Sunday Roll.
 | `FLICKR_OAUTH_SECRET` | No | Legacy fallback. Automatically stored in the database when you connect Flickr via the web UI |
 | `FLICKR_USER_ID` | No | Legacy fallback. Automatically stored in the database when you connect Flickr via the web UI |
 | `API_KEY` | Recommended | API key for authenticating requests. Generate with `openssl rand -hex 32` |
+| `PUBLIC_WEB_URL` | For Mellow | Public HTTPS origin of the SundayRoll web app, used in the Apple TV approval link |
+| `SUNDAYROLL_FAMILY_VAULT_REDIRECT_URI` | For Family Vault | Exact HTTPS callback implemented by Family Vault. See the [Connected Media API](/docs/reference/connected-apps). |
 | `RESEND_API_KEY` | No | API key from [Resend](https://resend.com) for sending email invites |
 | `RESEND_FROM_EMAIL` | No | Sender address for invite emails (e.g. `invites@your-domain.com`). Requires a verified Resend domain. |
 

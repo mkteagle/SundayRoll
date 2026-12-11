@@ -68,6 +68,7 @@ Select two or more people and instantly see every photo where they appear togeth
 - Family members join with an invite code -- no Flickr account required.
 - Role-based access: **admin** and **member** roles.
 - Per-user API keys for the iOS app.
+- [Connected apps](docs/connected-apps.md) can request read access to an approved album.
 
 ### Privacy First
 - **Self-hosted** -- runs on a Docker-capable NAS or Linux host.

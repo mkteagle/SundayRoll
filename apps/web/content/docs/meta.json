@@ -10,6 +10,7 @@
     "features/together",
     "features/notifications",
     "features/upload",
+    "features/connected-apps",
     "---Self-Hosting---",
     "self-hosting/nas",
     "self-hosting/docker",
@@ -24,6 +25,7 @@
     "mobile/config",
     "---Reference---",
     "reference/api",
+    "reference/connected-apps",
     "reference/architecture",
     "reference/bulk-upload"
   ]

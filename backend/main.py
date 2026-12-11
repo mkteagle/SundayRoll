@@ -34,6 +34,7 @@ from pgvector.psycopg2 import register_vector
 from datetime import date, datetime, timedelta, timezone
 from db_migrations import apply_migrations
 from device_auth import PUBLIC_TV_AUTH_PATHS, device_auth_router
+import connected_media
 from library_junk import JunkMode
 from seasonal_events import CHRISTMAS_CARD_TEXT, UNDATED_CARD_YEAR, Holiday
 from storage import LocalStorageProvider
@@ -120,7 +121,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # Skip auth for public endpoints
         if path in AUTH_SKIP_PATHS or path.startswith("/docs"):
             return await call_next(request)
-        if path == PUBLIC_PAIRING_PATH or (request.method == "POST" and path in PUBLIC_TV_AUTH_PATHS):
+        if path == PUBLIC_PAIRING_PATH or (request.method == "POST" and path in PUBLIC_TV_AUTH_PATHS) or connected_media.is_public(request.method, path):
             return await call_next(request)
         if path.startswith(PUBLIC_SHARE_PREFIX):
             # Deliberately anonymous. A share token grants exactly its own
@@ -8148,6 +8149,10 @@ def _register_phone_backup_resource(path, resource, manifest, owner):
 from phone_backups import router as phone_backup_router
 tv_auth_router = device_auth_router(get_db, db_query, get_current_user, create_session, PUBLIC_WEB_URL)
 app.include_router(tv_auth_router)
+app.include_router(connected_media.router(
+    get_db, db_query, get_current_user, get_local_photo, PUBLIC_WEB_URL,
+    os.environ.get("SUNDAYROLL_FAMILY_VAULT_REDIRECT_URI", ""),
+))
 app.include_router(phone_backup_router(get_current_user, PHOTO_STORAGE_ROOT, _register_phone_backup_resource))
 
 

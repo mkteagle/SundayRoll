@@ -54,6 +54,9 @@ async function handleRequest(
   try {
     const { path } = await params;
     const pathStr = path.join("/");
+    if (/^connected-media(?:\/|$)/.test(pathStr)) {
+      return NextResponse.json({ detail: "Use the connected media API." }, { status: 404 });
+    }
     if (req.method === "POST" && pathStr.startsWith("auth/account/") &&
         (req.headers.get("X-Kindred-Account-Action") !== "1" || !req.headers.get("content-type")?.startsWith("application/json"))) {
       return NextResponse.json({ detail: "Open Sunday Roll account settings to continue." }, { status: 403 });
