@@ -685,8 +685,7 @@ function PhotoLightboxOverlay({
 
           {/* ── Main image ──────────────────────────────────────── */}
           <div className="lb-image-area">
-            {/* Video: a real player, with zoom and pan deliberately left out —
-                they fight the transport controls and mean nothing for playback. */}
+            {/* The open player can buffer ahead during a pause. Grid thumbnails keep their own loading behavior. */}
             {isVideo && (
               <video
                 key={requestUrl}
@@ -697,7 +696,7 @@ function PhotoLightboxOverlay({
                 controls
                 autoPlay
                 playsInline
-                preload="metadata"
+                preload="auto"
                 onLoadedData={() => setMediaResult({ url: requestUrl, loaded: true })}
                 onError={() => setMediaResult({ url: requestUrl, loaded: false })}
                 onClick={(e) => e.stopPropagation()}
