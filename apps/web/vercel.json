@@ -1,5 +1,13 @@
 {
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "NITRO_PRESET=vercel pnpm build"
+  "buildCommand": "NITRO_PRESET=vercel pnpm build",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "kindredphotos\\.app" }],
+      "destination": "https://sundayroll.app/404",
+      "statusCode": 303
+    }
+  ]
 }
