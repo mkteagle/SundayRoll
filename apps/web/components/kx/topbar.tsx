@@ -40,7 +40,7 @@ export function KxTopbar({
   const pathname = usePathname();
   const { searchOpen, setUploadOpen } = useKxUi();
   const pageOwnsHeader = ["/gallery", "/gallery/junk", "/gallery/professional", "/categories", "/people", "/search", "/timeline", "/settings"].includes(pathname)
-    || pathname.startsWith("/settings/") || pathname.startsWith("/albums/");
+    || pathname.startsWith("/settings/") || pathname.startsWith("/albums/") || pathname.startsWith("/categories/");
   const showShortcutSearch = pageOwnsHeader && pathname !== "/gallery" && searchOpen;
 
   return (

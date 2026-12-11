@@ -32,8 +32,10 @@ interface RailTip {
 
 const CATEGORY_DESTINATIONS = [
   "/gallery/professional", "/animals", "/vehicles", "/locations", "/colors", "/objects", "/landmarks",
-  "/favorites", "/videos", "/timeline", "/shares", "/together", "/duplicates", "/activity",
+  "/favorites", "/videos", "/live-photos", "/together",
 ];
+const LIBRARY_DESTINATIONS = ["/timeline", "/shares"];
+const SETTINGS_DESTINATIONS = ["/storage", "/pipelines", "/duplicates", "/activity"];
 
 function BrandLockup() {
   return (
@@ -277,9 +279,12 @@ export function KxSidebar({ user, open, closeButtonRef, onClose }: {
   const insideCategory = CATEGORY_DESTINATIONS.some(path => pathname === path || pathname.startsWith(`${path}/`));
   const isActive = (href: string) => {
     if (href === "/categories" && insideCategory) return true;
-    if (href === "/gallery" && insideCategory) return false;
+    if (href === "/gallery") {
+      if (insideCategory) return false;
+      if (LIBRARY_DESTINATIONS.some(path => pathname === path || pathname.startsWith(`${path}/`))) return true;
+    }
     return pathname === href || pathname.startsWith(`${href}/`) ||
-      (href === "/settings" && (pathname === "/storage" || pathname === "/pipelines"));
+      (href === "/settings" && SETTINGS_DESTINATIONS.includes(pathname));
   };
 
   const hideTip = useCallback(() => setTip(null), []);

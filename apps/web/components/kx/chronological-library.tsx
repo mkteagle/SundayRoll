@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { dateParam, replaceFilterParams } from "@/lib/filter-url";
 import { VirtualPhotoRows } from "./virtual-photo-rows";
 import { KxSearchPopover } from "./search-popover";
-import { ChevronDownIcon, NavIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
+import { ChevronDownIcon, LIBRARY_ICON_PATHS, NavIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
 
 import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -447,6 +447,11 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
       </div>
       {albumId && concert && section?.id !== "weddings" && section?.id !== "photo-sessions" && <ConcertDetails albumId={albumId} concert={concert} description={album.data?.description} />}
       {junkOnly && <p className="kx-setting-description">Automatically marked photos. A household owner can keep individual photos from the photo viewer.</p>}
+      {mainLibrary && <nav className="kx-library-views" aria-label="Browse the library">
+        <Link href="/categories" prefetch={false}><NavIcon d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z" size={16} /> Categories</Link>
+        <Link href="/timeline" prefetch={false}><NavIcon d={LIBRARY_ICON_PATHS.timeline} size={16} /> Timeline</Link>
+        <Link href="/shares" prefetch={false}><NavIcon d={LIBRARY_ICON_PATHS.shared} size={16} /> Shared</Link>
+      </nav>}
       <div className="kx-library-filters">
         <div className="kx-chiprow" role="group" aria-label="Library filters">
           {!junkOnly && !professionalOnly && [["all", mainLibrary ? "All" : "All media"], ["photo", "Photos"], ["video", "Videos"],
@@ -457,9 +462,6 @@ function FilteredLibrary({ timeline = false, albumId, junkOnly = false, professi
             aria-checked={includeLivePhotos} disabled={!filtersReady} onClick={toggleLivePhotos}>
             <span className="kx-library-switch-track" aria-hidden="true" /> Show Live Photos
           </button>}
-          {mainLibrary && <Link className="kx-chip kx-categories-entry" href="/categories" prefetch={false}>
-            Categories <NavIcon d="M9 6l6 6-6 6" size={15} />
-          </Link>}
           <button className={`kx-chip withface ${dateLabel ? "is-active" : ""}`} aria-expanded={dateOpen} onClick={() => setDateOpen(!dateOpen)}>
             <NavIcon d="M3 6h18v15H3z M3 10h18 M8 3v5m8-5v5" size={16} />
             Date{dateLabel ? ` · ${dateLabel}` : ""} <ChevronDownIcon />

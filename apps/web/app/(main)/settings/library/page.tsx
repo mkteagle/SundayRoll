@@ -60,5 +60,10 @@ export default function LibrarySettingsPage() {
     {save.error && <p className="kx-note error" role="alert">{save.error.message}</p>}
     <Link href="/gallery/junk" className="kx-setting-row">Review junk <span aria-hidden="true">›</span></Link>
     <p className="kx-setting-description">Marked photos stay in your backups and are available to review anytime.</p>
+    {isAdmin && <>
+      <h3 className="kx-setting-title">Library tools</h3>
+      <Link href="/duplicates" className="kx-setting-row" prefetch={false}>Review duplicates <span aria-hidden="true">›</span></Link>
+      <Link href="/activity" className="kx-setting-row" prefetch={false}>Library activity <span aria-hidden="true">›</span></Link>
+    </>}
   </>;
 }

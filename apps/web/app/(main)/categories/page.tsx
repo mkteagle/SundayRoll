@@ -1,64 +1,43 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { eventCategories, eventCategoryURL } from "@/components/kx/album-card";
+import { CategoryCover } from "@/components/kx/category-cover";
 import { NavIcon } from "@/components/kx/icons";
+import { categorySections, featuredEventLinks } from "@/lib/category-navigation";
 
 export const metadata: Metadata = { title: "Categories" };
-
-const groups = [
-  { title: "Events", links: Object.entries(eventCategories).map(([id, label]) => ({ label, href: eventCategoryURL(id) })) },
-  {
-    title: "Photography",
-    links: [
-      { label: "Professional Photos", href: "/gallery/professional" },
-      { label: "Favorites", href: "/favorites" },
-      { label: "Videos", href: "/videos" },
-      { label: "Live Photos", href: "/live-photos" },
-    ],
-  },
-  {
-    title: "Subjects and places",
-    links: [
-      { label: "People", href: "/people" },
-      { label: "Pets and animals", href: "/animals" },
-      { label: "Locations", href: "/locations" },
-      { label: "Landmarks", href: "/landmarks" },
-      { label: "Vehicles", href: "/vehicles" },
-      { label: "Objects", href: "/objects" },
-      { label: "Colors", href: "/colors" },
-    ],
-  },
-  {
-    title: "Library tools",
-    links: [
-      { label: "Timeline", href: "/timeline" },
-      { label: "Shared", href: "/shares" },
-      { label: "People together", href: "/together" },
-      { label: "Duplicates", href: "/duplicates" },
-      { label: "Activity", href: "/activity" },
-    ],
-  },
-];
 
 export default function CategoriesPage() {
   return (
     <main className="kx-page kx-categories-page">
-      <h1 className="kx-title">Categories</h1>
-      {groups.map(({ title, links }) => (
-        <section className="kx-category-section" key={title}>
-          <h2>{title}</h2>
-          <ul className="kx-category-links">
-            {links.map(({ label, href }) => (
-              <li key={href}>
-                <Link href={href} prefetch={false}>
-                  {label}
-                  <NavIcon d="M9 6l6 6-6 6" size={15} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <div className="kx-category-container">
+        <header className="kx-category-header">
+          <h1 className="kx-title">Categories</h1>
+          <p className="kx-lede">Explore your library by what you remember.</p>
+        </header>
+        <ul className="kx-category-cards" role="list">
+          {categorySections.map(({ id, title, description, href }) => (
+            <li key={id} className="kx-category-card" data-category={id}>
+              <Link href={href} prefetch={false} className="kx-category-card-link" aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}>
+                <CategoryCover section={id} />
+                <div className="kx-category-card-copy">
+                  <div>
+                    <h2 id={`${id}-title`}>{title}</h2>
+                    <p id={`${id}-description`}>{description}</p>
+                  </div>
+                  <span className="kx-category-arrow"><NavIcon d="M9 6l6 6-6 6" size={16} /></span>
+                </div>
+              </Link>
+              {id === "events" && (
+                <ul className="kx-category-quicklinks" role="list" aria-label="Featured event types">
+                  {featuredEventLinks.map(({ href, label }) => (
+                    <li key={href}><Link href={href} prefetch={false}>{label}</Link></li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </main>
   );
 }
