@@ -60,6 +60,7 @@ import json
 import re
 import subprocess
 
+from live_photos import QUICKTIME_CONTENT_ID, content_identifier
 from video_preview import duration_from_ffprobe
 
 # Nicéphore Niépce's view from Le Gras, 1826. Nothing photographic predates it.
@@ -108,6 +109,7 @@ class Capture:
     location_source: str | None = None
     error: str | None = None
     duration_seconds: float | None = None
+    live_photo_content_id: str | None = None
 
     def or_else(self, other: "Capture") -> "Capture":
         """Fill this capture's gaps from a lower-precedence one."""
@@ -122,6 +124,8 @@ class Capture:
             merged = replace(merged, error=other.error)
         if merged.duration_seconds is None and other.duration_seconds is not None:
             merged = replace(merged, duration_seconds=other.duration_seconds)
+        if merged.live_photo_content_id is None and other.live_photo_content_id is not None:
+            merged = replace(merged, live_photo_content_id=other.live_photo_content_id)
         return merged
 
 
@@ -453,6 +457,7 @@ def capture_from_ffprobe(payload: dict, now: datetime | None = None) -> Capture:
         longitude=location[1] if location else None,
         location_source="video:iso6709" if location else None,
         duration_seconds=duration_from_ffprobe(payload),
+        live_photo_content_id=content_identifier(tags.get(QUICKTIME_CONTENT_ID)),
     )
 
 

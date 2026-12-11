@@ -5,6 +5,7 @@ import binascii
 import json
 
 from library_junk import JUNK, visibility
+from live_photos import LIVE_PHOTO, MEDIA_KINDS, VIDEO, media_predicate
 
 JOINS = """
 FROM photos p
@@ -36,9 +37,6 @@ SORTS = {
     "added": ("p.created_at", "DESC"),
     "name": ("lower(COALESCE(NULLIF(p.title,''),p.original_filename,''))", "ASC"),
 }
-
-MEDIA = {"all": None, "photo": "photo", "video": "video"}
-
 
 def facet_clauses(media, date_from=None, date_to=None, min_duration=None, *, capture_order=None):
     """Filters the gallery understands beyond its media kind.
@@ -90,10 +88,9 @@ def years(query, media="all", junk="all", professional=False):
 
 def media_clause(media):
     """Return (sql, params) restricting to one media kind."""
-    if media not in MEDIA:
-        raise HTTPException(400, "media must be all, photo, or video")
-    kind = MEDIA[media]
-    return ("p.media_kind = %s", [kind]) if kind else ("TRUE", [])
+    if media not in MEDIA_KINDS:
+        raise HTTPException(400, "media must be all, photo, video, or live_photo")
+    return media_predicate(media)
 
 
 def encode_cursor(sort_value, photo_id):
@@ -122,7 +119,8 @@ def counts(query):
     ) SELECT
         count(*) AS total_files,
         count(*) FILTER (WHERE {IMAGE}) AS photos,
-        count(*) FILTER (WHERE p.media_kind = 'video') AS videos,
+        count(*) FILTER (WHERE {VIDEO}) AS videos,
+        count(*) FILTER (WHERE {LIVE_PHOTO}) AS live_photos,
         count(*) FILTER (WHERE n.photo_id IS NOT NULL) AS on_nas,
         count(*) FILTER (WHERE f.photo_id IS NOT NULL) AS on_flickr,
         count(*) FILTER (WHERE {IMAGE} AND done_ids.id IS NOT NULL) AS indexed_photos
@@ -137,7 +135,8 @@ def visible_counts(query, junk, viewer_id=None):
         f"""/*kindred-catalog-aggregate*/ SELECT
             count(*) AS total_files,
             count(*) FILTER (WHERE {IMAGE}) AS photos,
-            count(*) FILTER (WHERE p.media_kind = 'video') AS videos
+            count(*) FILTER (WHERE {VIDEO}) AS videos,
+            count(*) FILTER (WHERE {LIVE_PHOTO}) AS live_photos
             {JOINS} WHERE {AVAILABLE} AND {junk_sql}""",
         tuple(params),
     )[0])
@@ -154,7 +153,8 @@ def is_favorite(query, photo_id, user_id):
 def gallery(query, sort, limit, media="all", cursor=None,
             date_from=None, date_to=None, min_duration=None, favorited_by=None, album_id=None,
             junk="all", viewer_id=None, thumbnail_bucket=None, professional=False, seasonal=None,
-            birth_story_person=None, birthday_event_id=None, birthday_tagged=False):
+            birth_story_person=None, birthday_event_id=None, birthday_tagged=False,
+            person_cluster_ids=()):
     """One page of the catalog, ordered by `sort` and filtered by `media`.
 
     Pages by keyset rather than OFFSET: the cursor carries the last row's sort
@@ -177,6 +177,18 @@ def gallery(query, sort, limit, media="all", cursor=None,
     if album_id:
         kind_sql += " AND EXISTS (SELECT 1 FROM album_photos ap WHERE ap.photo_id = p.id AND ap.album_id = %s)"
         params.append(album_id)
+
+    people = list(dict.fromkeys(person_cluster_ids))
+    if people:
+        placeholders = ",".join(["%s"] * len(people))
+        kind_sql += f""" AND EXISTS (
+            SELECT count(DISTINCT dc.cluster_id) FROM detections d
+            JOIN detection_clusters dc ON dc.detection_id = d.id
+            WHERE d.photo_id IN (p.id::text, p.legacy_photo_id, f.provider_key)
+              AND dc.category = 'people' AND dc.cluster_id IN ({placeholders})
+            HAVING count(DISTINCT dc.cluster_id) = %s
+        )"""
+        params.extend([*people, len(people)])
 
     if birth_story_person:
         kind_sql += """ AND EXISTS (

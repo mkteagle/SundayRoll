@@ -18,6 +18,7 @@ import re
 from fastapi import HTTPException
 
 from library_junk import visibility
+from live_photos import MEDIA_KINDS, media_predicate
 
 # How many ANN candidates to pull per requested result. Filtering happens after
 # the index answers, so a selective facet needs a wider pool to fill a page.
@@ -47,8 +48,6 @@ SELECT_COLUMNS = """p.id::text AS photo_id,
     p.media_kind, p.duration_seconds,
     f.remote_url AS flickr_url"""
 
-MEDIA_KINDS = {"all", "photo", "video"}
-
 # Which date a range filter applies to. "taken" is when the camera shot it;
 # "added" is when it landed in Kindred, which is the one you want after a bulk
 # import where everything shares an import date but spans decades of capture.
@@ -64,7 +63,7 @@ class Facets:
                  cluster_id=None, category=None, album_id=None, date_field="taken",
                  junk="all", viewer_id=None, excluded_clusters=()):
         if media not in MEDIA_KINDS:
-            raise HTTPException(400, "media must be all, photo, or video")
+            raise HTTPException(400, "media must be all, photo, video, or live_photo")
         if date_field not in DATE_FIELDS:
             raise HTTPException(400, "date_field must be taken or added")
         if cluster_id and not category:
@@ -90,8 +89,9 @@ class Facets:
         """Return (sql_fragments, params) for everything except the text match."""
         clauses, params = [AVAILABLE], []
         if self.media != "all":
-            clauses.append("p.media_kind = %s")
-            params.append(self.media)
+            media_sql, media_params = media_predicate(self.media)
+            clauses.append(media_sql)
+            params.extend(media_params)
         if self.date_from:
             clauses.append(f"{self.date_column} >= %s")
             params.append(self.date_from)

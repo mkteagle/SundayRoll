@@ -62,7 +62,8 @@ def register_batch(connection, rows, source_key='family-photos'):
             connection.commit()
             return 0
         execute_values(cur, '''INSERT INTO photos (id, original_filename, media_type, byte_size, title, taken_at)
-            VALUES %s ON CONFLICT (id) DO UPDATE SET byte_size=EXCLUDED.byte_size, updated_at=now()''',
+            VALUES %s ON CONFLICT (id) DO UPDATE SET byte_size=EXCLUDED.byte_size,
+            live_photo_content_id=NULL, updated_at=now()''',
             [(row.photo_id, Path(row.relative_path).name, row.media_type, row.size,
               Path(row.relative_path).stem, row.taken_at) for row in changed], page_size=1000)
         # source paths are read-only pointers, not verified off-site backups.

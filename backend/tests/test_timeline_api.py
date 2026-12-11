@@ -31,7 +31,7 @@ class PagingTests(unittest.TestCase):
                 title TEXT, original_filename TEXT, taken_at TEXT, created_at TEXT,
                 media_kind TEXT GENERATED ALWAYS AS (
                     CASE WHEN media_type LIKE 'video/%' THEN 'video' ELSE 'photo' END) STORED,
-                duration_seconds REAL);
+                duration_seconds REAL, live_photo_content_id TEXT);
             CREATE TABLE photo_copies (photo_id TEXT, provider TEXT, status TEXT,
                 provider_key TEXT, remote_url TEXT);
             INSERT INTO photos (id,media_type,title,original_filename,taken_at,created_at) VALUES

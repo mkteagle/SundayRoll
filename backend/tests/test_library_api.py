@@ -27,7 +27,7 @@ class CatalogTests(unittest.TestCase):
                 title TEXT, original_filename TEXT, taken_at TEXT, created_at TEXT,
                 media_kind TEXT GENERATED ALWAYS AS (
                     CASE WHEN media_type LIKE 'video/%' THEN 'video' ELSE 'photo' END) STORED,
-                duration_seconds REAL, junk_classification TEXT);
+                duration_seconds REAL, junk_classification TEXT, live_photo_content_id TEXT);
             CREATE TABLE photo_copies (photo_id TEXT, provider TEXT, status TEXT,
                 provider_key TEXT, remote_url TEXT);
             CREATE TABLE processed_photos (photo_id TEXT);
@@ -62,7 +62,7 @@ class CatalogTests(unittest.TestCase):
         return [dict(row) for row in self.db.execute(sql, params)]
 
     def test_counts_do_not_double_count_mirrors_or_require_flickr_for_indexing(self):
-        self.assertEqual(counts(self.query), dict(total_files=3, photos=2, videos=1,
+        self.assertEqual(counts(self.query), dict(total_files=3, photos=2, videos=1, live_photos=0,
             on_nas=3, on_flickr=1, indexed_photos=2, pending_index=0))
 
     def test_junk_defaults_are_per_viewer_and_keep_survives_future_scans(self):
@@ -119,6 +119,34 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual([row['photo_id'] for row in videos], ['c'])
         self.assertEqual(videos[0]['media_kind'], 'video')
         self.assertEqual(videos[0]['duration_seconds'], 12.5)
+
+    def test_live_photo_motion_lists_separately_and_keeps_short_standalone_video(self):
+        self.db.execute("UPDATE photos SET duration_seconds=2 WHERE id='c'")
+        self.db.execute("""
+            INSERT INTO photos (id, media_type, duration_seconds, live_photo_content_id)
+            VALUES ('live', 'video/quicktime', 2, '162ccaf9-dde9-40ab-9763-bece5e8f62d2')
+        """)
+        self.db.execute("INSERT INTO photo_copies VALUES ('live','nas','available','clip.mov',NULL)")
+        videos = gallery(self.query, 'newest', 48, media='video')['photos']
+        live = gallery(self.query, 'newest', 48, media='live_photo')['photos']
+        self.assertEqual([row['photo_id'] for row in videos], ['c'])
+        self.assertEqual([(row['photo_id'], row['media_kind']) for row in live], [('live', 'video')])
+        self.assertEqual(counts(self.query)['videos'], 1)
+        self.assertEqual(counts(self.query)['live_photos'], 1)
+
+    def test_people_filter_requires_every_selected_person_and_still_paginates(self):
+        self.db.executescript("""
+            CREATE TABLE detections (id TEXT, photo_id TEXT);
+            CREATE TABLE detection_clusters (detection_id TEXT, category TEXT, cluster_id TEXT);
+            INSERT INTO detections VALUES ('da','a'),('db','123'),('dc','c');
+            INSERT INTO detection_clusters VALUES
+                ('da','people','1'),('da','people','2'),
+                ('db','people','1'),('db','people','2'),
+                ('dc','people','1');
+        """)
+        first = gallery(self.query, 'newest', 1, person_cluster_ids=['1', '2'])
+        second = gallery(self.query, 'newest', 1, cursor=first['next_cursor'], person_cluster_ids=['1', '2'])
+        self.assertEqual([row['photo_id'] for row in first['photos'] + second['photos']], ['b', 'a'])
 
     def test_all_media_returns_photos_and_videos_together(self):
         rows = gallery(self.query, 'newest', 48, media='all')['photos']
@@ -207,7 +235,7 @@ class UndatedPhotoTests(unittest.TestCase):
                 title TEXT, original_filename TEXT, taken_at TEXT, created_at TEXT,
                 media_kind TEXT GENERATED ALWAYS AS (
                     CASE WHEN media_type LIKE 'video/%' THEN 'video' ELSE 'photo' END) STORED,
-                duration_seconds REAL, junk_classification TEXT);
+                duration_seconds REAL, junk_classification TEXT, live_photo_content_id TEXT);
             CREATE TABLE photo_copies (photo_id TEXT, provider TEXT, status TEXT,
                 provider_key TEXT, remote_url TEXT);
             CREATE TABLE processed_photos (photo_id TEXT);

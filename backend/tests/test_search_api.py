@@ -150,7 +150,7 @@ class AgainstSqliteTests(unittest.TestCase):
                 description TEXT DEFAULT '',
                 media_kind TEXT GENERATED ALWAYS AS (
                     CASE WHEN media_type LIKE 'video/%' THEN 'video' ELSE 'photo' END) STORED,
-                duration_seconds REAL);
+                duration_seconds REAL, live_photo_content_id TEXT);
             CREATE TABLE photo_copies (photo_id TEXT, provider TEXT, status TEXT,
                 provider_key TEXT, remote_url TEXT);
             CREATE TABLE albums (id TEXT, name TEXT);
@@ -182,6 +182,11 @@ class AgainstSqliteTests(unittest.TestCase):
     def test_video_facet_isolates_the_video(self):
         rows = browse(self.query, Facets(media="video"), limit=10)
         self.assertEqual([r["photo_id"] for r in rows], ["p2"])
+
+    def test_video_filter_excludes_live_photo_motion(self):
+        self.db.execute("UPDATE photos SET live_photo_content_id='pair-id' WHERE id='p2'")
+        self.assertEqual(browse(self.query, Facets(media="video")), [])
+        self.assertEqual([row["photo_id"] for row in browse(self.query, Facets(media="live_photo"))], ["p2"])
 
     def test_date_range_is_inclusive_of_the_final_day(self):
         rows = browse(self.query, Facets(date_from="2024-06-01", date_to="2024-06-01"), limit=10)

@@ -13,6 +13,7 @@ const groups = [
       { label: "Professional Photos", href: "/gallery/professional" },
       { label: "Favorites", href: "/favorites" },
       { label: "Videos", href: "/videos" },
+      { label: "Live Photos", href: "/live-photos" },
     ],
   },
   {

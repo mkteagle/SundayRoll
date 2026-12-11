@@ -8,6 +8,7 @@ export interface LibraryCounts {
   total_files: number;
   photos: number;
   videos: number;
+  live_photos?: number;
   on_nas: number;
   on_flickr: number;
   indexed_photos: number;

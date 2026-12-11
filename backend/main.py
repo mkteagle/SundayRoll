@@ -6736,11 +6736,12 @@ def get_seasonal_events(response: Response, holiday: Holiday | None = None, user
 
 @app.get("/library/photos")
 def get_library_photos(response: Response, sort: str = "newest",
-                       media: str = Query("all", description="all, photo, or video"),
+                       media: str = Query("all", description="all, photo, video, or live_photo"),
                        cursor: str | None = Query(None, description="next_cursor from the previous page"),
                        date_from: str | None = Query(None, description="ISO date, inclusive"),
                        date_to: str | None = Query(None, description="ISO date, inclusive"),
                        min_duration: float | None = Query(None, ge=0, description="Seconds; videos only"),
+                       person_cluster_id: list[str] = Query([], description="Include every selected person"),
                        album_id: str | None = Query(None), junk: JunkMode = "default",
                        professional: bool = False, signed_thumbnails: bool = False,
                        birthday_tagged: bool = False,
@@ -6768,7 +6769,7 @@ def get_library_photos(response: Response, sort: str = "newest",
                    date_from=date_from, date_to=date_to, min_duration=min_duration, album_id=album_id,
                    junk="all" if album_id and junk == "default" else junk, viewer_id=user.get("user_id"),
                    thumbnail_bucket=thumbnail_bucket, professional=professional, seasonal=seasonal,
-                   birthday_tagged=birthday_tagged)
+                   birthday_tagged=birthday_tagged, person_cluster_ids=person_cluster_id)
     if christmas_year is not None:
         page["christmas_year"] = christmas_year
     if holiday is not None:
