@@ -23,11 +23,10 @@ import throttle
 import video_preview
 from storage import LocalStorageProvider
 from discover_nas_library import save_status
-from worker_priority import DISCOVERY_STATUS, preview_queue_access, read_status
 
 
-def build_preview(source, photo_id, media_type):
-    destination = preview_delivery.THUMBNAIL_ROOT / f'{photo_id}.jpg'
+def build_preview(source, photo_id, media_type, *, destination=None):
+    destination = destination or preview_delivery.THUMBNAIL_ROOT / f'{photo_id}.jpg'
     temporary = destination.with_name(f'{photo_id}.{uuid.uuid4().hex}.tmp.jpg')
     destination.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -88,6 +87,40 @@ async def prepare_managed_uploads(days):
     print(json.dumps(counts), flush=True)
 
 
+def commit_rendered(connection, ready, failed):
+    """Reject stale results before installing the preview or updating its metadata."""
+    paths = [path for _, _, path in ready]
+    try:
+        with connection.cursor() as cur:
+            ids = [row['photo_id'] for row, *_ in ready + failed]
+            # Discovery also updates photos before nas_source_files. Take locks in
+            # that order so no source change can race the rename and ready receipt.
+            cur.execute('SELECT id FROM photos WHERE id=ANY(%s::uuid[]) ORDER BY id FOR UPDATE', (ids,))
+            cur.execute("""SELECT photo_id::text, mtime_ns, byte_size FROM nas_source_files
+                WHERE photo_id=ANY(%s::uuid[]) AND preview_ready_at IS NULL AND preview_error IS NULL""", (ids,))
+            current = {photo_id: (mtime, size) for photo_id, mtime, size in cur.fetchall()}
+
+        def matches(row):
+            return current.get(row['photo_id']) == (row['mtime_ns'], row['byte_size'])
+
+        accepted, errors = [], []
+        for row, metadata, path in ready:
+            if matches(row):
+                photo_id = row['photo_id']
+                os.replace(path, preview_delivery.THUMBNAIL_ROOT / f'{photo_id}.jpg')
+                accepted.append((photo_id, metadata))
+        for row, error in failed:
+            if matches(row):
+                errors.append((row['photo_id'], error))
+        return commit_results(connection, accepted, errors), len(accepted), len(errors)
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        for path in paths:
+            path.unlink(missing_ok=True)
+
+
 def commit_results(connection, ready, failed):
     """Keep each preview/metadata pair atomic, amortizing durable disk flushes."""
     started = time.monotonic()
@@ -127,19 +160,21 @@ def commit_results(connection, ready, failed):
 def render_item(provider, row):
     """Rendering is independent; only the coordinator writes to PostgreSQL."""
     decode_seconds = metadata_seconds = 0.0
+    staged = preview_delivery.THUMBNAIL_ROOT / f".{row['photo_id']}.{uuid.uuid4().hex}.staged.jpg"
     try:
         source = provider.resolve_local_path(row['provider_key'])
         if source is None:
             raise FileNotFoundError('Source is unavailable')
         started = time.monotonic()
-        _, media_type = build_preview(source, row['photo_id'], row['media_type'])
+        _, media_type = build_preview(source, row['photo_id'], row['media_type'], destination=staged)
         decode_seconds = time.monotonic() - started
         started = time.monotonic()
         metadata = capture_date.extract(source, original_filename=row['original_filename'], media_type=media_type)
         metadata_seconds = time.monotonic() - started
-        return row['photo_id'], metadata, None, decode_seconds, metadata_seconds
+        return row, metadata, staged, None, decode_seconds, metadata_seconds
     except Exception as error:
-        return row['photo_id'], None, str(error) or type(error).__name__, decode_seconds, metadata_seconds
+        staged.unlink(missing_ok=True)
+        return row, None, None, str(error) or type(error).__name__, decode_seconds, metadata_seconds
 
 
 def heartbeat(status, stop, report):
@@ -156,44 +191,73 @@ def heartbeat(status, stop, report):
         report()
 
 
-def prepare_batch(connection, pool, provider, workers, commit_size, rows, status, discovery_status):
+def prepare_batch(connection, pool, provider, workers, commit_size, rows, status):
     pending = iter(rows)
     futures = set()
     ready, failed = [], []
+    flush_at = None
 
     def commit_pending():
+        nonlocal flush_at
         if not ready and not failed:
             return
         status['stage'] = 'saving'
-        status['commit_seconds'] += commit_results(connection, ready, failed)
-        status['completed'] += len(ready)
-        status['failed'] += len(failed)
+        elapsed, completed, errors = commit_rendered(connection, ready, failed)
+        status['commit_seconds'] += elapsed
+        status['completed'] += completed
+        status['failed'] += errors
         ready.clear()
         failed.clear()
+        flush_at = None
         status['stage'] = 'rendering'
 
-    while True:
-        if read_status(discovery_status).get('complete'):
+    try:
+        while True:
             for _ in range(workers - len(futures)):
                 row = next(pending, None)
                 if row is None:
                     break
                 futures.add(pool.submit(render_item, provider, row))
-        status['in_flight'] = len(futures)
-        if not futures:
-            break
-        finished, futures = wait(futures, return_when=FIRST_COMPLETED)
-        for future in finished:
-            photo_id, metadata, error, decode_seconds, metadata_seconds = future.result()
-            status['decode_seconds'] += decode_seconds
-            status['metadata_seconds'] += metadata_seconds
-            if error:
-                failed.append((photo_id, error))
-            else:
-                ready.append((photo_id, metadata))
-            if len(ready) + len(failed) >= commit_size:
+            status['in_flight'] = len(futures)
+            if not futures:
+                break
+            timeout = max(0, flush_at - time.monotonic()) if flush_at is not None else None
+            finished, futures = wait(futures, timeout=timeout, return_when=FIRST_COMPLETED)
+            for future in finished:
+                row, metadata, path, error, decode_seconds, metadata_seconds = future.result()
+                status['decode_seconds'] += decode_seconds
+                status['metadata_seconds'] += metadata_seconds
+                if error:
+                    failed.append((row, error))
+                else:
+                    ready.append((row, metadata, path))
+                if flush_at is None:
+                    flush_at = time.monotonic() + 0.5
+            if flush_at is not None and (len(ready) + len(failed) >= commit_size or time.monotonic() >= flush_at):
                 commit_pending()
-    commit_pending()
+        commit_pending()
+    finally:
+        for _, _, path in ready:
+            path.unlink(missing_ok=True)
+        for future in futures:
+            if not future.cancel():
+                _, _, path, *_ = future.result()
+                if path is not None:
+                    path.unlink(missing_ok=True)
+
+
+def next_batch(connection, limit, newest):
+    order = 'DESC' if newest else 'ASC'
+    with connection.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute(f"""SELECT n.photo_id::text, n.mtime_ns, n.byte_size, p.media_type,
+                p.original_filename, nas.provider_key
+            FROM nas_source_files n JOIN photos p ON p.id=n.photo_id
+            JOIN photo_copies nas ON nas.photo_id=p.id AND nas.provider='nas' AND nas.status='available'
+            WHERE n.preview_ready_at IS NULL AND n.preview_error IS NULL
+            ORDER BY n.created_at {order}, n.photo_id {order} LIMIT %s""", (limit,))
+        rows = cur.fetchall()
+    connection.commit()
+    return rows
 
 
 def run(args):
@@ -202,7 +266,7 @@ def run(args):
     state = Path(args.status)
     workers = max(1, min(8, getattr(args,'workers',None) or int(os.environ.get('KINDRED_PREVIEW_WORKERS','4'))))
     commit_size = max(16, min(128, int(os.environ.get("KINDRED_PREVIEW_COMMIT_SIZE","64"))))
-    batch_size = max(commit_size*2, workers*32)
+    batch_size = workers * 2
     previous = {}
     try:
         previous = json.loads(state.read_text())
@@ -213,14 +277,14 @@ def run(args):
                   decode_seconds=previous.get('decode_seconds',0.0),
                   metadata_seconds=previous.get('metadata_seconds',0.0),
                   commit_seconds=previous.get('commit_seconds',0.0),
-                  workers=workers,commit_batch_size=commit_size,in_flight=0,stage='starting')
+                  workers=workers,commit_batch_size=commit_size,in_flight=0,stage='starting',
+                  independent_queue=True)
     status_lock = threading.Lock()
 
     def report():
         with status_lock:
             save_status(state, dict(status))
 
-    discovery_status = state.parent / DISCOVERY_STATUS
     report()
     stop = threading.Event()
     reporter = threading.Thread(target=heartbeat,args=(status,stop,report),daemon=True)
@@ -239,37 +303,23 @@ def run(args):
                 completed, failed = cur.fetchone()
             connection.commit()
             status.update(completed=completed,failed=failed,counts_authoritative=True)
+            turn = 0
             while True:
-                if not read_status(discovery_status).get('complete'):
-                    status.update(phase='waiting_for_discovery',waiting=True,stage='waiting_for_discovery')
-                    if args.once:break
-                    stop.wait(10);continue
-                with preview_queue_access(state.parent):
-                    discovery = read_status(discovery_status)
-                    if not discovery.get('complete'):
-                        continue
-                    with connection.cursor(cursor_factory=RealDictCursor) as cur:
-                        cur.execute('''SELECT n.photo_id::text, n.relative_path, p.media_type, p.original_filename, nas.provider_key
-                            FROM nas_source_files n JOIN photos p ON p.id=n.photo_id
-                            JOIN photo_copies nas ON nas.photo_id=p.id AND nas.provider='nas' AND nas.status='available'
-                            WHERE n.preview_ready_at IS NULL AND n.preview_error IS NULL
-                            ORDER BY n.created_at,n.photo_id LIMIT %s''',(batch_size,))
-                        rows=cur.fetchall()
-                    connection.commit()
-                    if rows:
-                        status.update(phase='previews',stage='rendering',waiting=False)
-                        report()
-                        prepare_batch(connection, pool, provider, workers, commit_size, rows, status, discovery_status)
-                if not rows:
-                    version = discovery['version']
-                    if status['stage'] != 'queue_empty' or status.get('checked_discovery_version') != version:
-                        status.update(phase='previews',waiting=True,stage='queue_empty',in_flight=0,
-                                      checked_discovery_version=version)
-                        report()
+                # Alternate toward the back of the queue periodically so older
+                # photos still advance during sustained arrivals.
+                rows = next_batch(connection, batch_size, newest=turn % 4 != 3)
+                if rows:
+                    turn += 1
+                    status.update(phase='previews', stage='rendering', waiting=False)
+                    report()
+                    prepare_batch(connection, pool, provider, workers, commit_size, rows, status)
+                elif status['stage'] != 'queue_empty':
+                    status.update(phase='previews', waiting=True, stage='queue_empty', in_flight=0)
+                    report()
                 if args.once:
                     break
                 if not rows:
-                    stop.wait(10)
+                    stop.wait(2)
         status['running']=False
     except Exception:
         status.update(running=False,stage='failed')

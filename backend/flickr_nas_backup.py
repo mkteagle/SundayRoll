@@ -29,9 +29,12 @@ VIDEO_FORMATS = {".mp4", ".mov", ".avi", ".wmv", ".mpeg", ".mpg", ".3gp", ".m2ts
 
 
 def pending(query, cursor, limit, new_since=None, registered_since=None, *,
-            source_folders=(), exclude_recent_since=None):
+            source_folders=(), exclude_recent_since=None, photo_ids=None):
     conditions = []
-    parameters = [cursor]
+    if photo_ids is None:
+        selection, parameters = "n.photo_id > %s", [cursor]
+    else:
+        selection, parameters = "n.photo_id = ANY(%s::uuid[])", [list(photo_ids)]
     if source_folders:
         conditions.append("split_part(n.provider_key, '/', 1) = 'library' "
                           "AND split_part(n.provider_key, '/', 2) = ANY(%s)")
@@ -48,7 +51,7 @@ def pending(query, cursor, limit, new_since=None, registered_since=None, *,
         SELECT n.photo_id::text, n.provider_key, n.byte_size, n.updated_at,
                p.media_kind, p.original_filename, p.title, p.description
         FROM photo_copies n JOIN photos p ON p.id=n.photo_id
-        WHERE n.provider='nas' AND n.status='available' AND n.photo_id > %s
+        WHERE n.provider='nas' AND n.status='available' AND {selection}
           AND n.provider_key IS NOT NULL AND n.byte_size > 0 AND p.legacy_photo_id IS NULL
           {scope}
           AND NOT EXISTS (
@@ -124,17 +127,63 @@ async def copy_to_flickr(main, storage, creds, row, attempts):
     return "linked" if saved else "link_needs_review"
 
 
-async def back_up(main, args, checkpoint, cursor, counters, report):
+class FlickrUnavailable(Exception):
+    pass
+
+
+def finish_job(query, job, retry_after):
+    if retry_after:
+        query("""UPDATE nas_photo_flickr_jobs SET due_at=to_timestamp(%s)
+            WHERE photo_id=%s AND version=%s""", (retry_after, job["photo_id"], job["version"]), fetch=False)
+    else:
+        query("DELETE FROM nas_photo_flickr_jobs WHERE photo_id=%s AND version=%s",
+              (job["photo_id"], job["version"]), fetch=False)
+
+
+async def back_up(main, args, checkpoint, cursor, counters, report, *, priority=False, session=None):
     connected = main.get_flickr_credentials()
     if not connected or not connected.get("verified"):
         raise RuntimeError("The household Flickr destination must be verified")
     owner = connected["user_id"]
     main._flickr_pacer.share = 0.10
-    if (await main.flickr_api({"method": "flickr.test.login"}, connected))["user"]["id"] != owner:
-        raise RuntimeError("The verified Flickr owner changed")
+    if session is None or session.get("owner") != owner or session.get("expires", 0) <= time.monotonic():
+        try:
+            login = await main.flickr_api({"method": "flickr.test.login"}, connected)
+        except Exception as error:
+            raise FlickrUnavailable(type(error).__name__) from error
+        if login["user"]["id"] != owner:
+            raise RuntimeError("The verified Flickr owner changed")
+        if session is not None:
+            session.update(owner=owner, expires=time.monotonic() + 300)
     storage = LocalStorageProvider(os.environ["PHOTO_STORAGE_ROOT"], os.environ["PHOTO_LIBRARY_ROOT"])
-    rows = pending(main.db_query, cursor, args.batch_size, args.new_since, args.registered_since,
-                   source_folders=args.source_folder, exclude_recent_since=args.exclude_recent_since)
+    jobs, retries = {}, {}
+    limit = min(4, args.batch_size) if session is not None else args.batch_size
+    unscoped = not (args.source_folder or args.new_since or args.exclude_recent_since)
+    if priority:
+        if unscoped:
+            for job in main.db_query("""SELECT photo_id::text, version::text FROM nas_photo_flickr_jobs
+                WHERE due_at <= now() ORDER BY due_at, photo_id LIMIT %s""", (limit,)):
+                jobs[job["photo_id"]] = job
+            retries = dict(checkpoint.execute("""SELECT photo_id, source_stamp FROM checked
+                WHERE owner=? AND outcome='retry' AND retry_after <= ? ORDER BY retry_after LIMIT ?""",
+                (owner, int(time.time()), limit)))
+        if not jobs and not retries:
+            return None
+    rows = pending(main.db_query, cursor, limit * 2 if priority else limit, args.new_since, args.registered_since,
+                   source_folders=args.source_folder, exclude_recent_since=args.exclude_recent_since,
+                   photo_ids=jobs.keys() | retries.keys() if priority else None)
+    if priority:
+        eligible = {row["photo_id"] for row in rows}
+        for photo_id in (jobs.keys() | retries.keys()) - eligible:
+            if photo_id in jobs:
+                finish_job(main.db_query, jobs[photo_id], None)
+            if photo_id in retries:
+                with checkpoint:
+                    checkpoint.execute("""UPDATE checked SET outcome='resolved'
+                        WHERE owner=? AND photo_id=? AND source_stamp=? AND outcome='retry'""",
+                        (owner, photo_id, retries[photo_id]))
+        by_id = {row["photo_id"]: row for row in rows}
+        rows = [by_id[key] for key in dict.fromkeys([*jobs, *retries]) if key in by_id]
     for row in rows:
         photo_id, stamp = row["photo_id"], row["updated_at"].isoformat()
         previous = checkpoint.execute("""
@@ -143,9 +192,12 @@ async def back_up(main, args, checkpoint, cursor, counters, report):
         """, (owner, photo_id, stamp)).fetchone()
         cursor = photo_id
         if previous and (previous[0] != "retry" or previous[2] > time.time()):
+            if photo_id in jobs:
+                finish_job(main.db_query, jobs[photo_id], previous[2] if previous[0] == "retry" else None)
             continue
         attempts = (previous[1] if previous else 0) + 1
-        retry_after = int(time.time()) + min(86400, 300 * 2**min(attempts - 1, 9))
+        retry_delay = min(86400, 300 * 2**min(attempts - 1, 9))
+        retry_after = int(time.time()) + retry_delay
         receipt = (owner, photo_id, stamp)
         if not supported(row):
             outcome = "unsupported"
@@ -161,13 +213,17 @@ async def back_up(main, args, checkpoint, cursor, counters, report):
             except Exception as error:
                 print(f"Flickr backup will retry after {type(error).__name__}", flush=True)
                 outcome = "retry"
-            await asyncio.sleep(args.item_delay)
+            retry_after = int(time.time()) + retry_delay
         counters[outcome] += 1
         if args.apply:
             with checkpoint:
                 checkpoint.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?,?,?,?)",
                                    (*receipt, outcome, attempts, retry_after))
+            if photo_id in jobs:
+                finish_job(main.db_query, jobs[photo_id], retry_after if outcome == "retry" else None)
             report("backing_up")
+            if outcome != "unsupported":
+                await asyncio.sleep(args.item_delay)
     return cursor if rows else None
 
 
@@ -184,9 +240,15 @@ async def run(args):
                     attempts INTEGER, retry_after INTEGER, PRIMARY KEY (owner, photo_id)
                 )
             """)
+            checkpoint.execute("""CREATE INDEX IF NOT EXISTS checked_due
+                ON checked (owner, retry_after) WHERE outcome='retry'""")
+            checkpoint.execute("CREATE TABLE IF NOT EXISTS archive_cursor (id INTEGER PRIMARY KEY, photo_id TEXT)")
             os.chmod(args.checkpoint, 0o600)
             counts = Counter()
-            cursor = ZERO_UUID
+            saved = checkpoint.execute('SELECT photo_id FROM archive_cursor WHERE id=1').fetchone() if args.watch else None
+            cursor = saved[0] if saved else ZERO_UUID
+            session = {} if args.watch else None
+            resume_archive = 0
 
             def report(phase, waiting=False):
                 save_status(args.status, dict(
@@ -198,14 +260,34 @@ async def run(args):
 
             while True:
                 report("backing_up")
-                cursor = await back_up(main, args, checkpoint, cursor, counts, report)
-                if cursor is None:
-                    report("caught_up")
+                try:
+                    if args.watch and args.apply:
+                        queued = await back_up(main, args, checkpoint, ZERO_UUID, counts, report,
+                                               priority=True, session=session)
+                    else:
+                        queued = None
+                    if time.monotonic() >= resume_archive:
+                        cursor = await back_up(main, args, checkpoint, cursor, counts, report, session=session)
+                        if args.watch:
+                            with checkpoint:
+                                checkpoint.execute('INSERT OR REPLACE INTO archive_cursor VALUES (1,?)',
+                                                   (cursor or ZERO_UUID,))
+                        if cursor is None:
+                            if not args.watch:
+                                report("caught_up")
+                                print(dict(counts), flush=True)
+                                return
+                            cursor = ZERO_UUID
+                            resume_archive = time.monotonic() + 300
+                    elif not queued:
+                        report("caught_up")
+                        await asyncio.sleep(5)
+                except FlickrUnavailable as error:
                     if not args.watch:
-                        print(dict(counts), flush=True)
-                        return
-                    cursor = ZERO_UUID
-                    await asyncio.sleep(300)
+                        raise
+                    print(f"Flickr connection will retry after {error}", flush=True)
+                    report("retrying", waiting=True)
+                    await asyncio.sleep(30)
 
 
 def parse_cutoff(value):

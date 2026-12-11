@@ -30,6 +30,9 @@ test("uses the fresh backup worker and never counts the legacy matcher as upload
   assert.equal(stageWorkers([worker("flickr_match")]).outcome, undefined);
 });
 
-test("displays library-wide waits on the library branch", () => {
-  assert.deepEqual(Object.keys(workflowEdges).filter((key) => workflowEdges[key as keyof typeof workflowEdges].gate), ["discovery", "preview"]);
+test("shows individual photo events on both branches", () => {
+  assert.deepEqual(workflowEdges, {
+    discovery: "Photo registered", preview: "Preview ready",
+    nas: "Photo registered", flickr: "Flickr responds",
+  });
 });

@@ -10,10 +10,11 @@ R2_STATUS_FILE = 'worker-status/r2-thumbnail-status.json'
 def previews_finished(status):
     discovery = status.get("discovery") or {}
     previews = status.get("previews") or {}
-    return bool(discovery.get("complete") and previews.get("counts_authoritative")
+    observed = (previews.get("counts_authoritative")
                 and previews.get("stale") is False and previews.get("stage") == "queue_empty"
-                and previews.get("in_flight") == 0
-                and previews.get("checked_discovery_version") == discovery.get("version"))
+                and previews.get("in_flight") == 0)
+    return bool(observed and (previews.get("independent_queue") or (discovery.get("complete")
+                and previews.get("checked_discovery_version") == discovery.get("version"))))
 
 
 def progress(root='/app/data'):
@@ -43,7 +44,7 @@ def progress(root='/app/data'):
                        'failed', 'waiting', 'batches', 'batch_completed', 'updated_at', 'elapsed_seconds', 'thumbnail_total',
                        'stage', 'workers', 'in_flight', 'rate_per_minute', 'commit_batch_size', 'counts_authoritative', 'decode_seconds', 'metadata_seconds', 'commit_seconds',
                        'remote_total', 'matched', 'unmatched', 'skipped',
-                       'checked_discovery_version')
+                       'checked_discovery_version', 'independent_queue')
             clean = {field: value[field] for field in allowed if field in value}
             if key == 'discovery':
                 clean['version'] = stat.st_mtime_ns

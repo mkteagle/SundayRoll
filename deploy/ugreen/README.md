@@ -167,6 +167,20 @@ This favors interactive browsing over import throughput; sustained pressure
 from other NAS services can keep processing waiting. Worker logs report waiting
 and resuming. Hosts without PSI retain the existing processing behavior.
 
+### Per-photo indexing
+
+Apply the database migrations before replacing the discovery, preview, R2, and
+Flickr workers. Discovery commits small groups of files throughout a scan.
+Each registration makes the file available to the preview worker and queues
+its Flickr backup. Saving a preview schedules the R2 upload for that photo.
+The publisher reconciles older and managed thumbnails in the background.
+
+Keep the preview directory and both SQLite checkpoints across upgrades. The
+new queues start with newly registered or changed files and newly saved
+previews. The R2 publisher uses its catalog connection for the ready queue.
+If that connection uses a role other than `kindred_r2_catalog_writer`, grant
+it `SELECT, UPDATE (due_at, attempts), DELETE` on `nas_photo_r2_jobs`.
+
 ## Alternate names in search
 
 Search recognizes common nicknames and can also use aliases confirmed by the

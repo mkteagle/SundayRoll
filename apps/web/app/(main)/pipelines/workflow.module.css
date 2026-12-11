@@ -62,11 +62,7 @@
   border-right: 1px solid currentColor;
   transform: rotate(45deg);
 }
-.arrow[data-gate="true"], .arrow[data-gate="true"] span { color: var(--amber, var(--accent)); font-weight: 650; }
-.arrow[data-gate="true"] i { height: 2px; }
 
-.legend { display: flex; align-items: center; gap: 7px; margin: 13px 0 0; color: var(--ink-3); font-size: 12px; }
-.legend::before { content: ""; width: 15px; height: 2px; flex-shrink: 0; background: var(--amber, var(--accent)); }
 .detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .detailTitle { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .detailTitle h3 { font-size: 14px; font-weight: 650; }

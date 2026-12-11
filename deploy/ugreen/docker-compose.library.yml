@@ -82,8 +82,6 @@ services:
       - python
       - -u
       - /app/publish_r2_thumbnails.py
-      - --wait-for-previews
-      - /app/data
       - --checkpoint
       - /app/publisher/thumbnails.sqlite
       - --watch

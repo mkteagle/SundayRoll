@@ -14,12 +14,10 @@ const stageIcons: Record<Stage, string> = {
   outcome: "M4 6h10 M4 12h6 M4 18h8 M14 12l2 2 4-5",
 };
 
-type Edge = { label: string; gate: boolean };
-
-function Arrow({ edge, from = false }: { edge: Edge; from?: boolean }) {
+function Arrow({ edge, from = false }: { edge: string; from?: boolean }) {
   return (
-    <div className={styles.arrow} data-gate={edge.gate} data-from={from}>
-      <span>{edge.label}</span><i aria-hidden="true" />
+    <div className={styles.arrow} data-from={from}>
+      <span>{edge}</span><i aria-hidden="true" />
     </div>
   );
 }
@@ -103,7 +101,7 @@ export function IndexerWorkflow({ pipelines, load }: { pipelines: readonly Pipel
       <header className={styles.header}>
         <div>
           <h2>Photo workflow</h2>
-          <p>Live worker status and where each step can wait.</p>
+          <p>Each photo moves through the library and Flickr independently.</p>
         </div>
       </header>
       <div className={styles.chart} ref={chartRef}>
@@ -128,7 +126,6 @@ export function IndexerWorkflow({ pipelines, load }: { pipelines: readonly Pipel
           </div>
         </div>
       </div>
-      <p className={styles.legend}>Amber arrows mark waits for the whole library.</p>
       <div className={styles.detail} id="indexer-stage-detail">
         <div aria-live="polite">
           <div className={styles.detailTitle}><h3>{detail.title}</h3><span>{detail.label}</span></div>

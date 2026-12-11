@@ -3,7 +3,7 @@ import argparse
 import ast
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from collections import deque
-from contextlib import closing, nullcontext
+from contextlib import closing
 import json
 from pathlib import Path
 import tempfile
@@ -15,7 +15,7 @@ import unittest
 class ParallelPreviewTests(unittest.TestCase):
     def test_parallel_results_keep_database_baseline_and_commit_before_counting(self):
         tree=ast.parse((Path(__file__).parents[1]/'prepare_nas_previews.py').read_text())
-        funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('run','heartbeat','prepare_batch')]
+        funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('run','heartbeat','prepare_batch','next_batch')]
         class Cursor:
             def __enter__(self):return self
             def __exit__(self,*a):pass
@@ -32,18 +32,16 @@ class ParallelPreviewTests(unittest.TestCase):
             with lock:active+=1;maximum=max(maximum,active)
             time.sleep(.03)
             with lock:active-=1
-            return row['photo_id'],object(),('decoder failed' if row['photo_id']=='0' else None),.03,0
+            return row,object(),None,('decoder failed' if row['photo_id']=='0' else None),.03,0
         def commit(connection,ready,failed):
-            committed.extend([id for id,_ in ready]+[id for id,_ in failed]);return .01
+            committed.extend(row['photo_id'] for row, *_ in ready + failed);return .01,len(ready),len(failed)
         ns={'os':SimpleNamespace(nice=lambda n:None,environ={'PHOTO_STORAGE_ROOT':'fixture'}),
             'LocalStorageProvider':lambda p:object(),'Path':Path,'json':json,'threading':threading,
             'time':time,'deque':deque,'closing':closing,'ThreadPoolExecutor':ThreadPoolExecutor,
             'FIRST_COMPLETED':FIRST_COMPLETED,'wait':wait,
             'psycopg2':SimpleNamespace(connect=lambda url:Connection()),'RealDictCursor':object,
             'save_status':lambda state,status:writes.append(dict(status)),
-            'DISCOVERY_STATUS':'discovery.json','preview_queue_access':lambda _:nullcontext(),
-            'read_status':lambda _:dict(complete=True, version=1),
-            'render_item':render,'commit_results':commit}
+            'render_item':render,'commit_rendered':commit}
         ns['os'].environ['DATABASE_URL']='fixture'
         exec(compile(ast.Module(body=funcs,type_ignores=[]),'<preview>','exec'),ns)
         with tempfile.TemporaryDirectory() as d:

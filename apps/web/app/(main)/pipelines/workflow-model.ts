@@ -17,17 +17,17 @@ export const stageDetails: Record<Stage, StageDetail> = {
     nas: {
       title: "Discovery walks the folders",
       label: "Disk and folders",
-      description: "Discovery registers originals in batches. Previews wait until the full scan reports completion.",
+      description: "Each registered photo or video can start preview and Flickr work while discovery continues.",
     },
     preview: {
-      title: "Previews wait for the full NAS scan",
-      label: "Whole-library wait",
-      description: "Once the scan finishes, the worker reads originals, extracts metadata, and decodes photos or video frames. Large files and NAS load can slow this step.",
+      title: "Each photo gets its own preview",
+      label: "Per photo",
+      description: "The worker reads each original, saves its preview and capture metadata, and queues its thumbnail for R2.",
     },
     r2: {
-      title: "R2 waits for the preview queue to empty",
-      label: "Whole-library wait",
-      description: "The publisher can pause again when discovery or preview work returns. It walks the thumbnail directory to find files to send.",
+      title: "R2 receives previews as they are ready",
+      label: "Per photo",
+      description: "Each preview can publish as soon as it is ready. Failed uploads retry separately.",
     },
     flickr: {
       title: "The Flickr worker sends one file at a time",
@@ -37,7 +37,7 @@ export const stageDetails: Record<Stage, StageDetail> = {
     outcome: {
       title: "Flickr counts cover the worker's run",
       label: "No backup total",
-      description: "The worker reports linked files and retry outcomes. Eligible retries are revisited on a later pass. This worker does not report a total for the full backup.",
+      description: "The worker reports linked files and retry outcomes. Failed photos retry when their next attempt is due. This worker does not report a total for the full backup.",
     },
 };
 
@@ -58,7 +58,7 @@ export function stageSummary(stage: Stage, worker: Pipeline | undefined, load: L
   if (worker.stale) return "Last report is out of date";
   if (stage === "nas") return `${fmt.format(worker.done)} registered`;
   if (stage === "preview") return `${fmt.format(worker.done)} previews ready`;
-  if (stage === "r2") return worker.complete ? "Caught up" : `${fmt.format(worker.done)} uploaded`;
+  if (stage === "r2") return (worker.complete || worker.phase === "caught_up") ? "Caught up" : `${fmt.format(worker.done)} uploaded`;
   if (stage === "outcome") return `${fmt.format(worker.done)} linked this run`;
   if (worker.running && worker.rate_per_minute && worker.rate_per_minute > 0) {
     return `About ${worker.rate_per_minute.toLocaleString("en-US", { maximumSignificantDigits: 2 })} links/min recently`;
@@ -71,8 +71,8 @@ export function stageSummary(stage: Stage, worker: Pipeline | undefined, load: L
 }
 
 export const workflowEdges = {
-  discovery: { label: "Whole scan finishes", gate: true },
-  preview: { label: "Preview queue empties", gate: true },
-  nas: { label: "Photo registered", gate: false },
-  flickr: { label: "Flickr responds", gate: false },
+  discovery: "Photo registered",
+  preview: "Preview ready",
+  nas: "Photo registered",
+  flickr: "Flickr responds",
 };

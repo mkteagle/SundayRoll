@@ -101,7 +101,8 @@ def build(rows: dict, disk: dict | None = None, workers: dict | None = None) -> 
         ('discovery', 'discovery', 'NAS file discovery', registered,
          nas_total, 'Photo and video file locations registered in place'),
         ('previews', 'previews', 'NAS previews', previews_ready,
-         nas_total, 'Cached previews and capture-date metadata'),
+         registered if (workers.get('previews') or {}).get('independent_queue') else nas_total,
+         'Cached previews and capture-date metadata'),
         ('r2', 'r2', 'R2 thumbnail uploads', 0, None,
          'Thumbnails available to upload as the NAS makes previews'),
         ('flickr_match', 'flickr_match', 'Flickr original matching', 0, None,
@@ -136,7 +137,13 @@ def build(rows: dict, disk: dict | None = None, workers: dict | None = None) -> 
             complete = previews_done and total is not None and done + failed >= total
             if failed:
                 detail = f'{done:,} previews ready · {failed:,} failed'
-            if worker.get('stage') == 'queue_empty' and not stale and not complete:
+            if worker.get('independent_queue') and worker.get('stage') == 'queue_empty' and not stale:
+                if complete:
+                    phase = 'caught_up'
+                    detail = 'Caught up with registered photos' + (f' · {failed:,} failed' if failed else '')
+                else:
+                    phase = 'checking_completion'
+            elif worker.get('stage') == 'queue_empty' and not stale and not complete:
                 if total is not None and done + failed < total:
                     phase = 'reconciliation_needed'
                     detail = f'{total - done - failed:,} files still have no preview result'
@@ -155,14 +162,18 @@ def build(rows: dict, disk: dict | None = None, workers: dict | None = None) -> 
                     available = preview_estimate
             total = max(done, available) if available is not None else None
             if phase == 'caught_up':
-                complete = not stale and previews_done and inventory is not None and done >= inventory
-                if not previews_done:
+                complete = (not stale and inventory is not None and done >= inventory
+                            and (worker.get('independent_queue') or previews_done))
+                if worker.get('independent_queue'):
+                    detail = 'Caught up with thumbnails available for upload'
+                elif not previews_done:
                     phase = 'waiting_for_previews'
                     detail = 'Waiting for more NAS thumbnails to become available'
                 else:
                     detail = 'All thumbnails found in the last upload scan are in R2'
             elif phase == 'retrying':
-                detail = f'{failed:,} thumbnails could not upload in the last pass'
+                detail = ('Waiting to retry thumbnail uploads' if worker.get('independent_queue')
+                          else f'{failed:,} thumbnails could not upload in the last pass')
             elif phase == 'stopped':
                 detail = 'Publisher stopped and will resume from its checkpoint'
             elif inventory is None and phase not in ('waiting_for_discovery', 'waiting_for_previews'):

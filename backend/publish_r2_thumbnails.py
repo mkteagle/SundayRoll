@@ -16,10 +16,11 @@ from threading import Event, Thread
 import time
 
 from PIL import Image, ImageOps
+from psycopg2 import Error as DatabaseError
 
 from preview_delivery import THUMBNAIL_ROOT
 from r2_thumbnails import THUMBNAIL_PREFIX, key_for, storage
-from worker_priority import DATA_DIR, IndexingPriority
+from r2_catalog import connect as connect_catalog
 
 THUMBNAIL_EDGE = 320
 THUMBNAIL_MAX_BYTES = 32 * 1024
@@ -136,13 +137,9 @@ def write_status(path, status):
     temporary.replace(path)
 
 
-def report_status(path, status, stopped, priority):
+def report_status(path, status, stopped):
     while not stopped.wait(5):
-        phase = priority.blocking_phase()
-        snapshot = dict(status)
-        if phase:
-            snapshot.update(phase=phase, running=False, waiting=True)
-        write_status(path, snapshot)
+        write_status(path, dict(status))
 
 
 def run(args):
@@ -153,12 +150,11 @@ def run(args):
             checkpoint.execute("CREATE TABLE IF NOT EXISTS published (key TEXT PRIMARY KEY, version TEXT NOT NULL)")
             confirmed = checkpoint.execute("SELECT count(*) FROM published").fetchone()[0]
             status = dict(completed=confirmed, failed=0, running=True, waiting=False,
-                          phase="starting", workers=args.workers)
+                          phase="starting", workers=args.workers, independent_queue=args.watch)
             stopped = Event()
-            priority = IndexingPriority(args.wait_for_previews or DATA_DIR, required=bool(args.wait_for_previews))
 
             def can_work():
-                return priority.wait(stopped)
+                return not stopped.is_set()
 
             reporter = None
             counter = None
@@ -173,13 +169,12 @@ def run(args):
                         pass
                 args.status.parent.mkdir(parents=True, exist_ok=True)
                 write_status(args.status, status)
-                reporter = Thread(target=report_status, args=(args.status, status, stopped, priority), daemon=True)
+                reporter = Thread(target=report_status, args=(args.status, status, stopped), daemon=True)
                 reporter.start()
                 if args.watch:
                     counter = Thread(target=report_inventory, args=(args, status, stopped, can_work), daemon=True)
                     counter.start()
             try:
-                can_work()
                 if args.status and not args.watch:
                     status["thumbnail_total"] = thumbnail_total(args.root, args.checkpoint, can_work)
                 config = storage(upload_workers=args.workers)
@@ -192,16 +187,12 @@ def run(args):
                     initialize_feed(checkpoint)
                     catalog_sync = Thread(target=sync_catalog, args=(args.checkpoint, bucket, stopped, can_work), daemon=True)
                     catalog_sync.start()
-                while True:
-                    can_work()
+                if args.watch:
+                    watch(args, client, bucket, checkpoint, pool, status, stopped)
+                else:
                     priorities = args.priority_list.read_text().splitlines() if args.priority_list else ()
                     status.update(waiting=False, running=True, phase="publishing", failed=0)
-                    failed = publish_pass(args, client, bucket, checkpoint, pool, priorities, status, can_work)
-                    phase = "retrying" if failed else "stopped" if args.limit else "caught_up"
-                    status.update(waiting=True, running=False, phase=phase)
-                    if not args.watch:
-                        return int(bool(failed))
-                    time.sleep(45 if failed else 120)
+                    return int(bool(publish_pass(args, client, bucket, checkpoint, pool, priorities, status, can_work)))
             except BaseException:
                 status.update(phase="stopped")
                 raise
@@ -217,9 +208,162 @@ def run(args):
                     write_status(args.status, status)
 
 
-def publish_pass(args, client, bucket, checkpoint, pool, priorities, status, can_work):
+def choose_preview(root, photo_id):
+    poster = root / f"{photo_id}-poster.jpg"
+    return poster if poster.is_file() else root / f"{photo_id}.jpg"
+
+
+def save_receipt(checkpoint, key, version):
+    inserted = checkpoint.execute("INSERT OR IGNORE INTO published VALUES (?, ?)", (key, version)).rowcount
+    if not inserted:
+        checkpoint.execute("UPDATE published SET version=? WHERE key=?", (version, key))
+    return inserted
+
+
+def publish_ready(args, client, bucket, checkpoint, pool, connection, status):
+    """Upload one bounded group and acknowledge only the job versions we read."""
+    with connection, connection.cursor() as cursor:
+        cursor.execute("""SELECT photo_id::text, version::text, attempts, due_at <= now() FROM nas_photo_r2_jobs
+            ORDER BY due_at, photo_id LIMIT %s""", (args.workers,))
+        jobs = cursor.fetchall()
+    if not jobs:
+        if status["phase"] == "retrying":
+            status["phase"] = "reconciling"
+        return False
+    jobs = [job[:3] for job in jobs if job[3]]
+    if not jobs:
+        status.update(waiting=True, running=False, phase="retrying")
+        return False
+    status.update(waiting=False, running=True, phase="publishing")
+    active = []
+    for photo_id, version, attempts in jobs:
+        path = choose_preview(args.root, photo_id)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            info = None
+        item = pending_item(path, checkpoint, info) if info and S_ISREG(info.st_mode) else None
+        active.append((photo_id, version, attempts, item is None and info is not None and S_ISREG(info.st_mode),
+                       pool.submit(publish_one, client, bucket, item) if item else None))
+    outcomes = []
+    new_keys = 0
+    for photo_id, version, attempts, confirmed, future in active:
+        if future is not None:
+            try:
+                key, file_version, *_ = future.result()
+            except Exception as error:
+                print(f"Thumbnail publication will retry ({type(error).__name__})", flush=True)
+            else:
+                new_keys += save_receipt(checkpoint, key, file_version)
+                confirmed = True
+        outcomes.append((photo_id, version, attempts, confirmed))
+    checkpoint.commit()
+    with connection, connection.cursor() as cursor:
+        for photo_id, version, attempts, confirmed in outcomes:
+            if confirmed:
+                cursor.execute("DELETE FROM nas_photo_r2_jobs WHERE photo_id=%s AND version=%s", (photo_id, version))
+            else:
+                cursor.execute("""UPDATE nas_photo_r2_jobs SET attempts=attempts+1,
+                    due_at=now()+make_interval(secs => %s) WHERE photo_id=%s AND version=%s""",
+                    (min(900, 10 * 2**min(attempts, 7)), photo_id, version))
+    status["completed"] += new_keys
+    status["failed"] = sum(not confirmed for *_, confirmed in outcomes)
+    return True
+
+
+def reconciliation_items(args, checkpoint):
+    """Yield a value per directory entry so the ready queue is polled during a scan."""
+    if args.priority_list:
+        for photo_id in dict.fromkeys(args.priority_list.read_text().splitlines()):
+            if key_for(photo_id):
+                yield pending_item(choose_preview(args.root, photo_id), checkpoint)
+    with os.scandir(args.root) as entries:
+        for entry in entries:
+            yield pending_item(Path(entry.path), checkpoint)
+
+
+def watch(args, client, bucket, checkpoint, pool, status, stopped):
+    scan = None
+    next_scan = next_connection = 0
+    connection = None
+    try:
+        while not stopped.is_set():
+            now = time.monotonic()
+            used = False
+            if os.environ.get("KINDRED_R2_CATALOG_DATABASE_URL") and now >= next_connection:
+                try:
+                    if connection is None:
+                        connection = connect_catalog()
+                    used = publish_ready(args, client, bucket, checkpoint, pool, connection, status)
+                except DatabaseError as error:
+                    print(f"Thumbnail queue will reconnect ({type(error).__name__})", flush=True)
+                    next_connection = time.monotonic() + 10
+                    if connection:
+                        connection.close()
+                    connection = None
+            if scan is None and now >= next_scan:
+                scan = reconciliation_items(args, checkpoint)
+            if scan is not None and (connection is not None or not os.environ.get("KINDRED_R2_CATALOG_DATABASE_URL")):
+                items = []
+                exhausted = False
+                for _ in range(512):
+                    try:
+                        item = next(scan)
+                    except StopIteration:
+                        exhausted = True
+                        break
+                    if item:
+                        items.append(item)
+                        if len(items) >= args.workers:
+                            break
+                if items and connection is not None:
+                    ids = [item[1][len(THUMBNAIL_PREFIX):-4] for item in items]
+                    # A queued photo belongs to the durable queue, including
+                    # during backoff. Reconciliation handles older/managed files.
+                    try:
+                        with connection, connection.cursor() as cursor:
+                            cursor.execute("""SELECT photo_id::text FROM nas_photo_r2_jobs
+                                WHERE photo_id=ANY(%s::uuid[])""", ([identity for identity in ids if len(identity) == 36],))
+                            queued = {row[0] for row in cursor}
+                    except DatabaseError:
+                        connection.close()
+                        connection = None
+                        next_connection = time.monotonic() + 10
+                        items = []
+                        # Reopen reconciliation so this chunk is considered again.
+                        scan.close()
+                        scan = reconciliation_items(args, checkpoint)
+                    else:
+                        items = [item for identity, item in zip(ids, items) if identity not in queued]
+                if items:
+                    status.update(waiting=False, running=True, phase="publishing")
+                    publish_pass(args, client, bucket, checkpoint, pool, (), status,
+                                 lambda: not stopped.is_set(), items=iter(items))
+                    used = True
+                if exhausted:
+                    scan.close()
+                    scan = None
+                    next_scan = time.monotonic() + INVENTORY_INTERVAL
+            if not used:
+                if connection is None and os.environ.get("KINDRED_R2_CATALOG_DATABASE_URL"):
+                    phase = "retrying"
+                elif status["phase"] == "retrying":
+                    phase = "retrying"
+                else:
+                    phase = "caught_up" if scan is None else "reconciling"
+                status.update(waiting=True, running=False, phase=phase)
+                stopped.wait(2 if scan is None or phase == "retrying" else 0.12)
+    finally:
+        if scan is not None:
+            scan.close()
+        if connection:
+            connection.close()
+
+
+def publish_pass(args, client, bucket, checkpoint, pool, priorities, status, can_work, *, items=None):
     uploaded = failed = 0
-    items = pending_files(args.root, checkpoint, priorities, can_work)
+    if items is None:
+        items = pending_files(args.root, checkpoint, priorities, can_work)
     if args.limit:
         items = islice(items, args.limit)
     last_report = time.monotonic()
@@ -242,10 +386,7 @@ def publish_pass(args, client, bucket, checkpoint, pool, priorities, status, can
                 if failed <= 5:
                     print(f"Thumbnail publication failed ({type(exc).__name__})", flush=True)
                 continue
-            inserted = checkpoint.execute("INSERT OR IGNORE INTO published VALUES (?, ?)", (key, version))
-            new_keys += inserted.rowcount
-            if not inserted.rowcount:
-                checkpoint.execute("UPDATE published SET version=? WHERE key=?", (version, key))
+            new_keys += save_receipt(checkpoint, key, version)
             uploaded += 1
             uncommitted += 1
             prepared_seconds += prepare_time
@@ -280,5 +421,5 @@ if __name__ == "__main__":
     parser.add_argument("--priority-list", type=Path, help="Catalog IDs to publish before the full preview scan")
     parser.add_argument("--watch", action="store_true", help="Keep publishing previews as they become available")
     parser.add_argument("--wait-for-previews", type=Path, metavar="STATUS_DIR",
-                        help="Require discovery and NAS previews to be caught up while publishing")
+                        help=argparse.SUPPRESS)
     raise SystemExit(run(parser.parse_args()))

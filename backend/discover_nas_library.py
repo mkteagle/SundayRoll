@@ -17,7 +17,7 @@ import throttle
 from psycopg2.extras import execute_values
 from capture_date import parse_filename_datetime
 from nas_browser import IMAGES, VIDEOS
-from worker_priority import preview_queue_access, read_status
+from worker_priority import read_status
 
 RAW = {'.dng', '.cr2', '.cr3', '.nef', '.arw', '.raf', '.orf', '.rw2'}
 MORE_VIDEO = {'.mts', '.m2v', '.m4p', '.ogg', '.ogv'}
@@ -57,7 +57,8 @@ def register_batch(connection, rows, source_key='family-photos'):
         cur.execute('SELECT relative_path, byte_size, mtime_ns FROM nas_source_files WHERE source_key=%s AND relative_path=ANY(%s)',
                     (source_key, [row.relative_path for row in rows]))
         known = {path: (size, modified) for path, size, modified in cur.fetchall()}
-        changed = [row for row in rows if known.get(row.relative_path) != (row.size, row.mtime_ns)]
+        changed = sorted((row for row in rows if known.get(row.relative_path) != (row.size, row.mtime_ns)),
+                         key=lambda row: str(row.photo_id))
         if not changed:
             connection.commit()
             return 0
@@ -117,6 +118,37 @@ def discover_new_files(root, checkpoint, connection, state, batch_size):
         prefix = f'{relative}/' if relative else ''
         try:
             candidates = []
+            candidate_count = folder_errors = 0
+            last_flush = time.monotonic()
+
+            def flush_candidates(paths):
+                nonlocal added, folder_errors, last_flush
+                if not paths:
+                    return
+                with connection.cursor() as cursor:
+                    cursor.execute('''SELECT relative_path FROM nas_source_files
+                        WHERE source_key=%s AND relative_path=ANY(%s)''', (checkpoint['source_key'], paths))
+                    known = {path for path, in cursor}
+                batch = []
+                for path in paths:
+                    if path in known:
+                        continue
+                    try:
+                        row = source_file(root, root / path, checkpoint['source_key'])
+                    except OSError:
+                        folder_errors += 1
+                        continue
+                    if row is not None:
+                        batch.append(row)
+                    elif (root / path).is_file() and not (root / path).is_symlink() and time.time_ns() - mtime < 600_000_000_000:
+                        # An uploader can create an empty destination before
+                        # it writes the file, without changing directory mtime again.
+                        folder_errors += 1
+                added += register_batch(connection, batch, checkpoint['source_key'])
+                connection.commit()
+                paths.clear()
+                last_flush = time.monotonic()
+
             with os.scandir(directory) as entries:
                 for entry in entries:
                     if entry.name.startswith('.') or entry.name in ('@eaDir', '@Recycle'):
@@ -127,35 +159,14 @@ def discover_new_files(root, checkpoint, connection, state, batch_size):
                             queued.add(child)
                             directories.append(child)
                     elif Path(entry.name).suffix.lower() in IMAGES | VIDEOS | RAW | MORE_VIDEO:
+                        candidate_count += 1
                         candidates.append(prefix + entry.name)
-            folder_errors = 0
-            with preview_queue_access(state.parent, discovery=True):
-                for offset in range(0, len(candidates), batch_size):
-                    paths = candidates[offset:offset + batch_size]
-                    with connection.cursor() as cursor:
-                        cursor.execute('''SELECT relative_path FROM nas_source_files
-                            WHERE source_key=%s AND relative_path=ANY(%s)''', (checkpoint['source_key'], paths))
-                        known = {path for path, in cursor}
-                    batch = []
-                    for path in paths:
-                        if path in known:
-                            continue
-                        try:
-                            row = source_file(root, root / path, checkpoint['source_key'])
-                        except OSError:
-                            folder_errors += 1
-                            continue
-                        if row is not None:
-                            batch.append(row)
-                        elif (root / path).is_file() and not (root / path).is_symlink() and time.time_ns() - mtime < 600_000_000_000:
-                            # An uploader can create an empty destination before
-                            # it writes the file, without changing directory mtime again.
-                            folder_errors += 1
-                    added += register_batch(connection, batch, checkpoint['source_key'])
-                    connection.commit()
+                        if len(candidates) >= batch_size or time.monotonic() - last_flush >= 2:
+                            flush_candidates(candidates)
+            flush_candidates(candidates)
             errors += folder_errors
             if not folder_errors:
-                completed[relative] = [mtime, len(candidates)]
+                completed[relative] = [mtime, candidate_count]
             scanned += 1
         except OSError:
             errors += 1
@@ -203,13 +214,13 @@ def run(args):
             checkpoint = saved
     except (OSError,ValueError):
         pass
-    started=time.monotonic();last=started;last_checkpoint=started;batch=[];pending_dirs={};seen=0
+    started=time.monotonic();last=started;last_checkpoint=started;last_flush=started;batch=[];pending_dirs={};seen=0
     status=dict(running=True,phase='resuming_discovery',found=0,registered=0,unchanged=0,folders=0,errors=0,complete=False)
     with state.with_suffix('.lock').open('a+') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if args.limit or getattr(args, 'rescan', False) or not checkpoint.get('complete'):
             save_status(state, status)
-        with preview_queue_access(state.parent, discovery=True), closing(psycopg2.connect(os.environ['DATABASE_URL'])) as connection:
+        with closing(psycopg2.connect(os.environ['DATABASE_URL'])) as connection:
             with connection.cursor() as cursor:
                 # One grouped read recovers already cataloged folders from older
                 # workers too. Complete folders need no per-file stat/read/UPSERT.
@@ -225,7 +236,8 @@ def run(args):
             status['phase']='discovering';save_status(state,status)
 
             def flush():
-                nonlocal batch,pending_dirs,last_checkpoint
+                nonlocal batch,pending_dirs,last_checkpoint,last_flush
+                last_flush=time.monotonic()
                 if batch:
                     added=register_batch(connection,batch,args.source_key)
                     status['registered']+=added;status['found']=status['registered'];batch=[]
@@ -258,10 +270,10 @@ def run(args):
                         except OSError:status['errors']+=1;continue
                         if row is None:continue
                         seen+=1;batch.append(row)
-                        if len(batch)>=args.batch_size:flush()
+                        if len(batch)>=args.batch_size or time.monotonic()-last_flush>=2:flush()
                         if args.limit and seen>=args.limit:break
                     pending_dirs[relative]=[mtime,len(candidates)]
-                if len(pending_dirs)>=100 and not batch:flush()
+                if (len(pending_dirs)>=100 and not batch) or (batch and time.monotonic()-last_flush>=2):flush()
                 if time.monotonic()-last>=5:
                     status['elapsed_seconds']=round(time.monotonic()-started,1)
                     save_status(state,status);print(json.dumps(status),flush=True);last=time.monotonic()
@@ -279,7 +291,7 @@ if __name__ == '__main__':
     parser.add_argument('source')
     parser.add_argument('--source-key',default='family-photos')
     parser.add_argument('--status',default='/app/data/nas-discovery-status.json')
-    parser.add_argument('--batch-size',type=int,default=10000)
+    parser.add_argument('--batch-size',type=int,default=256)
     parser.add_argument('--rescan',action='store_true',help='Explicitly recheck an already completed source scan')
     parser.add_argument('--limit',type=int)
     parser.add_argument('--incremental', action='store_true', help='Register new files after a complete first pass')
