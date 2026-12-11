@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { KxErrorBanner, KxSkeletonRows } from "@/components/kx/states";
+import { KxErrorBanner } from "@/components/kx/states";
 import { usePipelines, type Pipeline } from "@/components/kx/use-library";
+import { IndexerWorkflow } from "./workflow";
+import styles from "./workflow.module.css";
 
 const fmt = new Intl.NumberFormat("en-GB");
 const phaseLabels: Record<string, string> = {
@@ -47,7 +49,7 @@ function Bar({ pipeline }: { pipeline: Pipeline }) {
   const finished = pipeline.complete;
   const state = finished ? "done" : running ? "live" : "idle";
   const activity = [
-    percent !== null ? `${percent}%` : "counting total",
+    percent !== null ? `${percent}%` : "in progress",
     rate ? `${rate.toFixed(0)}/min` : null,
     eta && `${eta} left`,
   ].filter(Boolean).join(" · ");
@@ -100,21 +102,21 @@ export default function PipelinesPage() {
   return (
     <main className="kx-page" style={{ maxWidth: 900 }}>
       <Link href="/settings/backup" className="kx-category-back">← Backup &amp; Sync</Link>
-      <h1 className="kx-title">Indexing progress</h1>
+      <h1 className="kx-title">Indexer</h1>
       <p className="kx-lede">
-        Live progress for NAS discovery, thumbnails, R2 uploads, and Flickr backup.
+        Follow how your photos move from the NAS into the library, thumbnail storage, and Flickr.
       </p>
+
+      {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}
+      <IndexerWorkflow pipelines={pipelines} load={isPending ? "loading" : error && !data ? "unavailable" : "ready"} />
 
       <p style={{ margin: "12px 0 16px", display: "flex", gap: 12, flexWrap: "wrap" }}>
         <Link href="/activity">View filenames and processing timestamps →</Link>
         <Link href="/settings/health">Health check →</Link>
       </p>
-      {error && <KxErrorBanner detail={(error as Error).message} onRetry={() => void refetch()} />}
-
-      {isPending ? (
-        <KxSkeletonRows count={3} height={74} />
-      ) : (
-        <>
+      {pipelines.length > 0 && (
+        <details className={styles.workerDetails}>
+          <summary>All worker reports</summary>
           {sections.filter(({ items }) => items.length).map(({ title, items }) => (
             <section className="kx-pipeline-section" key={title}>
               <h2>{title}</h2>
@@ -123,7 +125,7 @@ export default function PipelinesPage() {
               </ul>
             </section>
           ))}
-        </>
+        </details>
       )}
     </main>
   );

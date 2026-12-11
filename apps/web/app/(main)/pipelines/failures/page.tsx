@@ -53,7 +53,7 @@ export default function CategorizationFailuresPage() {
   return (
     <main className={`kx-page ${styles.page}`}>
       <h1 className="kx-title">Categorization failures</h1>
-      <Link href="/pipelines" className={styles.progress}>← Indexing progress</Link>
+      <Link href="/pipelines" className={styles.progress}>← Indexer</Link>
       {!isLoading && !isAdmin && <p>Categorization logs are available to household admins.</p>}
       {isAdmin && (
         <div className={styles.controls}>
