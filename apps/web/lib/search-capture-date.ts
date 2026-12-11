@@ -28,6 +28,24 @@ export function captureMonthDays(lastDay: string): string[] {
   return Array.from({ length: count }, (_, index) => `${month}-${String(count - index).padStart(2, "0")}`);
 }
 
+export function captureDayStops(days: string[], activeDay: string | null) {
+  if (!days.length) return [];
+  const last = days.length - 1;
+  const active = activeDay ? days.indexOf(activeDay) : -1;
+  const visible = new Set([0, last]);
+  if (active > 0) {
+    const center = Math.min(last - 1, active);
+    for (let index = Math.max(1, center - 1); index <= Math.min(last - 1, center + 1); index++) {
+      visible.add(index);
+    }
+  }
+  const indices = Array.from(visible).sort((a, b) => a - b);
+  return indices.map((index, position) => ({
+    day: days[index],
+    gapBefore: position > 0 && index > indices[position - 1] + 1,
+  }));
+}
+
 export function formatCaptureDay(day: string): string {
   return dayFormat.format(new Date(day));
 }

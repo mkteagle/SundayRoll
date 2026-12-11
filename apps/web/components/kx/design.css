@@ -937,18 +937,26 @@ body:has(.kx-shell) { overflow:hidden; }
 .kx-search-results { min-width:0; }
 .kx-search-seek { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-bottom:8px; color:var(--ink-3); font-size:13px; }
 .kx-search-day-picker { display:none; }
+.kx-search-day-dialog { box-sizing:border-box; width:min(360px, calc(100% - 32px)); max-height:calc(100dvh - 24px); padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:var(--shadow); }
+.kx-search-day-dialog::backdrop { background:#14122080; }
+.kx-search-day-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.kx-search-day-dialog-heading h2 { margin:0; font-size:18px; }
+.kx-search-day-dialog p { margin:4px 0 12px; color:var(--ink-2); font-size:13px; }
+.kx-search-day-options { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; margin:0; padding:0; list-style:none; }
+.kx-search-day-options .kx-chip { display:grid; place-items:center; width:100%; padding:0; font-variant-numeric:tabular-nums; }
 .kx-search-count { color:var(--ink-3); font-size:13px; margin:0 0 8px; }
 .kx-search-results-group { margin:0 0 16px; scroll-margin-top:12px; }
 .kx-search-results-group h2 { margin:0 0 8px; }
-@media (width > 900px) {
+@media (width > 900px) and (height >= 420px) {
   .kx-search-results-layout.has-day-timeline { display:grid; grid-template-columns:minmax(0,1fr) 64px; grid-template-areas:"results timeline"; gap:12px; }
   .has-day-timeline .kx-search-results { grid-area:results; }
   .kx-search-day-navigation { grid-area:timeline; align-self:start; position:sticky; top:12px; }
-  .kx-search-day-rail { position:static; min-height:0; max-height:var(--day-rail-height, calc(100dvh - 24px)); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+  .kx-search-day-rail { position:static; height:var(--day-rail-height, auto); }
   .kx-search-day-rail ol { margin:0; }
   .kx-search-day-rail button { min-height:24px; }
 }
-@media (width <= 900px) {
+@media (width <= 900px), (height < 420px) {
+  .kx-search-day-rail { display:none; }
   .kx-search-day-navigation { position:sticky; top:0; z-index:2; background:var(--bg); }
   .kx-search-day-picker { display:flex; align-items:center; gap:10px; padding:6px 0; margin-bottom:8px; color:var(--ink-2); font-size:13px; }
   .kx-search-day-picker select { width:auto; max-width:100%; }
