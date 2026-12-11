@@ -139,3 +139,25 @@ class DiscoveryResumeTests(unittest.TestCase):
                 discovery.run(args)
             self.assertEqual(json.loads(Path(args.status).read_text())['registered'],32)
             self.assertFalse(Path(args.status).with_suffix('.checkpoint.json').exists())
+
+
+    def test_incremental_run_refreshes_status_without_recounting_an_unchanged_library(self):
+        import argparse
+        from unittest.mock import MagicMock
+        import discover_nas_library as discovery
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            state = root / 'nas-discovery-status.json'
+            save_status(state, dict(complete=True, registered=271, independent_queue=True))
+            os.utime(state, (time.time() - 1800, time.time() - 1800))
+            checkpoint = state.with_suffix('.checkpoint.json')
+            checkpoint.write_text(json.dumps(dict(source=str(root.resolve()), source_key='test',
+                                                  complete=True, completed_dirs={})))
+            args = argparse.Namespace(source=str(root), source_key='test', status=str(state),
+                                      batch_size=8, checkpoint_source=None)
+            connection = MagicMock()
+            with patch.object(discovery.psycopg2, 'connect', return_value=connection):
+                discovery.run_incremental(args)
+            connection.cursor.assert_not_called()
+            self.assertFalse(progress(root)['discovery']['stale'])
+            self.assertEqual(progress(root)['discovery']['registered'], 271)

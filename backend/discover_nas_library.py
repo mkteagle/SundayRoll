@@ -187,14 +187,14 @@ def run_incremental(args):
         with closing(psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=10)) as connection:
             added, errors, scanned = discover_new_files(root, checkpoint, connection, state, args.batch_size)
             status = read_status(state)
-            if scanned or not status:
+            count = status.get('registered')
+            if scanned or count is None or not status.get('independent_queue'):
                 with connection.cursor() as cursor:
                     cursor.execute('SELECT count(*) FROM nas_source_files WHERE source_key=%s', (args.source_key,))
                     count = cursor.fetchone()[0]
-                if count != status.get('registered') or not status.get('complete'):
-                    save_status(state, dict(complete=True, running=False, phase='complete',
-                                            registered=count, found=count, folders=len(checkpoint['completed_dirs']),
-                                            errors=errors, elapsed_seconds=round(time.monotonic() - started, 1)))
+            save_status(state, dict(complete=True, running=False, phase='complete', independent_queue=True,
+                                    registered=count, found=count, folders=len(checkpoint['completed_dirs']),
+                                    errors=errors, elapsed_seconds=round(time.monotonic() - started, 1)))
         if scanned:
             save_status(checkpoint_path, checkpoint)
         print(json.dumps(dict(added=added, errors=errors, folders_scanned=scanned)), flush=True)
