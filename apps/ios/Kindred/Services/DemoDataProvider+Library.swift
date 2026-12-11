@@ -24,8 +24,8 @@ extension DemoDataProvider {
                     thumb_url: photo.thumb_url
                 )
             }
-        // The bundled library is stills only, so a video filter is genuinely empty.
-        let filtered = media == .video ? [] : photos
+        // The bundled library contains stills only.
+        let filtered = media == .all || media == .photo ? photos : []
         return LibraryPage(photos: filtered, next_cursor: nil)
     }
 

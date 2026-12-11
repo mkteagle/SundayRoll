@@ -71,6 +71,8 @@ extension APIClient {
         dateFrom: String? = nil,
         dateTo: String? = nil,
         minDuration: Double? = nil,
+        includeLivePhotos: Bool = true,
+        personClusterIDs: Set<String> = [],
         albumID: String? = nil,
         professional: Bool = false,
         seasonal: (holiday: SeasonalHoliday, year: Int)? = nil,
@@ -94,6 +96,12 @@ extension APIClient {
         }
         if let minDuration {
             items.append(URLQueryItem(name: "min_duration", value: String(minDuration)))
+        }
+        if !includeLivePhotos {
+            items.append(URLQueryItem(name: "include_live_photos", value: "false"))
+        }
+        for id in personClusterIDs.sorted() {
+            items.append(URLQueryItem(name: "person_cluster_id", value: id))
         }
         let page: LibraryPage = try await get(path("/library/photos", items))
         if let seasonal, page.holiday != seasonal.holiday || page.seasonal_year != seasonal.year {
@@ -259,6 +267,25 @@ extension APIClient {
             URLQueryItem(name: "limit", value: "24"),
             URLQueryItem(name: "offset", value: String(offset)),
         ]))
+    }
+
+    func libraryLocations(offset: Int, place: String? = nil) async throws -> LibraryLocationsPage {
+        var items = [URLQueryItem(name: "offset", value: String(offset)), URLQueryItem(name: "limit", value: "40")]
+        if let place { items.append(URLQueryItem(name: "place", value: place)) }
+        return try await get(path("/locations", items))
+    }
+
+    func libraryBirthdays(offset: Int) async throws -> LibraryBirthdaysPage {
+        try await get(path("/birthday-events", [URLQueryItem(name: "offset", value: String(offset))]))
+    }
+
+    func libraryBirthdayPhotos(id: String, cursor: String?) async throws -> LibraryPage {
+        let items = cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []
+        return try await get(path("/birthday-events/\(id)/photos", items))
+    }
+
+    func libraryColorPhotos(_ color: LibraryColorSwatch) async throws -> [LibraryPhoto] {
+        try await get(path("/search/color", [URLQueryItem(name: "hex", value: color.rawValue)]))
     }
 
     func createAlbum(name: String, description: String = "") async throws -> Album {

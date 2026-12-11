@@ -2,6 +2,8 @@ import SwiftUI
 
 enum TVPhotoSource: Hashable {
     case library(MediaFilter), favorites, album(String), person(String), together([String])
+    case category(String), location(String), professionalAlbum(String), seasonal(SeasonalHoliday, Int)
+    case birthday(String), color(LibraryColorSwatch)
 
     func page(using model: TVModel, cursor: String? = nil, limit: Int = 40,
               mediaOverride: MediaFilter? = nil) async throws -> LibraryPage {
@@ -19,6 +21,32 @@ enum TVPhotoSource: Hashable {
             path = "library/photos"
             query.append(URLQueryItem(name: "album_id", value: id))
             if let mediaOverride { query.append(URLQueryItem(name: "media", value: mediaOverride.rawValue)) }
+        case .category(let label):
+            path = "ugreen/categories/photos"
+            query.append(URLQueryItem(name: "label", value: label))
+        case .location(let id):
+            let offset = cursor.flatMap(Int.init) ?? 0
+            let locations: LibraryLocationsPage = try await model.get("locations", [
+                URLQueryItem(name: "place", value: id), URLQueryItem(name: "limit", value: String(limit)),
+                URLQueryItem(name: "offset", value: String(offset)),
+            ])
+            let photos = locations.locations.first?.photos ?? []
+            return LibraryPage(photos: mediaOverride == .photo ? photos.filter { !$0.isVideo } : photos,
+                               next_cursor: locations.next_offset.map(String.init))
+        case .professionalAlbum(let id):
+            path = "library/photos"
+            query += [URLQueryItem(name: "album_id", value: id), URLQueryItem(name: "professional", value: "true"),
+                      URLQueryItem(name: "media", value: "photo")]
+        case .seasonal(let holiday, let year):
+            path = "library/photos"
+            query += [URLQueryItem(name: "holiday", value: holiday.rawValue),
+                      URLQueryItem(name: "seasonal_year", value: String(year))]
+            if let mediaOverride { query.append(URLQueryItem(name: "media", value: mediaOverride.rawValue)) }
+        case .birthday(let id):
+            path = "birthday-events/\(id)/photos"
+        case .color(let color):
+            let photos: [LibraryPhoto] = try await model.get("search/color", [URLQueryItem(name: "hex", value: color.rawValue)])
+            return LibraryPage(photos: photos, next_cursor: nil)
         case .person(let id):
             path = "ugreen/people/\(id)/photos"
             if let mediaOverride { query.append(URLQueryItem(name: "media", value: mediaOverride.rawValue)) }
@@ -115,10 +143,11 @@ struct TVPhotoCollection: View {
             defer { loadingSlideshow = false }
             do {
                 let page = try await source.page(using: model, mediaOverride: .photo)
-                if page.photos.isEmpty {
+                let stills = page.photos.filter { !$0.isVideo }
+                if stills.isEmpty {
                     error = "This collection has no photos for a slideshow."
                 } else {
-                    playback = TVPlayback(photos: page.photos, autoplay: true, slideshowSource: source,
+                    playback = TVPlayback(photos: stills, autoplay: true, slideshowSource: source,
                                           nextCursor: page.next_cursor)
                 }
             } catch { self.error = error.localizedDescription }

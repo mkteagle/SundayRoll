@@ -17,6 +17,7 @@ enum MediaFilter: String, CaseIterable, Identifiable, Sendable {
     case all
     case photo
     case video
+    case livePhoto = "live_photo"
 
     var id: String { rawValue }
 }
@@ -152,6 +153,7 @@ struct LibraryCounts: Codable, Sendable {
     let on_flickr: Int
     let indexed_photos: Int
     let pending_index: Int
+    var live_photos: Int? = nil
 }
 
 struct LibraryYear: Codable, Identifiable, Sendable {
@@ -280,6 +282,7 @@ struct Album: Codable, Identifiable, Hashable, Sendable {
         case theater = "Plays & Musicals"
         case seasonal = "Seasonal"
         case christmasCards = "Christmas Cards"
+        case birthdays = "Birthdays"
     }
 
     var eventSection: EventSection? {
@@ -356,7 +359,7 @@ enum LibraryCategoryGroup: String, Sendable {
     case animals
 }
 
-struct LibraryCategory: Decodable, Identifiable {
+struct LibraryCategory: Decodable, Identifiable, Sendable {
     let source_label: String
     let name: String
     let cover_photo_id: String
@@ -369,7 +372,7 @@ struct LibraryCategory: Decodable, Identifiable {
     }
 }
 
-struct LibraryCategoriesResponse: Decodable {
+struct LibraryCategoriesResponse: Decodable, Sendable {
     let categories: [LibraryCategory]
 }
 
@@ -419,4 +422,162 @@ struct ShareSummary: Codable, Identifiable, Sendable {
 
 struct SharesResponse: Codable, Sendable {
     let shares: [ShareSummary]
+}
+
+// Shared by the iPhone, iPad, and Apple TV Categories screens.
+enum LibraryBrowseSection: String, CaseIterable, Identifiable {
+    case events, peopleAndPets, places, photosAndVideos, things
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .events: "Events"
+        case .peopleAndPets: "People & pets"
+        case .places: "Places"
+        case .photosAndVideos: "Photos & videos"
+        case .things: "Things"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .events: "Weddings, concerts, celebrations, and holidays"
+        case .peopleAndPets: "Familiar faces and favorite animals"
+        case .places: "Locations and landmarks"
+        case .photosAndVideos: "Favorites, videos, Live Photos, and professional photos"
+        case .things: "Objects, vehicles, and colors"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .events: "calendar"
+        case .peopleAndPets: "person.2"
+        case .places: "mappin.and.ellipse"
+        case .photosAndVideos: "photo.on.rectangle"
+        case .things: "car"
+        }
+    }
+
+    var destinations: [LibraryBrowseDestination] {
+        switch self {
+        case .events: []
+        case .peopleAndPets: [.people, .animals, .together]
+        case .places: [.locations, .landmarks]
+        case .photosAndVideos: [.favorites, .videos, .livePhotos, .professional]
+        case .things: [.objects, .vehicles, .colors]
+        }
+    }
+
+    static let featuredEvents: [Album.EventSection] = [.concerts, .birthdays, .christmasCards]
+
+    func cover(in categories: [LibraryCategory]) -> LibraryPhoto? {
+        let allowed: Set<String>
+        switch self {
+        case .places:
+            allowed = ["Mountains", "Sunrise and sunset", "Forest", "Desert", "Beach", "Waterfall", "Grassland", "Snow", "Sky"]
+        case .things:
+            allowed = ["Cars", "Bicycles", "Food", "Airplanes", "Trains", "Motorcycles", "Buses"]
+        default:
+            return nil
+        }
+        return categories.first { allowed.contains($0.name) }?.coverPhoto
+    }
+}
+
+enum LibraryBrowseDestination: String, Identifiable {
+    case people = "People"
+    case animals = "Pets and animals"
+    case together = "People together"
+    case locations = "Locations"
+    case landmarks = "Landmarks"
+    case favorites = "Favorites"
+    case videos = "Videos"
+    case livePhotos = "Live Photos"
+    case professional = "Professional Photos"
+    case objects = "Objects"
+    case vehicles = "Vehicles"
+    case colors = "Colors"
+
+    var id: String { rawValue }
+}
+
+enum LibraryColorSwatch: String, CaseIterable, Identifiable {
+    case ember = "c04b2a"
+    case amber = "d59851"
+    case forest = "495645"
+    case dusk = "3f5f7a"
+    case bone = "e4ded0"
+    case black = "1d1f1c"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .ember: "Ember red"
+        case .amber: "Amber"
+        case .forest: "Forest"
+        case .dusk: "Dusk blue"
+        case .bone: "Bone"
+        case .black: "Near black"
+        }
+    }
+}
+
+struct LibraryBirthday: Decodable, Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String?
+    let display_name: String?
+    let event_date: String
+    let cover_photo_id: String?
+    let cover_media_kind: MediaKind?
+
+    var name: String { title ?? display_name.map { "\($0)’s birthday" } ?? "Birthday" }
+
+    var coverPhoto: LibraryPhoto? {
+        cover_photo_id.map {
+            LibraryPhoto(photo_id: $0, photo_title: name, date_taken: event_date,
+                         media_kind: cover_media_kind, duration_seconds: nil, flickr_url: nil, thumb_url: nil)
+        }
+    }
+}
+
+struct LibraryBirthdaysPage: Decodable, Sendable {
+    let events: [LibraryBirthday]
+    let next_offset: Int?
+}
+
+struct LibraryPeopleCoverPage: Decodable, Sendable {
+    struct Person: Decodable, Sendable {
+        let cover_photo_id: String?
+        let cover_media_kind: MediaKind?
+
+        var coverPhoto: LibraryPhoto? {
+            cover_photo_id.map {
+                LibraryPhoto(photo_id: $0, photo_title: nil, date_taken: nil,
+                             media_kind: cover_media_kind, duration_seconds: nil, flickr_url: nil, thumb_url: nil)
+            }
+        }
+    }
+
+    let albums: [Person]
+}
+
+struct LibraryLocationsPage: Decodable, Sendable {
+    struct Location: Decodable, Identifiable, Sendable {
+        let name: String
+        let photos: [LibraryPhoto]
+        let place: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case name, photos
+            case place = "id"
+        }
+
+        var id: String { place ?? name }
+    }
+
+    let locations: [Location]
+    let next_offset: Int?
 }

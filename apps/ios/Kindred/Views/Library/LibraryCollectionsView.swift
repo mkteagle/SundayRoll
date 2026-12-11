@@ -24,7 +24,10 @@ struct LibraryCollectionsView<Header: View>: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     @State private var albums: [Album] = []
     @State private var categories: [LibraryCategory] = []
-    @State private var locations: [LocationGroup] = []
+    @State private var locations: [LibraryLocationsPage.Location] = []
+    @State private var locationOffset: Int?
+    @State private var loadingLocations = false
+    @State private var locationPageFailed = false
     @State private var isLoading = true
     @State private var failed = false
 
@@ -82,12 +85,21 @@ struct LibraryCollectionsView<Header: View>: View {
                 LazyVGrid(columns: grid, alignment: .leading, spacing: 14) {
                     ForEach(locations) { location in
                         NavigationLink {
-                            HomeGalleryView(title: location.name, source: .collection(location.photos.map(\.asLibraryPhoto)))
+                            HomeGalleryView(title: location.name, source: .location(location.id))
                         } label: {
-                            CollectionTile(title: location.name, photo: location.photos.first?.asLibraryPhoto,
+                            CollectionTile(title: location.name, photo: location.photos.first,
                                            expanded: widthClass == .regular)
                         }
                         .buttonStyle(.plain)
+                    }
+                }
+                if let locationOffset {
+                    if locationPageFailed {
+                        Button("Couldn’t load more locations. Try again") { locationPageFailed = false }
+                    } else {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .task(id: locationOffset) { await loadLocations(after: locationOffset) }
                     }
                 }
             }
@@ -142,9 +154,11 @@ struct LibraryCollectionsView<Header: View>: View {
                     albums = result.filter { $0.id != nil && $0.isProfessionalCollection }
                 }
             case .locations:
-                let result = demo.isActive ? [] : try await APIClient.shared.getLocations().locations
+                let result = demo.isActive ? nil : try await APIClient.shared.libraryLocations(offset: 0)
                 guard !Task.isCancelled else { return }
-                locations = result
+                locations = result?.locations ?? []
+                locationOffset = result?.next_offset
+                locationPageFailed = false
             case .categories(let group):
                 let result = demo.isActive ? [] : try await APIClient.shared.libraryCategories(group: group)
                 guard !Task.isCancelled else { return }
@@ -157,6 +171,23 @@ struct LibraryCollectionsView<Header: View>: View {
         }
         isLoading = false
     }
+
+    private func loadLocations(after offset: Int) async {
+        guard locationOffset == offset, !loadingLocations else { return }
+        loadingLocations = true
+        defer { loadingLocations = false }
+        do {
+            let page = try await APIClient.shared.libraryLocations(offset: offset)
+            try Task.checkCancellation()
+            guard locationOffset == offset else { return }
+            var seen = Set(locations.map(\.id))
+            locations += page.locations.filter { seen.insert($0.id).inserted }
+            locationOffset = page.next_offset.flatMap { $0 > offset ? $0 : nil }
+        } catch {
+            if !Task.isCancelled { locationPageFailed = true }
+        }
+    }
+
 }
 
 struct SeasonalCollectionsView<Header: View>: View {

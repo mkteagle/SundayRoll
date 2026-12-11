@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Screen 07 — Videos. A 168pt hero poster then 108pt pairs, all 8px cards
-/// with a bottom scrim, a round play chip and a title/duration row.
+/// Standalone videos and Live Photo motion use the same player and filters.
 struct VideosView<Header: View>: View {
+    var live = false
+    var onSwitch: () -> Void = {}
     @ViewBuilder var header: Header
 
     enum Filter: String, CaseIterable, Identifiable {
@@ -12,13 +13,22 @@ struct VideosView<Header: View>: View {
         var id: String { rawValue }
     }
 
+    private struct Query: Equatable {
+        let filter: Filter
+        let people: Set<String>
+    }
+
     @State private var filter: Filter = .all
+    @State private var people: Set<String> = []
+    @State private var showPeople = false
     @State private var gallery = GalleryViewModel()
     @State private var clipCount: Int?
     @State private var scrollOffset: CGFloat = 0
     @State private var playing: LibraryPhoto?
     @Environment(\.horizontalSizeClass) private var widthClass
 
+    private var title: String { live ? "Live Photos" : "Videos" }
+    private var query: Query { Query(filter: filter, people: people) }
     private var expanded: Bool { KindredTabletLayout.isExpanded(widthClass) }
 
     var body: some View {
@@ -27,15 +37,27 @@ struct VideosView<Header: View>: View {
                 Color.clear.frame(height: 0).readsScrollOffset(in: "videos")
 
                 CollapsingTitleHeader(
-                    title: "Videos",
-                    subtitle: clipCount.map { "\($0.formatted()) clips" },
+                    title: title,
+                    subtitle: clipCount.map { "\($0.formatted()) \(live ? "Live Photos" : "videos")" },
                     offset: scrollOffset
                 )
                 header
                     .padding(.bottom, 12)
 
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) {
+                        switchGallery
+                        filterPeople
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        switchGallery
+                        filterPeople
+                    }
+                }
+                .padding(.horizontal, expanded ? KindredTabletLayout.gutter : 16)
                 KindredChipRow(
-                    items: Filter.allCases, label: { $0.rawValue }, selection: $filter
+                    items: live ? [.all, .thisYear] : Filter.allCases,
+                    label: { $0.rawValue }, selection: $filter
                 )
                 .padding(.bottom, 14)
 
@@ -44,10 +66,32 @@ struct VideosView<Header: View>: View {
                         .tint(KindredTheme.accent)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 40)
-                } else if gallery.photos.isEmpty {
-                    emptyState
                 } else {
-                    posterStack
+                    if !gallery.photos.isEmpty {
+                        posterStack
+                    } else if gallery.error == nil {
+                        emptyState
+                    }
+
+                    if gallery.error != nil {
+                        VStack(spacing: 8) {
+                            Text("Couldn’t load \(title.lowercased()).")
+                            Button("Try again") {
+                                Task {
+                                    if gallery.cursor != nil { await gallery.loadMore() }
+                                    else { await load(query) }
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(24)
+                    } else if gallery.hasMore, let cursor = gallery.cursor {
+                        ProgressView()
+                            .tint(KindredTheme.accent)
+                            .frame(maxWidth: .infinity)
+                            .padding(24)
+                            .task(id: cursor) { await gallery.loadMore() }
+                    }
                 }
 
                 Color.clear.frame(height: 100)
@@ -58,36 +102,62 @@ struct VideosView<Header: View>: View {
         .fullScreenCover(item: $playing) { video in
             VideoPlayerView(video: video)
         }
-        .task { await load() }
-        .onChange(of: filter) { _, _ in Task { await load() } }
-        .refreshable { await load() }
+        .sheet(isPresented: $showPeople) { MotionPeoplePicker(selection: $people) }
+        .task(id: query) { await load(query) }
+        .task { await loadCount() }
+        .refreshable {
+            async let count: () = loadCount()
+            await load(query)
+            await count
+        }
+    }
+
+    private var switchGallery: some View {
+        Button(action: onSwitch) {
+            Label(live ? "Browse Videos" : "Browse Live Photos", systemImage: live ? "play" : "livephoto")
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("motion.switchGallery")
+    }
+
+    private var filterPeople: some View {
+        Button { showPeople = true } label: {
+            Label(people.isEmpty ? "Filter by people" : "People (\(people.count))", systemImage: "person.2")
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("motion.filterPeople")
     }
 
     // MARK: - Layout
 
     private var posterStack: some View {
-        VStack(spacing: 10) {
+        LazyVStack(spacing: 10) {
             if let hero = gallery.photos.first {
-                posterCard(hero, height: expanded ? 290 : 168, titleSize: expanded ? 20 : 15, showsPlayChip: true)
-                    .onTapGesture { playing = hero }
+                playCard(hero, hero: true)
             }
 
             let rest = Array(gallery.photos.dropFirst())
             ForEach(Array(stride(from: 0, to: rest.count, by: 2)), id: \.self) { start in
                 HStack(spacing: 10) {
-                    posterCard(rest[start], height: expanded ? 184 : 108, titleSize: expanded ? 16 : 12, showsPlayChip: false)
-                        .onTapGesture { playing = rest[start] }
-                    if start + 1 < rest.count {
-                        posterCard(rest[start + 1], height: expanded ? 184 : 108, titleSize: expanded ? 16 : 12, showsPlayChip: false)
-                            .onTapGesture { playing = rest[start + 1] }
-                    } else {
-                        Color.clear
-                    }
+                    playCard(rest[start])
+                    if start + 1 < rest.count { playCard(rest[start + 1]) }
+                    else { Color.clear }
                 }
-                .task { await gallery.loadMoreIfNeeded(currentItem: rest[start]) }
             }
         }
         .padding(.horizontal, expanded ? KindredTabletLayout.gutter : 16)
+    }
+
+    private func playCard(_ entry: LibraryPhoto, hero: Bool = false) -> some View {
+        Button { playing = entry } label: {
+            posterCard(
+                entry, height: hero ? (expanded ? 290 : 168) : (expanded ? 184 : 108),
+                titleSize: hero ? (expanded ? 20 : 15) : (expanded ? 16 : 12),
+                showsPlayChip: hero
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("motion.item.\(entry.id)")
     }
 
     private func posterCard(
@@ -132,21 +202,30 @@ struct VideosView<Header: View>: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            [video.photo_title, video.durationLabel].compactMap { $0 }.joined(separator: ", ")
+            [video.photo_title ?? (live ? "Live Photo" : "Video"), video.durationLabel]
+                .compactMap { $0 }.joined(separator: ", ")
         )
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint("Plays the video")
+        .accessibilityHint(live ? "Plays the motion in the Live Photo" : "Plays the video")
     }
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Text("No clips match this filter.")
+            Text(query == Query(filter: .all, people: []) ? "No \(title.lowercased()) yet." : "No items match these filters.")
                 .font(.kindredH3)
                 .foregroundStyle(KindredTheme.ink)
-            Text("Try another filter, or back up more video from this device.")
+            if filter != .all || !people.isEmpty {
+                Button("Clear filters") {
+                    filter = .all
+                    people = []
+                }
                 .font(.kindredBody)
-                .foregroundStyle(KindredTheme.inkBody)
-                .multilineTextAlignment(.center)
+            } else {
+                Text(live ? "Live Photos with identified motion will appear here."
+                     : "Standalone videos will appear here.")
+                    .font(.kindredBody)
+                    .foregroundStyle(KindredTheme.inkBody)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 40)
@@ -155,23 +234,98 @@ struct VideosView<Header: View>: View {
 
     // MARK: - Data
 
-    /// The chips are server-side facets, not a filter over the current page —
-    /// filtering client-side would silently hide matches that had simply not
-    /// been scrolled to yet.
-    private func load() async {
+    private func load(_ query: Query) async {
         gallery.source = .library
-        gallery.media = .video
-        gallery.minDuration = filter == .overAMinute ? 60 : nil
-        gallery.dateFrom = filter == .thisYear ? VideosView.startOfYear : nil
-        gallery.dateTo = nil
-        async let page: () = gallery.reload()
-        async let counts = try? await APIClient.shared.libraryCounts()
-        _ = await page
-        clipCount = await counts?.videos
+        gallery.media = live ? .livePhoto : .video
+        gallery.minDuration = query.filter == .overAMinute ? 60 : nil
+        gallery.dateFrom = query.filter == .thisYear ? Self.startOfYear : nil
+        gallery.personClusterIDs = query.people
+        await gallery.reload()
+    }
+
+    private func loadCount() async {
+        let counts = DemoDataProvider.shared.isActive
+            ? DemoDataProvider.shared.counts() : try? await APIClient.shared.libraryCounts()
+        guard !Task.isCancelled else { return }
+        clipCount = live ? counts?.live_photos : counts?.videos
     }
 
     private static var startOfYear: String {
         let year = Calendar.current.component(.year, from: Date())
         return String(format: "%04d-01-01", year)
+    }
+}
+
+
+private struct MotionPeoplePicker: View {
+    @Binding var selection: Set<String>
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Set<String> = []
+    @State private var people: [NamedCluster] = []
+    @State private var search = ""
+    @State private var loading = true
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if loading {
+                    ProgressView()
+                } else if failed {
+                    Button("Couldn’t load people. Try again") { Task { await load() } }
+                } else {
+                    let matches = people.filter { person in
+                        search.isEmpty || person.label?.localizedCaseInsensitiveContains(search) == true
+                    }
+                    if matches.isEmpty {
+                        Text(search.isEmpty ? "No named people yet." : "No matching names.")
+                    }
+                    ForEach(matches) { person in
+                        Button {
+                            if !draft.insert(person.id).inserted { draft.remove(person.id) }
+                        } label: {
+                            HStack {
+                                Text(person.label ?? "")
+                                Spacer()
+                                if draft.contains(person.id) { Image(systemName: "checkmark") }
+                            }
+                        }
+                        .accessibilityAddTraits(draft.contains(person.id) ? .isSelected : [])
+                        .accessibilityIdentifier("motion.person.\(person.id)")
+                    }
+                }
+            }
+            .navigationTitle("Filter by people")
+            .searchable(text: $search, prompt: "Search names")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        selection = draft
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .task {
+            draft = selection
+            await load()
+        }
+    }
+
+    private func load() async {
+        loading = true
+        failed = false
+        defer { loading = false }
+        guard !DemoDataProvider.shared.isActive else { return }
+        do {
+            people = try await APIClient.shared.namedClusters()
+                .filter { !($0.label ?? "").isEmpty }
+                .sorted { ($0.label ?? "").localizedStandardCompare($1.label ?? "") == .orderedAscending }
+        } catch {
+            failed = !Task.isCancelled
+        }
     }
 }

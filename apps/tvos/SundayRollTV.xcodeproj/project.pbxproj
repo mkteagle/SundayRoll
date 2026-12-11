@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0CF4E0C6E8451A6A98D00C33 /* TVCategories.swift in Sources */ = {isa = PBXBuildFile; fileRef = F752B799B2D0B6002F447913 /* TVCategories.swift */; };
 		153C791A617CB336FC7B8872 /* TVComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2CA195080A14869985F3BC /* TVComponents.swift */; };
 		2231B234DCD9B028B568E74D /* SundayRollTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6285C8BCBEAAC3D90D280EC /* SundayRollTVApp.swift */; };
 		30882678402CD71E7C29B127 /* TVClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 307CCD9C05E50E513F477012 /* TVClient.swift */; };
@@ -39,6 +40,7 @@
 		B6285C8BCBEAAC3D90D280EC /* SundayRollTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SundayRollTVApp.swift; sourceTree = "<group>"; };
 		DC55E7360BC39B907CEA6F4C /* TVBrowse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVBrowse.swift; sourceTree = "<group>"; };
 		DE7B4471713B6F143E450942 /* TVModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVModel.swift; sourceTree = "<group>"; };
+		F752B799B2D0B6002F447913 /* TVCategories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVCategories.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -49,6 +51,7 @@
 				B6285C8BCBEAAC3D90D280EC /* SundayRollTVApp.swift */,
 				3208EA8CA36B12DC768A325F /* TVAppearance.swift */,
 				DC55E7360BC39B907CEA6F4C /* TVBrowse.swift */,
+				F752B799B2D0B6002F447913 /* TVCategories.swift */,
 				307CCD9C05E50E513F477012 /* TVClient.swift */,
 				2D6265BE91B6F326F9FA301A /* TVCollections.swift */,
 				9E2CA195080A14869985F3BC /* TVComponents.swift */,
@@ -172,6 +175,7 @@
 				2231B234DCD9B028B568E74D /* SundayRollTVApp.swift in Sources */,
 				A17FFE7878FA5AA57BB3CC79 /* TVAppearance.swift in Sources */,
 				6D2789240AC466934A3489A9 /* TVBrowse.swift in Sources */,
+				0CF4E0C6E8451A6A98D00C33 /* TVCategories.swift in Sources */,
 				30882678402CD71E7C29B127 /* TVClient.swift in Sources */,
 				524EE018041ECAC00D73DC83 /* TVCollections.swift in Sources */,
 				153C791A617CB336FC7B8872 /* TVComponents.swift in Sources */,

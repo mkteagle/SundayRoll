@@ -20,12 +20,17 @@ final class GalleryViewModel {
         case category(label: String)
         case seasonal(holiday: SeasonalHoliday, year: Int)
         case collection([LibraryPhoto])
+        case birthday(String)
+        case color(LibraryColorSwatch)
+        case location(String)
     }
 
     var source: Source = .library
     var media: MediaFilter = .all
     var professional = false
     var minDuration: Double?
+    var includeLivePhotos = true
+    var personClusterIDs: Set<String> = []
     var dateFrom: String?
     var dateTo: String?
 
@@ -36,7 +41,7 @@ final class GalleryViewModel {
     private(set) var hasMore = true
     var error: String?
 
-    private var cursor: String?
+    private(set) var cursor: String?
     private var loadToken = UUID()
 
     // MARK: - Selection
@@ -108,6 +113,11 @@ final class GalleryViewModel {
         // Start the next page a screenful early.
         guard let index = photos.firstIndex(of: currentItem),
               index >= photos.count - 12 else { return }
+        await loadMore()
+    }
+
+    func loadMore() async {
+        guard cursor != nil, !isLoadingMore, !isLoading else { return }
         isLoadingMore = true
         let token = UUID()
         loadToken = token
@@ -119,7 +129,9 @@ final class GalleryViewModel {
         do {
             let page = try await requestPage()
             guard loadToken == token, !Task.isCancelled else { return }
-            photos = replacing ? page.photos : photos + page.photos
+            var seen = Set(replacing ? [] : photos.map(\.id))
+            let unique = page.photos.filter { seen.insert($0.id).inserted }
+            photos = replacing ? unique : photos + unique
             days = PhotoDay.group(photos)
             cursor = page.next_cursor
             hasMore = page.next_cursor != nil
@@ -146,8 +158,17 @@ final class GalleryViewModel {
                 return DemoDataProvider.shared.seasonalPage(holiday: holiday, year: year, media: media)
             case .collection(let photos):
                 return LibraryPage(photos: photos, next_cursor: nil)
+            case .birthday, .color, .location:
+                return LibraryPage(photos: [], next_cursor: nil)
             default:
-                return DemoDataProvider.shared.libraryPage(media: media)
+                let page = DemoDataProvider.shared.libraryPage(media: media)
+                guard dateFrom != nil || dateTo != nil else { return page }
+                let matches = page.photos.filter { photo in
+                    guard let date = photo.date_taken, date.count >= 10 else { return false }
+                    let day = String(date.prefix(10))
+                    return (dateFrom.map { $0 <= day } ?? true) && (dateTo.map { day <= $0 } ?? true)
+                }
+                return LibraryPage(photos: matches, next_cursor: nil)
             }
         }
 
@@ -155,8 +176,16 @@ final class GalleryViewModel {
         case .library:
             return try await APIClient.shared.libraryPhotos(
                 media: media, cursor: cursor,
-                dateFrom: dateFrom, dateTo: dateTo, minDuration: minDuration
+                dateFrom: dateFrom, dateTo: dateTo, minDuration: minDuration,
+                includeLivePhotos: includeLivePhotos, personClusterIDs: personClusterIDs
             )
+        case .location(let place):
+            let page = try await APIClient.shared.libraryLocations(offset: cursor.flatMap(Int.init) ?? 0, place: place)
+            return LibraryPage(photos: page.locations.first?.photos ?? [], next_cursor: page.next_offset.map(String.init))
+        case .birthday(let id):
+            return try await APIClient.shared.libraryBirthdayPhotos(id: id, cursor: cursor)
+        case .color(let color):
+            return LibraryPage(photos: try await APIClient.shared.libraryColorPhotos(color), next_cursor: nil)
         case .favorites:
             return try await APIClient.shared.favorites(media: media, cursor: cursor)
         case .cluster(let id, let category):

@@ -14,7 +14,8 @@ final class KindredScreenshots: XCTestCase {
         app = XCUIApplication()
         if !name.contains("testLibraryRetriesThenLoadsAfterRelaunch") && !name.contains("testHomeShowsFavoritesBeforeSlowAlbums")
             && !name.contains("testSearchPaginatesCaptureMonth") && !name.contains("testSelectionExportsOriginals")
-            && !name.contains("testAdminSettingsHandsOffToWeb") && !name.contains("testSeasonalAlbumsUseTheSelectedHoliday") {
+            && !name.contains("testAdminSettingsHandsOffToWeb") && !name.contains("testSeasonalAlbumsUseTheSelectedHoliday")
+            && !name.contains("testLivePhotosBrowseFilterAndPaginate") {
             app.launch()
         }
     }
@@ -81,6 +82,10 @@ final class KindredScreenshots: XCTestCase {
         let more = app.buttons["Categories"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
+        let mediaGroup = app.buttons["library.categorySection.photosAndVideos"]
+        for _ in 0..<5 where !mediaGroup.isHittable { app.swipeUp() }
+        XCTAssertTrue(mediaGroup.isHittable)
+        mediaGroup.tap()
         app.buttons["library.category.Professional Photos"].tap()
         let collection = app.buttons["library.collection.demo-professional"]
         XCTAssertTrue(collection.waitForExistence(timeout: 5))
@@ -128,6 +133,85 @@ final class KindredScreenshots: XCTestCase {
 
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(halloweenAlbum.waitForExistence(timeout: 5))
+        try signOutOfFixture()
+    }
+
+    @MainActor func testLivePhotosBrowseFilterAndPaginate() throws {
+        continueAfterFailure = false
+        let fixture = try LibraryFixture(exerciseMotion: true)
+        fixture.restoreLibrary()
+        try signIn(to: fixture)
+
+        let library = app.buttons["Library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 8))
+        library.tap()
+
+        let showLive = app.switches["library.showLivePhotos"]
+        XCTAssertTrue(showLive.waitForExistence(timeout: 8))
+        let liveSwitch = showLive.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        if showLive.value as? String != "1" { liveSwitch.tap() }
+        let liveInLibrary = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Motion clip")).firstMatch
+        XCTAssertTrue(liveInLibrary.waitForExistence(timeout: 8))
+        liveSwitch.tap()
+        XCTAssertEqual(showLive.value as? String, "0")
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            fixture.requestedHiddenLivePhotos
+        }, object: nil)], timeout: 8)
+        XCTAssertTrue(liveInLibrary.waitForNonExistence(timeout: 8))
+
+        app.buttons["library.captureDate"].tap()
+        let startDate = app.switches["Set start date"]
+        XCTAssertTrue(startDate.waitForExistence(timeout: 5))
+        startDate.coordinate(withNormalizedOffset: CGVector(dx: 0.89, dy: 0.5)).tap()
+        XCTAssertEqual(startDate.value as? String, "1")
+        app.buttons["Apply"].tap()
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            fixture.requestedCaptureStart
+        }, object: nil)], timeout: 8)
+
+        app.buttons["Categories"].tap()
+        let mediaGroup = app.buttons["library.categorySection.photosAndVideos"]
+        for _ in 0..<5 where !mediaGroup.isHittable { app.swipeUp() }
+        XCTAssertTrue(mediaGroup.isHittable)
+        mediaGroup.tap()
+        let liveCategory = app.buttons["library.category.Live Photos"]
+        for _ in 0..<4 where !liveCategory.isHittable { app.swipeUp() }
+        XCTAssertTrue(liveCategory.isHittable)
+        liveCategory.tap()
+
+        let firstClip = app.buttons["motion.item.motion-first"]
+        let secondClip = app.buttons["motion.item.motion-next"]
+        XCTAssertTrue(firstClip.waitForExistence(timeout: 8))
+        for _ in 0..<3 where !secondClip.isHittable { app.swipeUp() }
+        XCTAssertTrue(secondClip.isHittable)
+        XCTAssertTrue(fixture.requestedSecondMotionPage)
+
+        for _ in 0..<3 where !app.buttons["motion.filterPeople"].isHittable { app.swipeDown() }
+        app.buttons["motion.filterPeople"].tap()
+        let alex = app.buttons["motion.person.fixture-alex"]
+        XCTAssertTrue(alex.waitForExistence(timeout: 8))
+        alex.tap()
+        app.buttons["Apply"].tap()
+        let filtered = app.buttons["motion.item.motion-person"]
+        XCTAssertTrue(filtered.waitForExistence(timeout: 8))
+        XCTAssertTrue(fixture.requestedMotionPerson)
+        XCTAssertFalse(firstClip.exists)
+
+        filtered.tap()
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        close.tap()
+        let switchGallery = app.buttons["motion.switchGallery"]
+        XCTAssertTrue(switchGallery.waitForExistence(timeout: 8))
+        switchGallery.tap()
+        XCTAssertTrue(app.buttons["motion.item.fixture-video"].waitForExistence(timeout: 8))
+        XCTAssertFalse(filtered.exists)
+
+        app.buttons["library.scope.all"].tap()
+        XCTAssertTrue(showLive.waitForExistence(timeout: 8))
+        XCTAssertEqual(showLive.value as? String, "0")
+        liveSwitch.tap()
+        XCTAssertTrue(liveInLibrary.waitForExistence(timeout: 8))
         try signOutOfFixture()
     }
 
@@ -911,6 +995,11 @@ private final class LibraryFixture {
     private var queuedHomeReplies: [HomeRoute: [(NWConnection, String)]] = [:]
     private let exerciseDateSearch: Bool
     private let exerciseExport: Bool
+    private let exerciseMotion: Bool
+    private var hiddenLivePhotos = false
+    private var sawCaptureStart = false
+    private var secondMotionPage = false
+    private var motionPerson = false
     private let isAdmin: Bool
     private var originalRequests: Set<String> = []
     private var sawNovemberPageTwo = false
@@ -918,6 +1007,10 @@ private final class LibraryFixture {
     private var avatarRevision: Int?
     private var seenAvatarRevisions: Set<Int> = []
 
+    var requestedCaptureStart: Bool { queue.sync { sawCaptureStart } }
+    var requestedHiddenLivePhotos: Bool { queue.sync { hiddenLivePhotos } }
+    var requestedSecondMotionPage: Bool { queue.sync { secondMotionPage } }
+    var requestedMotionPerson: Bool { queue.sync { motionPerson } }
     var port: UInt16? { listener.port?.rawValue }
     var sawJPEG: Bool { queue.sync { requestedJPEG } }
     var favoriteRequests: Int { queue.sync { favoriteRequestCount } }
@@ -927,9 +1020,10 @@ private final class LibraryFixture {
     var originalsRequested: Set<String> { queue.sync { originalRequests } }
     var avatarRevisionsRequested: Set<Int> { queue.sync { seenAvatarRevisions } }
 
-    @MainActor init(holdHomeRequests: Bool = false, exerciseDateSearch: Bool = false, exerciseExport: Bool = false, isAdmin: Bool = false) throws {
+    @MainActor init(holdHomeRequests: Bool = false, exerciseDateSearch: Bool = false, exerciseExport: Bool = false, isAdmin: Bool = false, exerciseMotion: Bool = false) throws {
         self.exerciseDateSearch = exerciseDateSearch
         self.exerciseExport = exerciseExport
+        self.exerciseMotion = exerciseMotion
         self.isAdmin = isAdmin
         if holdHomeRequests {
             available = true
@@ -1081,6 +1175,43 @@ private final class LibraryFixture {
                 return json(#"{"holiday":"halloween","seasonal_year":2026,"photos":[{"photo_id":"seasonal-next","photo_title":"Earlier Halloween photo","media_kind":"photo"}],"next_cursor":null}"#)
             }
             return json(#"{"holiday":"halloween","seasonal_year":2026,"photos":[{"photo_id":"seasonal-first","photo_title":"Halloween photo","media_kind":"photo"}],"next_cursor":"more-halloween"}"#)
+        }
+        if exerciseMotion, target.hasPrefix("/clusters/named?") {
+            return json(#"{"clusters":[{"id":"fixture-alex","category":"people","label":"Alex"}]}"#)
+        }
+        if exerciseMotion, target == "/library/counts" {
+            return json(#"{"total_files":4,"photos":1,"videos":1,"live_photos":2,"on_nas":4,"on_flickr":0,"indexed_photos":1,"pending_index":0}"#)
+        }
+        if exerciseMotion, target.hasPrefix("/library/photos?"), !query.contains(where: { $0.name == "album_id" }) {
+            let still = #"{"photo_id":"fixture-photo","photo_title":"Fixture photo","media_kind":"photo","date_taken":"2026-10-01T16:00:00Z"}"#
+            let first = #"{"photo_id":"motion-first","photo_title":"Motion clip","media_kind":"video","is_live_photo":true,"duration_seconds":3,"date_taken":"2026-10-01T18:00:00Z"}"#
+            let next = #"{"photo_id":"motion-next","photo_title":"Earlier motion clip","media_kind":"video","is_live_photo":true,"duration_seconds":2}"#
+            let person = #"{"photo_id":"motion-person","photo_title":"Alex’s motion clip","media_kind":"video","is_live_photo":true,"duration_seconds":3}"#
+            let video = #"{"photo_id":"fixture-video","photo_title":"Standalone video","media_kind":"video","duration_seconds":92}"#
+            switch query.first(where: { $0.name == "media" })?.value {
+            case "video":
+                return json(#"{"photos":[\#(video)],"next_cursor":null}"#)
+            case "live_photo":
+                if query.contains(URLQueryItem(name: "person_cluster_id", value: "fixture-alex")) {
+                    motionPerson = true
+                    return json(#"{"photos":[\#(person)],"next_cursor":null}"#)
+                }
+                if query.contains(URLQueryItem(name: "cursor", value: "more-motion")) {
+                    secondMotionPage = true
+                    return json(#"{"photos":[\#(next)],"next_cursor":null}"#)
+                }
+                return json(#"{"photos":[\#(first)],"next_cursor":"more-motion"}"#)
+            default:
+                if let start = query.first(where: { $0.name == "date_from" })?.value,
+                   start.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
+                    sawCaptureStart = true
+                }
+                if query.contains(URLQueryItem(name: "include_live_photos", value: "false")) {
+                    hiddenLivePhotos = true
+                    return json(#"{"photos":[\#(still)],"next_cursor":null}"#)
+                }
+                return json(#"{"photos":[\#(first),\#(still)],"next_cursor":null}"#)
+            }
         }
         if exerciseExport, target.hasPrefix("/library/photos?") {
             return json(#"""

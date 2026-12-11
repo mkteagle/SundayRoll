@@ -10,6 +10,16 @@ private enum TVTab: String, CaseIterable {
 
 enum TVPage: Hashable {
     case timeline, favorites, videos, together, settings, appearance, heroPicker
+    case categories
+    case categorySection(LibraryBrowseSection)
+    case category(LibraryBrowseDestination)
+    case event(Album.EventSection)
+    case birthday(LibraryBirthday)
+    case holiday(SeasonalHoliday, Int)
+    case color(LibraryColorSwatch)
+    case label(String, String)
+    case location(String, String)
+    case professionalAlbum(Album)
     case album(Album)
     case person(TVPerson)
 }
@@ -79,6 +89,21 @@ struct TVLibraryShell: View {
     @ViewBuilder
     private func destination(_ page: TVPage) -> some View {
         switch page {
+        case .categories: TVCategories(open: open)
+        case .categorySection(let section): TVCategorySection(section: section, open: open)
+        case .category(let category): tvCategory(category)
+        case .event(let event): TVCategoryFolders(source: .event(event), open: open)
+        case .birthday(let event):
+            TVPhotoCollection(title: event.name, source: .birthday(event.id), coverID: event.cover_photo_id)
+        case .holiday(let holiday, let year):
+            TVPhotoCollection(title: holiday.collectionTitle(year: year), source: .seasonal(holiday, year))
+        case .color(let color): TVPhotoCollection(title: color.title, source: .color(color))
+        case .label(let label, let title): TVPhotoCollection(title: title, source: .category(label))
+        case .location(let id, let title): TVPhotoCollection(title: title, source: .location(id))
+        case .professionalAlbum(let album):
+            if let id = album.id {
+                TVPhotoCollection(title: album.name, source: .professionalAlbum(id), coverID: album.cover_photo_id)
+            }
         case .timeline: TVTimeline()
         case .favorites: TVPhotoCollection(title: "Favorites", source: .favorites)
         case .videos: TVPhotoCollection(title: "Videos", source: .library(.video))
@@ -95,6 +120,25 @@ struct TVLibraryShell: View {
             TVPhotoCollection(title: person.display_name, source: .person(person.id), coverID: person.cover_photo_id)
         }
     }
+
+    @ViewBuilder
+    private func tvCategory(_ destination: LibraryBrowseDestination) -> some View {
+        switch destination {
+        case .people: TVPeople(open: open)
+        case .animals: TVCategoryFolders(source: .labels(.animals, destination.rawValue), open: open)
+        case .together: TVTogether()
+        case .locations: TVCategoryFolders(source: .locations, open: open)
+        case .landmarks: TVCategoryFolders(source: .labels(.scenes, destination.rawValue), open: open)
+        case .favorites: TVPhotoCollection(title: destination.rawValue, source: .favorites)
+        case .videos: TVPhotoCollection(title: destination.rawValue, source: .library(.video))
+        case .livePhotos: TVPhotoCollection(title: destination.rawValue, source: .library(.livePhoto))
+        case .professional: TVCategoryFolders(source: .professional, open: open)
+        case .objects: TVCategoryFolders(source: .labels(.objects, destination.rawValue), open: open)
+        case .vehicles: TVCategoryFolders(source: .vehicles, open: open)
+        case .colors: TVCategoryColors(open: open)
+        }
+    }
+
 }
 
 struct TVHeroBanner: View {
@@ -202,15 +246,11 @@ private struct TVLibrary: View {
             HStack(spacing: 22) {
                 Text("Library").tvTitle()
                 Spacer()
-                ForEach(MediaFilter.allCases) { item in
-                    let label = switch item {
-                    case .all: "All photos"
-                    case .photo: "Photos"
-                    case .video: "Videos"
-                    }
+                ForEach([MediaFilter.all, .photo, .video]) { item in
+                    let label = item == .all ? "All photos" : item == .photo ? "Photos" : "Videos"
                     TVButton(action: { filter = item }) { TVPill(title: label, selected: filter == item) }
                 }
-                TVButton(action: { open(.favorites) }) { TVPill(title: "Favorites", icon: "heart") }
+                TVButton(action: { open(.categories) }) { TVPill(title: "Categories", icon: "square.grid.2x2") }
                 TVButton(action: { open(.timeline) }) { TVPill(title: "Timeline", icon: "calendar") }
             }
             .padding(.horizontal, 20)

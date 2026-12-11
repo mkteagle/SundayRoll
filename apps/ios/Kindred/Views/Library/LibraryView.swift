@@ -10,6 +10,7 @@ struct LibraryView: View {
         case categories = "Categories"
         case animals = "Pets"
         case videos = "Videos"
+        case livePhotos = "Live Photos"
         case professional = "Professional Photos"
         case vehicles = "Vehicles"
         case locations = "Locations"
@@ -29,6 +30,7 @@ struct LibraryView: View {
             case .events: "calendar"
             case .categories: "square.grid.2x2"
             case .videos: "play"
+            case .livePhotos: "livephoto"
             case .professional: "camera"
             case .vehicles: "car"
             case .locations: "mappin"
@@ -38,8 +40,24 @@ struct LibraryView: View {
         }
     }
 
+    private struct Filters: Equatable {
+        let media: MediaFilter
+        let showLivePhotos: Bool
+        let dateFrom: Date?
+        let dateTo: Date?
+
+        var narrowed: Bool { media != .all || !showLivePhotos || dateFrom != nil || dateTo != nil }
+    }
+
+    @AppStorage("library.showLivePhotos") private var showLivePhotos = true
     @State private var scope: Scope = .all
+    @State private var libraryMedia: MediaFilter = .all
+    @State private var dateFrom: Date?
+    @State private var dateTo: Date?
+    @State private var showDatePicker = false
     @State private var eventSection: Album.EventSection?
+    @State private var categorySection: LibraryBrowseSection?
+    @State private var showTogether = false
     @State private var gallery = GalleryViewModel()
     @State private var viewing: LibraryPhoto?
     @State private var showAlbumPicker = false
@@ -54,6 +72,10 @@ struct LibraryView: View {
     private var tileGap: CGFloat { expanded ? 7 : 6 }
     private var primaryScopes: [Scope] { expanded ? Scope.tabletPrimary : Scope.primary }
     private var categoryActive: Bool { !primaryScopes.contains(scope) }
+    private var filters: Filters {
+        Filters(media: libraryMedia, showLivePhotos: libraryMedia != .all || showLivePhotos,
+                dateFrom: dateFrom, dateTo: dateTo)
+    }
 
     var body: some View {
         NavigationStack {
@@ -69,7 +91,9 @@ struct LibraryView: View {
                     case .animals:
                         LibraryCollectionsView(kind: .categories(.animals)) { chipHeader }
                     case .events:
-                        if eventSection == .seasonal {
+                        if eventSection == .birthdays {
+                            LibraryBirthdaysView { eventHeader }
+                        } else if eventSection == .seasonal {
                             SeasonalCollectionsView { eventHeader }
                         } else if eventSection == .christmasCards {
                             SeasonalCollectionsView(cardsOnly: true) { eventHeader }
@@ -82,8 +106,11 @@ struct LibraryView: View {
                         }
                     case .categories:
                         categoryBrowser(eventsOnly: false)
-                    case .videos:
-                        VideosView { chipHeader }
+                    case .videos, .livePhotos:
+                        VideosView(live: scope == .livePhotos, onSwitch: {
+                            scope = scope == .livePhotos ? .videos : .livePhotos
+                        }) { chipHeader }
+                        .id(scope)
                     case .professional:
                         LibraryCollectionsView(kind: .professional) { chipHeader }
                     case .vehicles:
@@ -132,6 +159,10 @@ struct LibraryView: View {
                     PhotoViewerView(photos: gallery.photos, initial: photo)
                 }
             }
+            .sheet(isPresented: $showTogether) { TogetherPickerView() }
+            .sheet(isPresented: $showDatePicker) {
+                LibraryCaptureDatePicker(dateFrom: $dateFrom, dateTo: $dateTo)
+            }
             .sheet(isPresented: $showAlbumPicker) {
                 AlbumPickerSheet(photoIDs: Array(gallery.selection)) { reference in
                     Task { await gallery.addSelection(toAlbum: reference) }
@@ -153,7 +184,7 @@ struct LibraryView: View {
             chrome.hidesTabBar = selecting
         }
         .onDisappear { chrome.hidesTabBar = false }
-        .task { await load() }
+        .task(id: filters) { await load() }
     }
 
     // MARK: - Mosaic
@@ -163,7 +194,8 @@ struct LibraryView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !gallery.isSelecting {
                     libraryHeader
-                    chipHeader.padding(.bottom, expanded ? 14 : 20)
+                    chipHeader
+                    libraryFilterControls
                 }
 
                 if gallery.isLoading {
@@ -221,6 +253,53 @@ struct LibraryView: View {
         .padding(.horizontal, gutter)
         .padding(.top, 8)
         .padding(.bottom, expanded ? 8 : 12)
+    }
+
+    private var libraryFilterControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 16) {
+                Menu {
+                    Picker("Media type", selection: $libraryMedia) {
+                        Text("All media").tag(MediaFilter.all)
+                        Text("Photos").tag(MediaFilter.photo)
+                        Text("Videos").tag(MediaFilter.video)
+                    }
+                } label: {
+                    Label(mediaFilterLabel, systemImage: "photo.on.rectangle")
+                }
+                .accessibilityLabel("Media type")
+                .accessibilityValue(mediaFilterLabel)
+                .accessibilityIdentifier("library.mediaType")
+
+                Button {
+                    showDatePicker = true
+                } label: {
+                    Label(dateFrom == nil && dateTo == nil ? "Capture date" : "Capture date applied",
+                          systemImage: "calendar")
+                }
+                .accessibilityIdentifier("library.captureDate")
+            }
+            .font(.kindredBody)
+            .foregroundStyle(KindredTheme.accent)
+            .frame(minHeight: 44, alignment: .leading)
+
+            if libraryMedia == .all {
+                Toggle("Show Live Photos", isOn: $showLivePhotos)
+                    .font(.kindredBody)
+                    .tint(KindredTheme.accent)
+                    .accessibilityIdentifier("library.showLivePhotos")
+            }
+        }
+        .padding(.horizontal, gutter)
+        .padding(.bottom, 12)
+    }
+
+    private var mediaFilterLabel: String {
+        switch libraryMedia {
+        case .photo: "Photos"
+        case .video: "Videos"
+        default: "All media"
+        }
     }
 
     private var libraryTitle: some View {
@@ -284,10 +363,12 @@ struct LibraryView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(scope == item ? .isSelected : [])
+                        .accessibilityIdentifier(item == .all ? "library.scope.all" : item.rawValue)
                     }
                 }
             }
             Button {
+                categorySection = nil
                 scope = .categories
             } label: {
                 ViewThatFits(in: .horizontal) {
@@ -335,7 +416,7 @@ struct LibraryView: View {
     private func categoryBrowser(eventsOnly: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(eventsOnly ? "Events" : "Categories")
+                Text(eventsOnly ? "Events" : categorySection?.title ?? "Categories")
                     .font(.display(34, relativeTo: .largeTitle))
                     .foregroundStyle(KindredTheme.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -343,31 +424,52 @@ struct LibraryView: View {
                 chipHeader
 
                 VStack(alignment: .leading, spacing: 12) {
-                    if !eventsOnly { categoryHeading("Events") }
-                    LazyVGrid(columns: categoryColumns, spacing: 9) {
-                        ForEach(Album.EventSection.allCases, id: \.self) { section in
-                            Button {
-                                eventSection = section
-                                scope = .events
-                            } label: {
-                                categoryLabel(section.rawValue)
+                    if eventsOnly {
+                        LazyVGrid(columns: categoryColumns, spacing: 9) {
+                            ForEach(Album.EventSection.allCases, id: \.self) { section in
+                                Button {
+                                    openEvent(section)
+                                } label: {
+                                    categoryLabel(section.rawValue)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("library.eventType.\(section.rawValue)")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(section.rawValue)
-                            .accessibilityIdentifier("library.eventType.\(section.rawValue)")
+                            NavigationLink { OtherLibraryEventsView() } label: { categoryLabel("Other Events") }
+                                .buttonStyle(.plain)
                         }
-                        NavigationLink {
-                            OtherLibraryEventsView()
+                    } else if let categorySection {
+                        Button {
+                            self.categorySection = nil
                         } label: {
-                            categoryLabel("Other Events")
+                            Label("All categories", systemImage: "chevron.left").frame(minHeight: 44)
                         }
-                        .buttonStyle(.plain)
-                    }
-                    if !eventsOnly {
-                        categoryHeading("Photography")
-                        scopeGrid([.professional, .videos])
-                        categoryHeading("Subjects and places")
-                        scopeGrid([.people, .animals, .locations, .scenes, .vehicles, .objects])
+                        LazyVGrid(columns: categoryColumns, spacing: 9) {
+                            ForEach(categorySection.destinations) { destination in
+                                categoryDestination(destination)
+                            }
+                        }
+                    } else {
+                        Text("Explore your library by what you remember.")
+                            .font(.kindredBody)
+                            .foregroundStyle(KindredTheme.inkSecondary)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: expanded ? 270 : 310), spacing: 16)], spacing: 16) {
+                            ForEach(LibraryBrowseSection.allCases) { section in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Button {
+                                        if section == .events { openEvent(nil) }
+                                        else { categorySection = section }
+                                    } label: {
+                                        LibraryBrowseCard(section: section)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("library.categorySection.\(section.rawValue)")
+                                    if section == .events {
+                                        LaunchEventShortcuts(onOpen: openEvent)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, gutter)
@@ -376,25 +478,55 @@ struct LibraryView: View {
         }
     }
 
-    private func categoryHeading(_ title: String) -> some View {
-        Text(title)
-            .font(.kindredH2)
-            .foregroundStyle(KindredTheme.ink)
-            .accessibilityAddTraits(.isHeader)
+    private func openEvent(_ event: Album.EventSection?) {
+        eventSection = event
+        scope = .events
     }
 
-    private func scopeGrid(_ scopes: [Scope]) -> some View {
-        LazyVGrid(columns: categoryColumns, spacing: 9) {
-            ForEach(scopes) { item in
-                Button {
-                    scope = item
-                } label: {
-                    categoryLabel(item.rawValue)
+    @ViewBuilder
+    private func categoryDestination(_ destination: LibraryBrowseDestination) -> some View {
+        if destination == .favorites {
+            NavigationLink {
+                HomeGalleryView(title: destination.rawValue, source: .favorites)
+            } label: { categoryLabel(destination.rawValue) }
+            .buttonStyle(.plain)
+        } else if destination == .colors {
+            NavigationLink {
+                List(LibraryColorSwatch.allCases) { color in
+                    NavigationLink {
+                        HomeGalleryView(title: color.title, source: .color(color))
+                    } label: {
+                        Label {
+                            Text(color.title)
+                        } icon: {
+                            Circle().fill(Color(hex: UInt(color.rawValue, radix: 16) ?? 0)).frame(width: 24, height: 24)
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item.rawValue)
-                .accessibilityIdentifier("library.category.\(item.rawValue)")
+                .navigationTitle("Colors")
+                .toolbar(.visible, for: .navigationBar)
+            } label: { categoryLabel(destination.rawValue) }
+            .buttonStyle(.plain)
+        } else {
+            Button {
+                switch destination {
+                case .people: scope = .people
+                case .animals: scope = .animals
+                case .together: showTogether = true
+                case .locations: scope = .locations
+                case .landmarks: scope = .scenes
+                case .videos: scope = .videos
+                case .livePhotos: scope = .livePhotos
+                case .professional: scope = .professional
+                case .objects: scope = .objects
+                case .vehicles: scope = .vehicles
+                case .favorites, .colors: break
+                }
+            } label: {
+                categoryLabel(destination.rawValue)
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("library.category.\(destination.rawValue)")
         }
     }
 
@@ -535,13 +667,26 @@ struct LibraryView: View {
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Text("Your library is empty.")
+            Text(filters.narrowed ? "No items match these filters." : "Your library is empty.")
                 .font(.kindredH3)
                 .foregroundStyle(KindredTheme.ink)
-            Text("Photos appear here once they have been backed up to your household server.")
+            Text(filters.narrowed
+                 ? "Change your filters to see more of your library."
+                 : "Photos appear here once they have been backed up to your household server.")
                 .font(.kindredBody)
                 .foregroundStyle(KindredTheme.inkBody)
                 .multilineTextAlignment(.center)
+            if filters.narrowed {
+                Button("Clear filters") {
+                    libraryMedia = .all
+                    showLivePhotos = true
+                    dateFrom = nil
+                    dateTo = nil
+                }
+                    .font(.kindredBody)
+                    .foregroundStyle(KindredTheme.accent)
+                    .padding(.vertical, 8)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 40)
@@ -598,7 +743,72 @@ struct LibraryView: View {
     // MARK: - Data
 
     private func load() async {
+        let selected = filters
+        gallery.media = selected.media
+        gallery.includeLivePhotos = selected.showLivePhotos
+        gallery.dateFrom = selected.dateFrom.map(Self.catalogDay)
+        gallery.dateTo = selected.dateTo.map(Self.catalogDay)
         await gallery.reload()
+    }
+
+    private static func catalogDay(_ day: Date) -> String {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+}
+
+private struct LibraryCaptureDatePicker: View {
+    @Binding var dateFrom: Date?
+    @Binding var dateTo: Date?
+    @Environment(\.dismiss) private var dismiss
+    @State private var usesStart = false
+    @State private var usesEnd = false
+    @State private var start = Date.now
+    @State private var end = Date.now
+
+    private var invalidRange: Bool {
+        usesStart && usesEnd && Calendar.current.compare(start, to: end, toGranularity: .day) == .orderedDescending
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Set start date", isOn: $usesStart)
+                    if usesStart { DatePicker("From", selection: $start, displayedComponents: .date) }
+                    Toggle("Set end date", isOn: $usesEnd)
+                    if usesEnd { DatePicker("Through", selection: $end, displayedComponents: .date) }
+                } footer: {
+                    if invalidRange { Text("The end date must be on or after the start date.") }
+                }
+                Button("Clear dates") {
+                    usesStart = false
+                    usesEnd = false
+                }
+                .disabled(!usesStart && !usesEnd)
+            }
+            .navigationTitle("Capture date")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        dateFrom = usesStart ? start : nil
+                        dateTo = usesEnd ? end : nil
+                        dismiss()
+                    }
+                    .disabled(invalidRange)
+                }
+            }
+        }
+        .onAppear {
+            usesStart = dateFrom != nil
+            usesEnd = dateTo != nil
+            start = dateFrom ?? .now
+            end = dateTo ?? .now
+        }
     }
 }
 
@@ -629,5 +839,142 @@ private struct SelectionActionBar: View {
         .frame(maxWidth: .infinity)
         .background(KindredTheme.chrome.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Divider() }
+    }
+}
+
+private struct LaunchEventShortcuts: View {
+    let onOpen: (Album.EventSection) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { shortcuts }
+            VStack(alignment: .leading) { shortcuts }
+        }
+        .font(.kindredBody)
+        .foregroundStyle(KindredTheme.accent)
+        .padding(.horizontal, 12)
+    }
+
+    private var shortcuts: some View {
+        ForEach(LibraryBrowseSection.featuredEvents, id: \.self) { event in
+            Button(event.rawValue) { onOpen(event) }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("library.featuredEvent.\(event.rawValue)")
+        }
+    }
+}
+
+private struct LibraryBrowseCard: View {
+    let section: LibraryBrowseSection
+    @State private var cover: LibraryPhoto?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Color.clear
+                .frame(height: 130)
+                .frame(maxWidth: .infinity)
+                .background(KindredTheme.fillStrong)
+                .overlay {
+                    if let cover {
+                        KindredThumbnail(photo: cover)
+                    } else {
+                        Image(systemName: section.icon)
+                            .font(.system(size: 30, weight: .medium))
+                            .foregroundStyle(KindredTheme.inkSecondary)
+                    }
+                }
+                .clipped()
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(section.title).font(.kindredH3).foregroundStyle(KindredTheme.ink)
+                Text(section.detail).font(.kindredBody).foregroundStyle(KindredTheme.inkSecondary)
+            }
+            .padding([.horizontal, .bottom], 12)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(KindredTheme.sheet)
+        .clipShape(.rect(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+        .task { cover = await loadCover() }
+    }
+
+    private func loadCover() async -> LibraryPhoto? {
+        let demo = DemoDataProvider.shared
+        let api = APIClient.shared
+        if demo.isActive {
+            if section == .events { return demo.discoveryAlbums.first?.coverPhoto }
+            return section == .photosAndVideos ? demo.libraryPage(media: .photo).photos.first : nil
+        }
+        switch section {
+        case .events:
+            return try? await api.albums().first { $0.eventSection != nil && $0.coverPhoto != nil }?.coverPhoto
+        case .peopleAndPets:
+            let page: LibraryPeopleCoverPage? = try? await api.get("/ugreen/people?limit=4&name_state=named")
+            return page?.albums.compactMap(\.coverPhoto).first
+        case .places, .things:
+            let categories = try? await api.libraryCategories(group: section == .places ? .scenes : .objects)
+            return section.cover(in: categories ?? [])
+        case .photosAndVideos:
+            return try? await api.libraryPhotos(media: .photo, limit: 1).photos.first
+        }
+    }
+}
+
+private struct LibraryBirthdaysView<Header: View>: View {
+    @ViewBuilder var header: () -> Header
+    @State private var birthdays: [LibraryBirthday] = []
+    @State private var offset: Int? = 0
+    @State private var loading = false
+    @State private var failed = false
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                Text("Birthdays").font(.display(34, relativeTo: .largeTitle))
+                    .padding(.horizontal, KindredTheme.gutter)
+                header()
+                if failed {
+                    Button("Couldn’t load birthdays. Try again") { failed = false }
+                }
+                if offset == nil && birthdays.isEmpty {
+                    ContentUnavailableView("No birthday events yet", systemImage: "birthday.cake")
+                }
+                ForEach(birthdays) { event in
+                    NavigationLink {
+                        HomeGalleryView(title: event.name, source: .birthday(event.id))
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(event.name).font(.kindredH3)
+                            Text(event.event_date).font(.kindredCaption)
+                        }
+                        .padding(.horizontal, KindredTheme.gutter)
+                    }
+                }
+                if let offset, !failed {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .task(id: offset) { await load(offset) }
+                }
+            }
+        }
+    }
+
+    private func load(_ offset: Int) async {
+        guard self.offset == offset, !loading else { return }
+        loading = true
+        defer { loading = false }
+        if DemoDataProvider.shared.isActive {
+            self.offset = nil
+            return
+        }
+        do {
+            let page = try await APIClient.shared.libraryBirthdays(offset: offset)
+            try Task.checkCancellation()
+            var seen = Set(birthdays.map(\.id))
+            birthdays += page.events.filter { seen.insert($0.id).inserted }
+            self.offset = page.next_offset.flatMap { $0 > offset ? $0 : nil }
+        } catch {
+            if !Task.isCancelled { failed = true }
+        }
     }
 }
