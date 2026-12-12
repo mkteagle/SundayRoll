@@ -14,6 +14,21 @@ URL = f"/photos/{PHOTO}/local?variant=original"
 TOKEN = "test+session"
 
 
+def test_hardware_rendition_preserves_portrait_geometry_and_tone_maps_hdr(tmp_path):
+    original = tmp_path / "original.mov"
+    destination = tmp_path / "original.mp4"
+    stream = {"width": 1728, "height": 2304, "codec_name": "hevc", "color_transfer": "arib-std-b67"}
+    command = video_playback.hardware_command(original, destination, "/dev/dri/renderD128", stream)
+    assert command is not None and "h264_vaapi" in command
+    filters = command[command.index("-vf") + 1]
+    assert filters.startswith("scale_vaapi=w=720:h=960:format=p010,")
+    assert video_playback.HDR_TO_SDR in filters
+    assert command[command.index("-color_trc") + 1] == "bt709"
+
+    stream["side_data_list"] = [{"rotation": 90}]
+    assert video_playback.hardware_command(original, destination, "/dev/dri/renderD128", stream) is None
+
+
 def test_small_playback_request_starts_while_a_large_encode_is_running(tmp_path, monkeypatch):
     cache = tmp_path / "playback"
     large, small = tmp_path / "large.mov", tmp_path / "small.mov"
@@ -74,8 +89,9 @@ def library(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="FFmpeg required")
-def test_playback_copy_preserves_audio_and_seeking_and_pins_the_representation(library):
+def test_playback_copy_preserves_audio_and_seeking_and_pins_the_representation(library, monkeypatch):
     client, original, cache = library
+    monkeypatch.setenv("KINDRED_PLAYBACK_VAAPI_DEVICE", str(cache / "missing-render-device"))
     subprocess.run([
         "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30:duration=3",
         "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "libx264", "-preset", "ultrafast",

@@ -25,6 +25,12 @@ QUICK_SOURCE_BYTES = 128 * 1024**2
 PREWARM_TIMEOUT = 90
 _space_lock = Lock()
 _reserved_space = {}
+HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
+HDR_TO_SDR = (
+    "zscale=transfer=linear:npl=100,format=gbrpf32le,zscale=primaries=bt709,"
+    "tonemap=mobius:desat=0,zscale=transfer=bt709:matrix=bt709:range=limited"
+)
+SDR_TAGS = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
 
 
 def source_key(photo_id: str, source: Path) -> str:
@@ -74,19 +80,42 @@ def playback_command(source: Path, destination: Path, hdr: bool) -> list[str]:
         "h='min(ih,if(gte(iw*sar,ih),720,1280))':"
         "force_original_aspect_ratio=decrease:force_divisible_by=2"
     )
-    color = []
     if hdr:
-        scale += (
-            ",zscale=transfer=linear:npl=100,format=gbrpf32le,zscale=primaries=bt709,"
-            "tonemap=mobius:desat=0,zscale=transfer=bt709:matrix=bt709:range=limited"
-        )
-        color = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+        scale += f",{HDR_TO_SDR}"
     return [
         "ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-i", str(source),
         "-map", "0:V:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
-        "-filter_threads", "2", "-vf", scale, *color, "-fpsmax", "30",
+        "-filter_threads", "2", "-vf", scale, *(SDR_TAGS if hdr else ()), "-fpsmax", "30",
         "-c:v", "libx264", "-preset", "veryfast", "-threads:v", "2", "-pix_fmt", "yuv420p",
         "-crf", "23", "-maxrate", "2400k", "-bufsize", "2400k", "-g", "60",
+        "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", str(destination),
+    ]
+
+
+def hardware_command(source: Path, destination: Path, device: str, stream: dict) -> list[str] | None:
+    if (stream.get("codec_name") not in ("h264", "hevc")
+            or stream.get("sample_aspect_ratio") not in ("1:1", "0:1", "N/A", None)
+            or any(item.get("rotation") for item in stream.get("side_data_list", []))):
+        return None
+    width, height = stream.get("width", 0), stream.get("height", 0)
+    if min(width, height) < 2:
+        return None
+    bound_width, bound_height = (1280, 720) if width >= height else (720, 1280)
+    scale = min(1, bound_width / width, bound_height / height)
+    width, height = int(width * scale) // 2 * 2, int(height * scale) // 2 * 2
+    if min(width, height) < 2:
+        return None
+    hdr = stream.get("color_transfer") in HDR_TRANSFERS
+    filters = f"scale_vaapi=w={width}:h={height}:format={'p010' if hdr else 'nv12'}"
+    if hdr:
+        filters += f",hwdownload,format=p010le,{HDR_TO_SDR},format=nv12,hwupload"
+    return [
+        "ffmpeg", "-nostdin", "-v", "error", "-init_hw_device", f"vaapi=playback:{device}",
+        "-filter_hw_device", "playback", "-hwaccel", "vaapi", "-hwaccel_output_format", "vaapi",
+        "-noautorotate", "-i", str(source),
+        "-map", "0:V:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
+        "-filter_threads", "2", "-vf", filters, *(SDR_TAGS if hdr else ()), "-fpsmax", "30",
+        "-c:v", "h264_vaapi", "-b:v", "1400k", "-maxrate", "2400k", "-bufsize", "2400k", "-g", "60",
         "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", str(destination),
     ]
 
@@ -126,16 +155,27 @@ def prepare(photo_id: str, source: Path, key: str, *, evict: bool = True) -> Non
             return
         _reserved_space[key] = required
     try:
-        details = subprocess.check_output([
+        details = json.loads(subprocess.check_output([
             "ffprobe", "-v", "error", "-select_streams", "V:0", "-show_entries",
-            "stream=color_transfer", "-of", "default=noprint_wrappers=1:nokey=1", str(source),
-        ], text=True, timeout=30)
-        hdr = details.strip() in {"arib-std-b67", "smpte2084"}
+            "stream=codec_name,width,height,sample_aspect_ratio,color_transfer:stream_side_data=rotation",
+            "-of", "json", str(source),
+        ], text=True, timeout=30))
+        stream = next(iter(details.get("streams") or ()), {})
+        hdr = stream.get("color_transfer") in HDR_TRANSFERS
 
         with tempfile.TemporaryDirectory(dir=ROOT, suffix=".encoding") as staging:
             temporary = Path(staging) / "video.mp4"
-            video_preview.render(playback_command(source, temporary, hdr), temporary,
-                                 timeout=3600 if evict else PREWARM_TIMEOUT)
+            timeout = 3600 if evict else PREWARM_TIMEOUT
+            device = os.environ.get("KINDRED_PLAYBACK_VAAPI_DEVICE")
+            hardware = hardware_command(source, temporary, device, stream) if device else None
+            if hardware:
+                try:
+                    video_preview.render(hardware, temporary, timeout=timeout)
+                except (OSError, subprocess.SubprocessError, video_preview.VideoPreviewError):
+                    temporary.unlink(missing_ok=True)
+                    print("[playback] hardware encode unavailable for this file; using software", flush=True)
+            if not temporary.is_file():
+                video_preview.render(playback_command(source, temporary, hdr), temporary, timeout=timeout)
             if source_key(photo_id, source) != key:
                 return
             if temporary.stat().st_size >= original_size:
