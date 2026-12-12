@@ -25,6 +25,7 @@ export default function PreviewFailuresPage() {
       return response.json();
     },
     getNextPageParam: page => page.next_cursor ?? undefined,
+    refetchInterval: ({ state }) => (state.data?.pages.length ?? 0) > 1 ? false : 15000,
     retry: false,
   });
   const failures = data?.pages.flatMap(page => page.failures) ?? [];
@@ -34,6 +35,13 @@ export default function PreviewFailuresPage() {
       <Link href="/pipelines" className={styles.progress}>← Pipelines</Link>
       <h1 className="kx-title">Preview failures</h1>
       {!isLoading && !isAdmin && <p>Preview failure details are available to household admins.</p>}
+      {isAdmin && (
+        <div className={styles.controls}>
+          <button type="button" className={styles.button} disabled={isFetching} onClick={() => void refetch()}>
+            Refresh results
+          </button>
+        </div>
+      )}
       {(isLoading || (isAdmin && isPending)) && <KxSkeletonRows count={6} height={52} />}
       {isAdmin && error && <KxErrorBanner detail={error.message} onRetry={() => void refetch()} />}
       {isAdmin && data && (
