@@ -39,6 +39,14 @@ services:
     volumes:
       - ${NAS_LIBRARY_SOURCE:?Set NAS_LIBRARY_SOURCE}:/data/library:ro
 
+  video-worker:
+    environment:
+      PHOTO_LIBRARY_ROOT: /data/library
+      KINDRED_IO_HIGH: ${KINDRED_IO_HIGH:-40}
+      KINDRED_IO_LOW: ${KINDRED_IO_LOW:-15}
+    volumes:
+      - ${NAS_LIBRARY_SOURCE:?Set NAS_LIBRARY_SOURCE}:/data/library:ro
+
   nas-discovery:
     <<: *library-worker
     restart: on-failure

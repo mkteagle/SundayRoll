@@ -168,9 +168,11 @@ async def run_phase(main, root, mode):
 
 async def run():
     import main
+    import video_playback
+
     root = queue_root()
-    # Preserve the existing singleton worker and service. Two coroutines dispatch
-    # separate phases; blocking FFmpeg runs in a thread, never in the event loop.
+    # Flickr's conversion and upload phases keep separate loops. Playback
+    # preparation uses the same singleton worker and runs off the event loop.
     with (root / 'worker.lock').open('a+') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         async def loop(mode):
@@ -182,7 +184,7 @@ async def run():
                 except Exception as exc:
                     print(f"[video-{mode}] queue unavailable: {type(exc).__name__}", flush=True)
                 await asyncio.sleep(15)
-        await asyncio.gather(loop('convert'), loop('upload'))
+        await asyncio.gather(loop('convert'), loop('upload'), video_playback.run(main))
 
 
 if __name__ == '__main__':

@@ -46,7 +46,7 @@ class PhotoViewerViewModel @Inject constructor(
 
     fun previewUrl(photoId: String): String? = mediaUrls.preview(photoId)
 
-    fun originalUrl(photoId: String): String? = mediaUrls.original(photoId)
+    fun playbackUrl(photoId: String): String? = mediaUrls.playback(photoId)
 
     /** Called on every page change, so the detail request is always cancelled first. */
     fun onPhotoShown(photoId: String, fallbackDateLabel: String) {

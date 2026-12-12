@@ -96,6 +96,7 @@ struct TVClient: Sendable {
     func videoURL(_ id: String) -> URL {
         makeURL("photos/\(id)/local", query: [
             URLQueryItem(name: "variant", value: "original"),
+            URLQueryItem(name: "playback", value: "auto"),
             URLQueryItem(name: "session_token", value: token),
         ])
     }

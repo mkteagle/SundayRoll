@@ -104,9 +104,9 @@ def clip_command(source: Path, destination: Path, duration: float | None,
     ]
 
 
-def render(command: list[str], destination: Path, run=subprocess.run) -> Path:
+def render(command: list[str], destination: Path, run=subprocess.run, *, timeout=FFMPEG_TIMEOUT) -> Path:
     """Run one ffmpeg command, leaving no partial file behind on failure."""
-    completed = run(command, capture_output=True, text=True, timeout=FFMPEG_TIMEOUT)
+    completed = run(command, capture_output=True, text=True, timeout=timeout)
     if completed.returncode != 0 or not destination.exists() or destination.stat().st_size == 0:
         destination.unlink(missing_ok=True)
         raise VideoPreviewError(f"ffmpeg failed: {(completed.stderr or '').strip()[:300]}")

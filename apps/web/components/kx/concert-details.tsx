@@ -46,7 +46,7 @@ function ConcertClips({ clips }: { clips: ConcertClip[] }) {
                 ) : active === "library" ? (
                   <video
                     aria-label={title}
-                    src={`${BACKEND}/photos/${encodeURIComponent(photoId)}/local?variant=original`}
+                    src={`${BACKEND}/photos/${encodeURIComponent(photoId)}/local?variant=original&playback=auto`}
                     autoPlay
                     controls
                     playsInline

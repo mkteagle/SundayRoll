@@ -50,4 +50,9 @@ class MediaUrls @Inject constructor(
     fun clip(photoId: String): String? = local(photoId, Variant.CLIP)
 
     fun original(photoId: String): String? = local(photoId, Variant.ORIGINAL)
+
+    fun playback(photoId: String): String? {
+        val url = original(photoId) ?: return null
+        return if (url.startsWith("demo://")) url else "$url&playback=auto"
+    }
 }

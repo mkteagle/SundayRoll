@@ -7250,11 +7250,52 @@ def _video_derivative(photo_id: str, source: Path, variant: str) -> tuple[Path, 
     return destination, media_type
 
 
+def _video_playback_response(photo_id: str, source: Path, playback: str,
+                             request: FastAPIRequest | None):
+    from urllib.parse import urlencode
+
+    from fastapi.responses import RedirectResponse
+    import video_playback
+
+    # Pin the representation for subsequent byte ranges. The original and
+    # its rendition have different byte offsets, even for the same timecode.
+    rendition = None
+    key = None
+    try:
+        key = video_playback.source_key(photo_id, source)
+        if playback in ("auto", key):
+            rendition = video_playback.cached(key, accessed=True)
+        if playback == "auto" and rendition is None and not APP_REVIEW_READ_ONLY:
+            video_playback.enqueue(photo_id, source, key)
+    except OSError:
+        pass
+
+    if playback != "auto":
+        if playback == key and rendition is not None:
+            return _media_response(rendition, "video/mp4", None, request)
+        raise HTTPException(404, "Playback copy is no longer available")
+
+    query = {"variant": "original"}
+    if rendition is not None:
+        query["playback"] = key
+    if request is not None:
+        for credential in ("session_token", "api_key"):
+            if value := request.query_params.get(credential):
+                query[credential] = value
+                break
+    return RedirectResponse(
+        "?" + urlencode(query),
+        status_code=307,
+        headers={"Cache-Control": "private, max-age=60", "Referrer-Policy": "no-referrer"},
+    )
+
+
 @app.get("/photos/{photo_id}/local")
 def get_local_photo(photo_id: str, variant: str = "original", user=Depends(get_current_user),
                     request: FastAPIRequest = None,
-                    w: int | None = None, q: int = 80, format: str = "auto"):
-    """Serve a NAS original or an on-demand cached thumbnail.
+                    w: int | None = None, q: int = 80, format: str = "auto",
+                    playback: str | None = None):
+    """Serve a NAS original, a playback copy, or an on-demand cached thumbnail.
 
     Videos derive two extra artefacts on first request: a `thumb`/`preview`
     poster frame and a short silent `clip` for hover. Both are cached beside
@@ -7343,9 +7384,9 @@ def get_local_photo(photo_id: str, variant: str = "original", user=Depends(get_c
     if variant != "original":
         raise HTTPException(422, "This media cannot be rendered as a photo")
 
-    # Videos served whole still need Accept-Ranges and 206 support so the
-    # player can seek; images fall through the same helper harmlessly.
     if media_type.startswith("video/"):
+        if playback is not None:
+            return _video_playback_response(photo_id, source, playback, request)
         return _media_response(response_path, media_type,
                                original_filename or source.name, request)
 

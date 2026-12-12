@@ -24,6 +24,7 @@ extension APIClient {
     nonisolated static func mediaURL(
         photoID: String,
         variant: MediaVariant = .thumb,
+        playback: Bool = false,
         baseURL: String? = nil,
         token: String? = nil
     ) -> URL? {
@@ -32,6 +33,7 @@ extension APIClient {
               var components = URLComponents(string: "\(base)/photos/\(photoID)/local")
         else { return nil }
         var items = [URLQueryItem(name: "variant", value: variant.rawValue)]
+        if playback { items.append(URLQueryItem(name: "playback", value: "auto")) }
         if let token = token ?? publicSessionToken, !token.isEmpty {
             items.append(URLQueryItem(name: "session_token", value: token))
         }

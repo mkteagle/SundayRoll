@@ -64,6 +64,8 @@ async function handleRequest(
     const queryString = req.nextUrl.search;
     const thumbnail = req.method === "GET" && isThumbnailRequest(pathStr, req.nextUrl.searchParams);
     const previewQuery = req.nextUrl.searchParams;
+    const selectPlayback = req.method === "GET" && /^photos\/[^/]+\/local$/.test(pathStr)
+      && previewQuery.get("variant") === "original" && previewQuery.get("playback") === "auto";
     const galleryThumbnail = thumbnail && previewQuery.get("preview") === "gallery";
     const viewerPreview = req.method === "GET" && /^photos\/[^/]+\/image$/.test(pathStr)
       && previewQuery.get("preview") === "viewer"
@@ -119,7 +121,7 @@ async function handleRequest(
       cache: "no-store",
       headers,
       signal: req.signal,
-      redirect: thumbnail ? "manual" : "follow",
+      redirect: thumbnail || selectPlayback ? "manual" : "follow",
     };
 
     if (["POST", "PUT", "PATCH"].includes(req.method)) {
@@ -152,6 +154,22 @@ async function handleRequest(
     }
     const fromCatalog = !!backendResp;
     backendResp ??= await fetch(`${thumbnail ? BACKEND_URL : catalog || BACKEND_URL}${suffix}`, opts);
+    if (selectPlayback && backendResp.status === 307) {
+      const location = backendResp.headers.get("location");
+      await backendResp.body?.cancel();
+      if (!location || !/^\?variant=original(?:&playback=[a-f0-9]{64})?$/.test(location)) {
+        return NextResponse.json({ detail: "Invalid playback location" }, { status: 502 });
+      }
+      return new NextResponse(null, {
+        status: 307,
+        headers: {
+          Location: location,
+          "Cache-Control": "private, max-age=60",
+          Vary: "Cookie",
+          "Referrer-Policy": "no-referrer",
+        },
+      });
+    }
     if (thumbnail && backendResp.status === 307) {
       const location = backendResp.headers.get("location");
       if (!isR2ThumbnailRedirect(location)) {

@@ -274,7 +274,7 @@ function PhotoLightboxOverlay({
   const isVideo = currentPhoto?.media_kind === "video";
   const videoUrl = `${BACKEND}/photos/${photoId}/local?variant=original`;
   const posterUrl = `${BACKEND}/photos/${photoId}/local?variant=thumb`;
-  const mediaUrl = isVideo ? videoUrl : viewerImageUrl(photoId);
+  const mediaUrl = isVideo ? `${videoUrl}&playback=auto` : viewerImageUrl(photoId);
   const attempt = retry?.photoId === photoId ? retry.attempt : 0;
   const requestUrl = attempt ? `${mediaUrl}&retry=${attempt}` : mediaUrl;
   const imageLoaded = mediaResult?.url === requestUrl && mediaResult.loaded;
@@ -940,7 +940,7 @@ function PhotoLightboxOverlay({
 
       {isVideo && gifEditor && (
         <Suspense fallback={<span role="status">Opening GIF editor…</span>}>
-          <VideoGifDialog src={requestUrl} title={title} initialStart={gifEditor.start}
+          <VideoGifDialog src={videoUrl} title={title} initialStart={gifEditor.start}
             onClose={() => setGifSelection(undefined)} />
         </Suspense>
       )}

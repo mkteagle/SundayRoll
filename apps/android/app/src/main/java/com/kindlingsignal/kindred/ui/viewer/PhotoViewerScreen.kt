@@ -175,7 +175,7 @@ fun PhotoViewerScreen(
                     // Only the visible page gets a player: an ExoPlayer per
                     // page would hold a codec each and starve the device.
                     VideoStage(
-                        url = viewModel.originalUrl(tile.id),
+                        url = viewModel.playbackUrl(tile.id),
                         sessionToken = viewModel.sessionToken,
                         posterUrl = viewModel.previewUrl(tile.id) ?: tile.imageUrl,
                         label = tile.label,

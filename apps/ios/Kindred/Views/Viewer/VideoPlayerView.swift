@@ -1,12 +1,11 @@
 import AVKit
+import Combine
 import SwiftUI
 
 /// Screen 09 — Video player. The poster fills the frame under a top-and-bottom
 /// scrim, with translucent round buttons, a 68pt centre transport and a
 /// 4pt scrubber with a 13pt knob.
 ///
-/// `/photos/{id}/local?variant=original` answers byte ranges, so AVPlayer can
-/// seek without downloading the whole file first.
 struct VideoPlayerView: View {
     let video: LibraryPhoto
 
@@ -199,7 +198,7 @@ struct VideoPlayerView: View {
     // MARK: - Playback
 
     private func prepare() {
-        guard let url = APIClient.mediaURL(photoID: video.photo_id, variant: .original) else { return }
+        guard let url = APIClient.mediaURL(photoID: video.photo_id, variant: .original, playback: true) else { return }
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
         self.player = player
