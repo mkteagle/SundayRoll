@@ -55,6 +55,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
+import errno
 from pathlib import Path
 import json
 import re
@@ -491,8 +492,12 @@ def sidecar_for(path: Path) -> Path | None:
             base.with_suffix(".json"),
         ]
         for candidate in exact:
-            if candidate.is_file():
-                return candidate
+            try:
+                if candidate.is_file():
+                    return candidate
+            except OSError as exc:
+                if exc.errno != errno.ENAMETOOLONG:
+                    raise
         # Truncated supplemental names, e.g. "...supplemental-met.json".
         try:
             matches = sorted(base.parent.glob(f"{name}.supplemental-me*.json"))

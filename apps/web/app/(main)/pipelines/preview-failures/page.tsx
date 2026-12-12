@@ -38,20 +38,17 @@ export default function PreviewFailuresPage() {
       {isAdmin && error && <KxErrorBanner detail={error.message} onRetry={() => void refetch()} />}
       {isAdmin && data && (
         <>
-          <p className="kx-lede">A file returns to the preview queue when its NAS source changes.</p>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <caption className={styles.caption}>Files with a recorded preview failure</caption>
-              <thead><tr><th scope="col">Path on NAS</th><th scope="col">Recorded error</th><th scope="col">Original</th></tr></thead>
+              <thead><tr><th scope="col">Path on NAS</th><th scope="col">Recorded error</th><th scope="col">Details</th></tr></thead>
               <tbody>
                 {failures.map(file => (
                   <tr key={file.photo_id}>
-                    <td className={styles.filename}>
-                      <Link href={`/pipelines?file=${encodeURIComponent(file.photo_id)}`}>{file.relative_path}</Link>
-                    </td>
+                    <td className={styles.filename}>{file.relative_path}</td>
                     <td>{file.reason}</td>
-                    <td><a href={`${BACKEND}/photos/${encodeURIComponent(file.photo_id)}/local?variant=original`}
-                      target="_blank" rel="noopener noreferrer">Open original</a></td>
+                    <td><Link href={`/pipelines?file=${encodeURIComponent(file.photo_id)}`}
+                      aria-label={`Processing details for ${file.relative_path}`}>View details</Link></td>
                   </tr>
                 ))}
               </tbody>

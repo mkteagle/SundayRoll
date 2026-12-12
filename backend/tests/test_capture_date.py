@@ -520,6 +520,12 @@ class SidecarNamingTests(unittest.TestCase):
             self.assertIsNone(capture.taken_at)
             self.assertIsNone(capture.error)
 
+    def test_valid_image_survives_an_overlong_sidecar_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            photo = self._photo(d, "photo_" + "a" * 240 + ".jpg")
+            capture = extract(photo)
+            self.assertIsNone(capture.error)
+
 
 class YearOnlyFolderTests(unittest.TestCase):
     """A stated year with an assumed day beats no date at all.
