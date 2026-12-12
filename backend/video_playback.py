@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from threading import Lock
 import time
 
 import throttle
@@ -20,6 +21,10 @@ RESERVE_BYTES = 2 * 1024**3
 # Keep a rendition available during playback even if another job fills the cache.
 ACTIVE_SECONDS = 6 * 60 * 60
 RETRY_SECONDS = 24 * 60 * 60
+QUICK_SOURCE_BYTES = 128 * 1024**2
+PREWARM_TIMEOUT = 90
+_space_lock = Lock()
+_reserved_space = {}
 
 
 def source_key(photo_id: str, source: Path) -> str:
@@ -47,7 +52,11 @@ def enqueue(photo_id: str, source: Path, key: str) -> None:
     ROOT.mkdir(parents=True, exist_ok=True)
     job = ROOT / f"{key}.json"
     if job.exists():
-        return
+        try:
+            os.utime(job, None)
+            return
+        except FileNotFoundError:
+            pass
     with tempfile.NamedTemporaryFile(mode="w", dir=ROOT, suffix=".tmp") as handle:
         json.dump({"photo_id": photo_id, "source": str(source)}, handle)
         handle.flush()
@@ -112,44 +121,44 @@ def prepare(photo_id: str, source: Path, key: str, *, evict: bool = True) -> Non
         return
     # Reserve space for the bitrate cap plus the MP4 index and faststart pass.
     required = int(duration * 340_000) + 2 * 1024**2
-    if not make_room(required, evict=evict):
-        return
-
-    details = subprocess.check_output([
-        "ffprobe", "-v", "error", "-select_streams", "V:0", "-show_entries",
-        "stream=color_transfer", "-of", "default=noprint_wrappers=1:nokey=1", str(source),
-    ], text=True, timeout=30)
-    hdr = details.strip() in {"arib-std-b67", "smpte2084"}
-
-    with tempfile.TemporaryDirectory(dir=ROOT, suffix=".encoding") as staging:
-        temporary = Path(staging) / "video.mp4"
-        video_preview.render(playback_command(source, temporary, hdr), temporary, timeout=3600)
-        if source_key(photo_id, source) != key:
+    with _space_lock:
+        if not make_room(required + sum(_reserved_space.values()), evict=evict):
             return
-        if temporary.stat().st_size >= original_size:
-            skipped.touch()
-            return
-        temporary.replace(ROOT / f"{key}.mp4")
+        _reserved_space[key] = required
+    try:
+        details = subprocess.check_output([
+            "ffprobe", "-v", "error", "-select_streams", "V:0", "-show_entries",
+            "stream=color_transfer", "-of", "default=noprint_wrappers=1:nokey=1", str(source),
+        ], text=True, timeout=30)
+        hdr = details.strip() in {"arib-std-b67", "smpte2084"}
+
+        with tempfile.TemporaryDirectory(dir=ROOT, suffix=".encoding") as staging:
+            temporary = Path(staging) / "video.mp4"
+            video_preview.render(playback_command(source, temporary, hdr), temporary,
+                                 timeout=3600 if evict else PREWARM_TIMEOUT)
+            if source_key(photo_id, source) != key:
+                return
+            if temporary.stat().st_size >= original_size:
+                skipped.touch()
+                return
+            with _space_lock:
+                temporary.replace(ROOT / f"{key}.mp4")
+    finally:
+        with _space_lock:
+            _reserved_space.pop(key)
 
 
 def pending(main, *, prewarm: bool):
-    for job in sorted(ROOT.glob("*.json"), key=lambda path: path.stat().st_mtime):
-        try:
-            data = json.loads(job.read_text())
-            yield data["photo_id"], Path(data["source"]), job.stem, True
-        except (ValueError, TypeError, KeyError) as error:
-            print(f"[playback] invalid job {job.stem}: {type(error).__name__}", flush=True)
-        finally:
-            job.unlink(missing_ok=True)
     if prewarm:
         storage = main.LocalStorageProvider(main.PHOTO_STORAGE_ROOT)
         for row in main.db_query("""
             SELECT p.id::text AS photo_id, pc.provider_key
             FROM photos p
             JOIN photo_copies pc ON pc.photo_id=p.id AND pc.provider='nas' AND pc.status='available'
-            WHERE p.media_kind='video'
+            WHERE p.media_kind='video' AND pc.byte_size <= %s
+              AND (p.duration_seconds IS NULL OR p.duration_seconds <= %s)
             ORDER BY COALESCE(p.taken_at, '0001-01-01'::timestamptz) DESC, p.id DESC LIMIT 24
-        """):
+        """, (QUICK_SOURCE_BYTES, PREWARM_TIMEOUT)):
             source = storage.resolve_local_path(row["provider_key"])
             if source:
                 try:
@@ -157,35 +166,75 @@ def pending(main, *, prewarm: bool):
                 except FileNotFoundError:
                     continue
                 yield row["photo_id"], source, key, False
+        return
+
+    jobs = [(job.stat().st_mtime_ns, job) for job in ROOT.glob("*.json")]
+    for _, job in sorted(jobs, reverse=True):
+        try:
+            data = json.loads(job.read_text())
+            yield data["photo_id"], Path(data["source"]), job.stem, True
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            print(f"[playback] invalid job {job.stem}: {type(error).__name__}", flush=True)
+            job.unlink(missing_ok=True)
+
+
+async def encode(photo_id, source, key, requested):
+    try:
+        await asyncio.to_thread(prepare, photo_id, source, key, evict=requested)
+    except (OSError, subprocess.SubprocessError, video_preview.VideoPreviewError) as error:
+        marker = "skip" if requested else "prewarm-skip"
+        (ROOT / f"{key}.{marker}").touch()
+        print(f"[playback] {photo_id}: {type(error).__name__}", flush=True)
+    finally:
+        if requested:
+            (ROOT / f"{key}.json").unlink(missing_ok=True)
 
 
 async def run(main):
-    """Run one low-priority encode at a time in the existing NAS video worker."""
+    """Reserve a playback slot for smaller requests while a large video encodes."""
     if not main.PHOTO_STORAGE_ROOT or os.environ.get("KINDRED_APP_REVIEW") == "1":
         return
+    slots: dict[bool, tuple[str, asyncio.Task]] = {}
     next_prewarm = 0
+    ROOT.mkdir(parents=True, exist_ok=True)
+    for path in ROOT.glob("*.encoding"):
+        shutil.rmtree(path)
     while True:
         try:
-            ROOT.mkdir(parents=True, exist_ok=True)
-            prewarm = time.monotonic() >= next_prewarm
-            if prewarm:
-                next_prewarm = time.monotonic() + 300
-                for path in ROOT.glob("*.skip"):
-                    if time.time() - path.stat().st_mtime >= RETRY_SECONDS:
-                        path.unlink()
-                for path in ROOT.glob("*.encoding"):
-                    shutil.rmtree(path)
-            for photo_id, source, key, requested in pending(main, prewarm=prewarm):
-                if not requested and any(ROOT.glob("*.json")):
-                    break
+            for large, (_, task) in list(slots.items()):
+                if task.done():
+                    del slots[large]
+                    task.result()
+            for photo_id, source, key, requested in pending(main, prewarm=False):
+                if any(key == active_key for active_key, _ in slots.values()):
+                    continue
                 if cached(key) or (ROOT / f"{key}.skip").exists():
+                    (ROOT / f"{key}.json").unlink(missing_ok=True)
+                    continue
+                try:
+                    large = source.stat().st_size > QUICK_SOURCE_BYTES
+                except FileNotFoundError:
+                    (ROOT / f"{key}.json").unlink(missing_ok=True)
+                    continue
+                if large in slots:
                     continue
                 await throttle.wait_for_capacity()
-                try:
-                    await asyncio.to_thread(prepare, photo_id, source, key, evict=requested)
-                except (OSError, subprocess.SubprocessError, video_preview.VideoPreviewError) as error:
-                    (ROOT / f"{key}.skip").touch()
-                    print(f"[playback] {photo_id}: {type(error).__name__}", flush=True)
+                slots[large] = key, asyncio.create_task(encode(photo_id, source, key, requested))
+                if len(slots) == 2:
+                    break
+            if time.monotonic() >= next_prewarm:
+                next_prewarm = time.monotonic() + 300
+                for pattern in ("*.skip", "*.prewarm-skip"):
+                    for path in ROOT.glob(pattern):
+                        if time.time() - path.stat().st_mtime >= RETRY_SECONDS:
+                            path.unlink()
+                if not slots:
+                    for photo_id, source, key, requested in pending(main, prewarm=True):
+                        if cached(key) or any((ROOT / f"{key}.{marker}").exists() for marker in ("skip", "prewarm-skip")):
+                            continue
+                        await throttle.wait_for_capacity()
+                        slots[False] = key, asyncio.create_task(encode(photo_id, source, key, requested))
+                        break
         except Exception as error:
             # A transient catalog/cache failure must not cancel the Flickr loops.
             print(f"[playback] queue unavailable: {type(error).__name__}", flush=True)

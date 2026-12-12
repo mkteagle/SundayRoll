@@ -1,6 +1,8 @@
+import asyncio
 import json
 import shutil
 import subprocess
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 import pytest
@@ -10,6 +12,46 @@ import video_playback
 PHOTO = "deadbeef-0000-4000-8000-deadbeef0000"
 URL = f"/photos/{PHOTO}/local?variant=original"
 TOKEN = "test+session"
+
+
+def test_small_playback_request_starts_while_a_large_encode_is_running(tmp_path, monkeypatch):
+    cache = tmp_path / "playback"
+    large, small = tmp_path / "large.mov", tmp_path / "small.mov"
+    large.write_bytes(b"x" * 80)
+    small.write_bytes(b"x" * 32)
+    monkeypatch.setattr(video_playback, "ROOT", cache)
+    monkeypatch.setattr(video_playback, "QUICK_SOURCE_BYTES", 64)
+
+    async def exercise():
+        large_started, small_started = asyncio.Event(), asyncio.Event()
+
+        async def wait_for_capacity():
+            pass
+
+        async def encode(_photo_id, source, _key, _requested):
+            if source == large:
+                large_started.set()
+                await asyncio.Future()
+            else:
+                await large_started.wait()
+                small_started.set()
+
+        monkeypatch.setattr(video_playback, "encode", encode)
+        monkeypatch.setattr(video_playback.throttle, "wait_for_capacity", wait_for_capacity)
+        large_key = video_playback.source_key(PHOTO, large)
+        small_key = video_playback.source_key(PHOTO, small)
+        video_playback.enqueue(PHOTO, small, small_key)
+        video_playback.enqueue(PHOTO, large, large_key)
+        worker = asyncio.create_task(video_playback.run(SimpleNamespace(PHOTO_STORAGE_ROOT=str(tmp_path))))
+        try:
+            await asyncio.wait_for(small_started.wait(), timeout=1)
+            assert (cache / f"{large_key}.json").exists()
+        finally:
+            worker.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await worker
+
+    asyncio.run(exercise())
 
 
 @pytest.fixture
