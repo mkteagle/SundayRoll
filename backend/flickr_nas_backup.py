@@ -15,16 +15,42 @@ import sqlite3
 import tempfile
 import time
 
+import httpx
 import psycopg2
 
 from discover_nas_library import save_status
 from flickr_match_worker import fingerprint_stat, record_match
 from flickr_backup_policy import IMAGE_FORMATS, IMAGE_MAX_BYTES, VIDEO_FORMATS, VIDEO_MAX_BYTES
+from flickr_upload_response import FlickrUploadUnavailable
 from storage.local import LocalStorageProvider
 import throttle
 
 STATUS_FILE = "worker-status/flickr-nas-backup-status.json"
 ZERO_UUID = "00000000-0000-0000-0000-000000000000"
+DEFAULT_CONCURRENCY = 4
+MAX_CONCURRENCY = 8
+
+
+class UploadGate:
+    def __init__(self, concurrency):
+        self.slots = asyncio.Semaphore(concurrency)
+        self.admission = asyncio.Lock()
+        self.resume_at = 0.0
+        self.in_flight = 0
+        self.peak_in_flight = 0
+
+    async def wait(self, report):
+        # Serialize admission so a pressure pause or Flickr cooldown blocks
+        # every new transfer while in-flight uploads finish normally.
+        while True:
+            cooldown = self.resume_at - time.monotonic()
+            if cooldown > 0:
+                report("retrying", waiting=True)
+                await asyncio.sleep(cooldown)
+            await throttle.wait_for_capacity()
+            if time.monotonic() >= self.resume_at:
+                return
+
 
 def pending(query, cursor, limit, new_since=None, registered_since=None, *,
             source_folders=(), exclude_recent_since=None, photo_ids=None):
@@ -73,7 +99,7 @@ def supported(row):
     return suffix in IMAGE_FORMATS and row["byte_size"] <= IMAGE_MAX_BYTES
 
 
-async def copy_to_flickr(main, storage, creds, row, attempts):
+async def copy_to_flickr(main, storage, creds, row, attempts, *, upload_client):
     source = storage.resolve_local_path(row["provider_key"])
     if source is None or source.stat().st_size != row["byte_size"]:
         return "retry"
@@ -106,7 +132,7 @@ async def copy_to_flickr(main, storage, creds, row, attempts):
                 await asyncio.to_thread(shutil.copyfile, source, upload_source)
             photo_id = await asyncio.wait_for(main._upload_to_flickr(
                 str(upload_source), name, row["title"] or "", row["description"] or "",
-                creds, privacy="private", tags=tag, deduplicate=True,
+                creds, privacy="private", tags=tag, deduplicate=True, upload_client=upload_client,
             ), timeout=600)
     if row["media_kind"] == "video":
         info = (await main.flickr_api({"method": "flickr.photos.getInfo", "photo_id": photo_id}, creds)).get("photo", {})
@@ -118,8 +144,8 @@ async def copy_to_flickr(main, storage, creds, row, attempts):
     if before != fingerprint_stat(source.stat()):
         return "retry"
     try:
-        saved = record_match(main.db_query, creds["user_id"], photo_id,
-                             row, None, row["byte_size"])
+        saved = await asyncio.to_thread(record_match, main.db_query, creds["user_id"], photo_id,
+                                        row, None, row["byte_size"])
     except psycopg2.errors.UniqueViolation:
         return "duplicate_already_in_flickr"
     return "linked" if saved else "link_needs_review"
@@ -138,7 +164,8 @@ def finish_job(query, job, retry_after):
               (job["photo_id"], job["version"]), fetch=False)
 
 
-async def back_up(main, args, checkpoint, cursor, counters, report, *, priority=False, session=None):
+async def back_up(main, args, checkpoint, cursor, counters, report, *, gate, upload_client,
+                  priority=False, session=None):
     connected = main.get_flickr_credentials()
     if not connected or not connected.get("verified"):
         raise RuntimeError("The household Flickr destination must be verified")
@@ -155,7 +182,7 @@ async def back_up(main, args, checkpoint, cursor, counters, report, *, priority=
             session.update(owner=owner, expires=time.monotonic() + 300)
     storage = LocalStorageProvider(os.environ["PHOTO_STORAGE_ROOT"], os.environ["PHOTO_LIBRARY_ROOT"])
     jobs, retries = {}, {}
-    limit = min(4, args.batch_size) if session is not None else args.batch_size
+    limit = min(max(4, args.concurrency * 4), args.batch_size) if session is not None else args.batch_size
     unscoped = not (args.source_folder or args.new_since or args.exclude_recent_since)
     if priority:
         if unscoped:
@@ -182,47 +209,67 @@ async def back_up(main, args, checkpoint, cursor, counters, report, *, priority=
                         (owner, photo_id, retries[photo_id]))
         by_id = {row["photo_id"]: row for row in rows}
         rows = [by_id[key] for key in dict.fromkeys([*jobs, *retries]) if key in by_id]
-    for row in rows:
-        photo_id, stamp = row["photo_id"], row["updated_at"].isoformat()
-        previous = checkpoint.execute("""
-            SELECT outcome, attempts, retry_after FROM checked
-            WHERE owner=? AND photo_id=? AND source_stamp=?
-        """, (owner, photo_id, stamp)).fetchone()
-        cursor = photo_id
-        if previous and (previous[0] != "retry" or previous[2] > time.time()):
-            if photo_id in jobs:
-                finish_job(main.db_query, jobs[photo_id], previous[2] if previous[0] == "retry" else None)
-            continue
-        attempts = (previous[1] if previous else 0) + 1
-        retry_delay = min(86400, 300 * 2**min(attempts - 1, 9))
-        retry_after = int(time.time()) + retry_delay
-        receipt = (owner, photo_id, stamp)
-        if not supported(row):
-            outcome = "unsupported"
-        elif not args.apply:
-            outcome = "eligible"
-        else:
-            await throttle.wait_for_capacity()
-            with checkpoint:
-                checkpoint.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?,?,?,?)",
-                                   (*receipt, "retry", attempts, retry_after))
-            try:
-                outcome = await copy_to_flickr(main, storage, connected, row, attempts)
-            except Exception as error:
-                print(f"Flickr backup will retry after {type(error).__name__}", flush=True)
-                outcome = "retry"
-            retry_after = int(time.time()) + retry_delay
-        counters[outcome] += 1
-        if args.apply:
-            with checkpoint:
-                checkpoint.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?,?,?,?)",
-                                   (*receipt, outcome, attempts, retry_after))
-            if photo_id in jobs:
-                finish_job(main.db_query, jobs[photo_id], retry_after if outcome == "retry" else None)
-            report("backing_up")
-            if outcome != "unsupported":
-                await asyncio.sleep(args.item_delay)
-    return cursor if rows else None
+
+    async def process(row):
+        async with gate.slots:
+            photo_id, stamp = row["photo_id"], row["updated_at"].isoformat()
+            previous = checkpoint.execute("""
+                SELECT outcome, attempts, retry_after FROM checked
+                WHERE owner=? AND photo_id=? AND source_stamp=?
+            """, (owner, photo_id, stamp)).fetchone()
+            if previous and (previous[0] != "retry" or previous[2] > time.time()):
+                if photo_id in jobs:
+                    finish_job(main.db_query, jobs[photo_id], previous[2] if previous[0] == "retry" else None)
+                return
+            attempts = (previous[1] if previous else 0) + 1
+            retry_delay = min(86400, 300 * 2**min(attempts - 1, 9))
+            receipt = (owner, photo_id, stamp)
+            if not supported(row):
+                outcome = "unsupported"
+            elif not args.apply:
+                outcome = "eligible"
+            else:
+                async with gate.admission:
+                    await gate.wait(report)
+                    # Keep the intent durable so a crash always rechecks the
+                    # Flickr backup tag before sending the file again.
+                    with checkpoint:
+                        checkpoint.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?,?,?,?)",
+                                           (*receipt, "retry", attempts, int(time.time()) + retry_delay))
+                    gate.in_flight += 1
+                    gate.peak_in_flight = max(gate.peak_in_flight, gate.in_flight)
+                try:
+                    report("backing_up")
+                    outcome = await copy_to_flickr(main, storage, connected, row, attempts,
+                                                   upload_client=upload_client)
+                except FlickrUploadUnavailable as error:
+                    retry_delay = max(retry_delay, error.retry_after)
+                    gate.resume_at = max(gate.resume_at, time.monotonic() + error.retry_after)
+                    outcome = "retry"
+                    print(f"Flickr upload cooldown: {error.retry_after}s", flush=True)
+                except Exception as error:
+                    print(f"Flickr backup will retry after {type(error).__name__}", flush=True)
+                    outcome = "retry"
+                finally:
+                    gate.in_flight -= 1
+            counters[outcome] += 1
+            if args.apply:
+                retry_after = int(time.time()) + retry_delay
+                with checkpoint:
+                    checkpoint.execute("INSERT OR REPLACE INTO checked VALUES (?,?,?,?,?,?)",
+                                       (*receipt, outcome, attempts, retry_after))
+                if photo_id in jobs:
+                    finish_job(main.db_query, jobs[photo_id], retry_after if outcome == "retry" else None)
+                report("backing_up")
+                if outcome != "unsupported":
+                    await asyncio.sleep(args.item_delay)
+
+    # Finish the entire selected batch before advancing the archive cursor,
+    # even when the last item in the batch uploads before an earlier one.
+    async with asyncio.TaskGroup() as tasks:
+        for row in rows:
+            tasks.create_task(process(row))
+    return rows[-1]["photo_id"] if rows else None
 
 
 async def run(args):
@@ -243,49 +290,56 @@ async def run(args):
             checkpoint.execute("CREATE TABLE IF NOT EXISTS archive_cursor (id INTEGER PRIMARY KEY, photo_id TEXT)")
             os.chmod(args.checkpoint, 0o600)
             counts = Counter()
+            gate = UploadGate(args.concurrency)
             saved = checkpoint.execute('SELECT photo_id FROM archive_cursor WHERE id=1').fetchone() if args.watch else None
             cursor = saved[0] if saved else ZERO_UUID
             session = {} if args.watch else None
             resume_archive = 0
 
             def report(phase, waiting=False):
+                if phase == "backing_up" and time.monotonic() < gate.resume_at:
+                    phase, waiting = "retrying", True
                 save_status(args.status, dict(
                     running=phase == "backing_up", complete=phase == "caught_up",
                     phase=phase, waiting=waiting, completed=sum(counts.values()), matched=counts["linked"],
                     skipped=sum(counts[name] for name in ("unsupported","video_needs_review","link_needs_review")),
-                    failed=counts["retry"],
+                    failed=counts["retry"], workers=args.concurrency,
+                    in_flight=gate.in_flight, peak_in_flight=gate.peak_in_flight,
                 ))
 
-            while True:
-                report("backing_up")
-                try:
-                    if args.watch and args.apply:
-                        queued = await back_up(main, args, checkpoint, ZERO_UUID, counts, report,
-                                               priority=True, session=session)
-                    else:
-                        queued = None
-                    if time.monotonic() >= resume_archive:
-                        cursor = await back_up(main, args, checkpoint, cursor, counts, report, session=session)
-                        if args.watch:
-                            with checkpoint:
-                                checkpoint.execute('INSERT OR REPLACE INTO archive_cursor VALUES (1,?)',
-                                                   (cursor or ZERO_UUID,))
-                        if cursor is None:
-                            if not args.watch:
-                                report("caught_up")
-                                print(dict(counts), flush=True)
-                                return
-                            cursor = ZERO_UUID
-                            resume_archive = time.monotonic() + 300
-                    elif not queued:
-                        report("caught_up")
-                        await asyncio.sleep(5)
-                except FlickrUnavailable as error:
-                    if not args.watch:
-                        raise
-                    print(f"Flickr connection will retry after {error}", flush=True)
-                    report("retrying", waiting=True)
-                    await asyncio.sleep(30)
+            limits = httpx.Limits(max_connections=args.concurrency, max_keepalive_connections=args.concurrency)
+            async with httpx.AsyncClient(timeout=3600, limits=limits) as upload_client:
+                while True:
+                    report("backing_up")
+                    try:
+                        if args.watch and args.apply:
+                            queued = await back_up(main, args, checkpoint, ZERO_UUID, counts, report,
+                                                   priority=True, session=session, gate=gate, upload_client=upload_client)
+                        else:
+                            queued = None
+                        if time.monotonic() >= resume_archive:
+                            cursor = await back_up(main, args, checkpoint, cursor, counts, report, session=session,
+                                                       gate=gate, upload_client=upload_client)
+                            if args.watch:
+                                with checkpoint:
+                                    checkpoint.execute('INSERT OR REPLACE INTO archive_cursor VALUES (1,?)',
+                                                       (cursor or ZERO_UUID,))
+                            if cursor is None:
+                                if not args.watch:
+                                    report("caught_up")
+                                    print(dict(counts), flush=True)
+                                    return
+                                cursor = ZERO_UUID
+                                resume_archive = time.monotonic() + 300
+                        elif not queued:
+                            report("caught_up")
+                            await asyncio.sleep(5)
+                    except FlickrUnavailable as error:
+                        if not args.watch:
+                            raise
+                        print(f"Flickr connection will retry after {error}", flush=True)
+                        report("retrying", waiting=True)
+                        await asyncio.sleep(30)
 
 
 def parse_cutoff(value):
@@ -301,6 +355,9 @@ if __name__ == "__main__":
     parser.add_argument("--watch", action="store_true")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--item-delay", type=float, default=1)
+    parser.add_argument("--concurrency", type=int,
+                        default=os.environ.get("SUNDAYROLL_FLICKR_CONCURRENCY", DEFAULT_CONCURRENCY),
+                        help="Maximum simultaneous Flickr uploads (default: 4)")
     parser.add_argument("--checkpoint", type=Path, default=Path("/app/flickr-backup/backup.sqlite"))
     parser.add_argument("--status", type=Path, default=Path("/app/data") / STATUS_FILE)
     # Accept the retired options so existing worker invocations can be upgraded in place.
@@ -325,4 +382,6 @@ if __name__ == "__main__":
         parser.error("--exclude-recent-since requires --source-folder")
     if not 1 <= options.batch_size <= 128 or options.item_delay < 0:
         parser.error("Invalid batch size or item delay")
+    if not 1 <= options.concurrency <= MAX_CONCURRENCY:
+        parser.error(f"Concurrency must be between 1 and {MAX_CONCURRENCY}")
     asyncio.run(run(options))

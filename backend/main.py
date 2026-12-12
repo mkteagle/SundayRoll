@@ -3226,10 +3226,12 @@ async def _upload_to_flickr(
     *,
     tags: str | None = None,
     deduplicate: bool = False,
+    upload_client: httpx.AsyncClient | None = None,
 ) -> str:
     """Stream a single file from disk to Flickr using the admin's OAuth credentials.
     Returns the Flickr photo ID. Caller is responsible for cleaning up file_path.
     """
+    from contextlib import nullcontext
     import hmac
     import hashlib
     import time as _t
@@ -3329,7 +3331,8 @@ async def _upload_to_flickr(
         # videos and other large media remain streamed from disk.
         upload_body = f.read() if converted_heic else f
         files = {"photo": (filename, upload_body, content_type)}
-        async with httpx.AsyncClient(timeout=3600) as client:
+        client_context = nullcontext(upload_client) if upload_client is not None else httpx.AsyncClient(timeout=3600)
+        async with client_context as client:
             resp = await client.post(
                 upload_url,
                 data=flickr_params,
@@ -3338,8 +3341,11 @@ async def _upload_to_flickr(
             )
 
     if deduplicate:
-        from flickr_upload_response import duplicate_photo_id
+        from flickr_upload_response import FlickrUploadUnavailable, duplicate_photo_id, upload_retry_delay
 
+        retry_after = upload_retry_delay(resp.status_code, resp.text, resp.headers.get("Retry-After"))
+        if retry_after is not None:
+            raise FlickrUploadUnavailable(retry_after)
         existing = duplicate_photo_id(resp.text)
         if existing:
             info = await flickr_api({"method": "flickr.photos.getInfo", "photo_id": existing}, creds)
