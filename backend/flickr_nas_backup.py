@@ -38,6 +38,7 @@ class UploadGate:
         self.resume_at = 0.0
         self.in_flight = 0
         self.peak_in_flight = 0
+        self.waiting_for_nas = False
 
     async def wait(self, report):
         # Serialize admission so a pressure pause or Flickr cooldown blocks
@@ -47,7 +48,12 @@ class UploadGate:
             if cooldown > 0:
                 report("retrying", waiting=True)
                 await asyncio.sleep(cooldown)
-            await throttle.wait_for_capacity()
+            pressure = throttle.read_pressure()
+            self.waiting_for_nas = pressure is not None and pressure.hurting
+            try:
+                await throttle.wait_for_capacity()
+            finally:
+                self.waiting_for_nas = False
             if time.monotonic() >= self.resume_at:
                 return
 
@@ -295,20 +301,43 @@ async def run(args):
             cursor = saved[0] if saved else ZERO_UUID
             session = {} if args.watch else None
             resume_archive = 0
+            phase = "starting"
+            phase_waiting = False
+            instance = os.environ.get("HOSTNAME")
 
-            def report(phase, waiting=False):
-                if phase == "backing_up" and time.monotonic() < gate.resume_at:
-                    phase, waiting = "retrying", True
+            def write_status():
+                current_phase, is_waiting = phase, phase_waiting
+                if gate.waiting_for_nas:
+                    current_phase, is_waiting = "waiting_for_nas", True
+                elif phase == "backing_up" and time.monotonic() < gate.resume_at:
+                    current_phase, is_waiting = "retrying", True
                 save_status(args.status, dict(
-                    running=phase == "backing_up", complete=phase == "caught_up",
-                    phase=phase, waiting=waiting, completed=sum(counts.values()), matched=counts["linked"],
+                    running=current_phase == "backing_up", complete=current_phase == "caught_up",
+                    phase=current_phase, waiting=is_waiting, completed=sum(counts.values()), matched=counts["linked"],
                     skipped=sum(counts[name] for name in ("unsupported","video_needs_review","link_needs_review")),
                     failed=counts["retry"], workers=args.concurrency,
-                    in_flight=gate.in_flight, peak_in_flight=gate.peak_in_flight,
+                    in_flight=gate.in_flight, peak_in_flight=gate.peak_in_flight, instance=instance,
                 ))
 
-            limits = httpx.Limits(max_connections=args.concurrency, max_keepalive_connections=args.concurrency)
-            async with httpx.AsyncClient(timeout=3600, limits=limits) as upload_client:
+            def report(current_phase, waiting=False):
+                nonlocal phase, phase_waiting
+                phase = current_phase
+                phase_waiting = waiting
+                write_status()
+
+            async def heartbeat():
+                next_log = time.monotonic() + 60
+                while True:
+                    await asyncio.sleep(15)
+                    write_status()
+                    now = time.monotonic()
+                    if now >= next_log:
+                        print(f"Flickr progress: {counts['linked']} linked, {counts['retry']} retries, "
+                              f"{gate.in_flight}/{args.concurrency} jobs in flight", flush=True)
+                        next_log = now + 60
+
+            async def watch_uploads(upload_client):
+                nonlocal cursor, resume_archive
                 while True:
                     report("backing_up")
                     try:
@@ -340,6 +369,18 @@ async def run(args):
                         print(f"Flickr connection will retry after {error}", flush=True)
                         report("retrying", waiting=True)
                         await asyncio.sleep(30)
+
+            limits = httpx.Limits(max_connections=args.concurrency, max_keepalive_connections=args.concurrency)
+            async with httpx.AsyncClient(timeout=3600, limits=limits) as upload_client:
+                if not args.watch:
+                    await watch_uploads(upload_client)
+                    return
+                async with asyncio.TaskGroup() as tasks:
+                    status_task = tasks.create_task(heartbeat())
+                    try:
+                        await watch_uploads(upload_client)
+                    finally:
+                        status_task.cancel()
 
 
 def parse_cutoff(value):

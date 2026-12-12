@@ -1,0 +1,62 @@
+name: sundayroll-flickr
+
+services:
+  flickr-upload:
+    container_name: sundayroll-flickr-upload
+    image: ${SUNDAYROLL_FLICKR_IMAGE:?Set the upload image tag}
+    build:
+      context: ${SUNDAYROLL_FLICKR_BACKEND:-../../backend}
+      dockerfile: Dockerfile.flickr
+      args:
+        SUNDAYROLL_API_IMAGE: ${SUNDAYROLL_API_IMAGE:?Set the existing NAS API image}
+    init: true
+    restart: unless-stopped
+    user: "${SUNDAYROLL_FLICKR_UID:?Set the checkpoint owner's UID}:${SUNDAYROLL_FLICKR_GID:?Set the checkpoint owner's GID}"
+    cpus: 2
+    mem_limit: 2g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      DATABASE_URL: ${RAILWAY_DATABASE_URL:?Set the catalog database URL}
+      FLICKR_API_KEY: ${FLICKR_API_KEY:?Set the existing Flickr API key}
+      FLICKR_SECRET: ${FLICKR_SECRET:?Set the existing Flickr API secret}
+      KINDRED_HOUSEHOLD_FLICKR_USER_ID: ${KINDRED_HOUSEHOLD_FLICKR_USER_ID:-}
+      PHOTO_LIBRARY_ROOT: /data/library
+      PHOTO_STORAGE_ROOT: /data/originals
+      SUNDAYROLL_FLICKR_CONCURRENCY: ${SUNDAYROLL_FLICKR_CONCURRENCY:-4}
+    entrypoint: [python, -u, /app/flickr_nas_backup.py]
+    command:
+      - --watch
+      - --apply
+      - --status
+      - /status/flickr-nas-backup-status.json
+    volumes:
+      - ${NAS_LIBRARY_SOURCE:?Set the NAS originals path}:/data/library:ro
+      - ${KINDRED_DATA_ROOT:?Set the NAS data path}/photos/originals:/data/originals:ro
+      - ${KINDRED_DATA_ROOT:?Set the NAS data path}/backend/worker-status:/status
+      - type: bind
+        source: ${SUNDAYROLL_FLICKR_CHECKPOINT:?Set the existing checkpoint directory}
+        target: /app/flickr-backup
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, os, time
+          from pathlib import Path
+          path = Path("/status/flickr-nas-backup-status.json")
+          with path.open() as report:
+              status = json.load(report)
+              age = time.time() - os.fstat(report.fileno()).st_mtime
+          if status.get("instance") != os.environ["HOSTNAME"] or age > 60:
+              raise SystemExit("Upload worker heartbeat is missing or stale")
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
