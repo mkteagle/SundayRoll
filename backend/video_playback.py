@@ -161,7 +161,7 @@ def pending(main, *, prewarm: bool):
 
 async def run(main):
     """Run one low-priority encode at a time in the existing NAS video worker."""
-    if not main.PHOTO_STORAGE_ROOT or main.APP_REVIEW_READ_ONLY:
+    if not main.PHOTO_STORAGE_ROOT or os.environ.get("KINDRED_APP_REVIEW") == "1":
         return
     next_prewarm = 0
     while True:
