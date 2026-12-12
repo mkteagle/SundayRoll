@@ -6656,6 +6656,43 @@ def get_pipelines(request: FastAPIRequest, user=Depends(get_current_user)):
     return {'pipelines': result}
 
 
+_flickr_coverage_lock = threading.Lock()
+
+
+def _pipeline_flickr_owner() -> str | None:
+    connection = get_flickr_credentials()
+    if not connection or not connection.get("verified"):
+        return None
+    return connection["user_id"]
+
+
+@app.get("/pipelines/flickr-coverage")
+def get_pipeline_flickr_coverage(user=Depends(get_current_user)):
+    from pipeline_catalog import flickr_coverage
+
+    owner = _pipeline_flickr_owner()
+    if not owner:
+        return {"coverage": None}
+    key = f"flickr_pipeline_coverage:{owner}"
+    with _flickr_coverage_lock:
+        coverage = get_cached(key, ttl_seconds=300)
+        if coverage is None:
+            coverage = flickr_coverage(db_query, owner)
+            set_cached(key, coverage)
+    return {"coverage": coverage}
+
+
+@app.get("/pipelines/files/{photo_id}")
+def get_pipeline_file(photo_id: uuid.UUID, admin=Depends(require_admin)):
+    from pipeline_catalog import file_progress
+
+    report = file_progress(db_query, str(photo_id), _pipeline_flickr_owner(),
+                           os.environ.get("KINDRED_R2_BUCKET") or None)
+    if report is None:
+        raise HTTPException(404, "No NAS original is registered for this item")
+    return report
+
+
 @app.get("/admin/indexing-progress")
 def get_admin_indexing_progress(request: FastAPIRequest, admin=Depends(require_admin)):
     """Expose live NAS worker progress to signed-in household admins."""

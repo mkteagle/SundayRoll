@@ -1,78 +1,72 @@
 import type { Pipeline } from "@/components/kx/use-library";
 
-export type Stage = "nas" | "preview" | "r2" | "flickr" | "outcome";
-export type LoadState = "loading" | "unavailable" | "ready";
+export const libraryStages = [
+  { key: "discovery", title: "Find originals", description: "Register photos and videos from the NAS.", unit: "registered" },
+  { key: "previews", title: "Prepare previews", description: "Create previews and read capture dates for each file.", unit: "ready" },
+  { key: "r2", title: "Publish thumbnails", description: "Make prepared thumbnails available to the website.", unit: "published" },
+] as const;
 
-export const stageLabels: Record<Stage, string> = {
-  nas: "Register on NAS",
-  preview: "Prepare photo",
-  r2: "Publish thumbnail",
-  flickr: "Send to Flickr",
-  outcome: "Record outcome",
+export type LibraryStage = typeof libraryStages[number];
+export type PipelineStatus = { label: string; tone: "ok" | "active" | "warning" | "quiet" };
+
+const waitingLabels: Record<string, string> = {
+  checking_completion: "Checking remaining work",
+  counting_thumbnails: "Counting thumbnails",
+  preparing_nas_catalog: "Preparing the NAS catalog",
+  queued: "Queued",
+  reading_flickr: "Reading Flickr inventory",
+  reconciling: "Checking published thumbnails",
+  restoring_flickr_albums: "Restoring Flickr albums",
+  retrying: "Waiting to retry",
+  waiting_for_capacity: "Waiting for NAS capacity",
+  waiting_for_discovery: "Waiting for discovery",
+  waiting_for_flickr_batch: "Between Flickr batches",
+  waiting_for_flickr_downloads: "Waiting for Flickr downloads",
+  waiting_for_flickr_match: "Waiting for Flickr matching",
+  waiting_for_previews: "Waiting for previews",
 };
 
-type StageDetail = { title: string; label: string; description: string };
-
-export const stageDetails: Record<Stage, StageDetail> = {
-    nas: {
-      title: "Discovery walks the folders",
-      label: "Disk and folders",
-      description: "Each registered photo or video can start preview and Flickr work while discovery continues.",
-    },
-    preview: {
-      title: "Each photo gets its own preview",
-      label: "Per photo",
-      description: "The worker reads each original, saves its preview and capture metadata, and queues its thumbnail for R2.",
-    },
-    r2: {
-      title: "R2 receives previews as they are ready",
-      label: "Per photo",
-      description: "Each preview can publish as soon as it is ready. Failed uploads retry separately.",
-    },
-    flickr: {
-      title: "The Flickr worker sends one file at a time",
-      label: "Throughput limit",
-      description: "This branch starts when a photo is registered. Transfers, format conversion, video processing, and retry lookups can add time. The worker also pauses between attempts.",
-    },
-    outcome: {
-      title: "Flickr counts cover the worker's run",
-      label: "No backup total",
-      description: "The worker reports linked files and retry outcomes. Failed photos retry when their next attempt is due. This worker does not report a total for the full backup.",
-    },
-};
-
-const fmt = new Intl.NumberFormat("en-US");
-
-export function stageWorkers(pipelines: readonly Pipeline[]) {
-  const keyed = new Map(pipelines.map((pipeline) => [pipeline.key, pipeline]));
-  const flickr = ["flickr_backup", "flickr_recent_backup", "flickr_scoped_backup"].map((key) => keyed.get(key));
-  const backup = flickr.find((worker) => worker && !worker.stale) ?? flickr.find(Boolean);
-  return { nas: keyed.get("discovery"), preview: keyed.get("previews"), r2: keyed.get("r2"), flickr: backup, outcome: backup };
+export function pipelineStatus(pipeline?: Pipeline): PipelineStatus {
+  if (!pipeline) return { label: "No report", tone: "quiet" };
+  const { phase, stage, stale, running, complete } = pipeline;
+  if (stale) return { label: "Report overdue", tone: "warning" };
+  if (phase === "complete_with_errors") return { label: "Completed with errors", tone: "warning" };
+  if (phase === "needs_review" || phase === "reconciliation_needed") return { label: "Needs review", tone: "warning" };
+  if (phase === "failed" || stage === "failed") return { label: "Worker failed", tone: "warning" };
+  if (phase === "stopped") return { label: "Stopped", tone: "warning" };
+  if (complete || phase === "caught_up") return { label: "Caught up", tone: "ok" };
+  const label = phase ? waitingLabels[phase] : undefined;
+  if (label) return { label, tone: running ? "active" : "quiet" };
+  if (running) return { label: "Working", tone: "active" };
+  return { label: "Waiting", tone: "quiet" };
 }
 
-export function stageSummary(stage: Stage, worker: Pipeline | undefined, load: LoadState): string {
-  if (!worker) {
-    if (load === "loading") return "Loading status…";
-    return load === "unavailable" ? "Status unavailable" : "No worker report";
+export function libraryOverview(reports: ReadonlyMap<string, Pipeline>): PipelineStatus & { detail: string } {
+  const stages = libraryStages.map(stage => ({ stage, report: reports.get(stage.key) }));
+  const warning = stages.filter(({ report }) => pipelineStatus(report).tone === "warning");
+  if (warning.length) {
+    return {
+      label: "Needs attention",
+      tone: "warning",
+      detail: warning.map(({ stage, report }) => `${stage.title} · ${pipelineStatus(report).label.toLowerCase()}`).join(" / "),
+    };
   }
-  if (worker.stale) return "Last report is out of date";
-  if (stage === "nas") return `${fmt.format(worker.done)} registered`;
-  if (stage === "preview") return `${fmt.format(worker.done)} previews ready`;
-  if (stage === "r2") return (worker.complete || worker.phase === "caught_up") ? "Caught up" : `${fmt.format(worker.done)} uploaded`;
-  if (stage === "outcome") return `${fmt.format(worker.done)} linked this run`;
-  if (worker.running && worker.rate_per_minute && worker.rate_per_minute > 0) {
-    return `About ${worker.rate_per_minute.toLocaleString("en-US", { maximumSignificantDigits: 2 })} links/min recently`;
+  const active = stages.filter(({ report }) => pipelineStatus(report).tone === "active");
+  if (active.length) {
+    return { label: "Indexing library", tone: "active", detail: active.map(({ stage }) => stage.title).join(" · ") };
   }
-  if (worker.running) return "Working now";
-  if (worker.phase === "retrying") return "Waiting to retry";
-  if (worker.phase === "needs_review") return "Review needed";
-  if (worker.phase === "caught_up" || worker.complete) return "Caught up";
-  return "Waiting";
+  if (stages.every(({ report }) => pipelineStatus(report).tone === "ok")) {
+    return { label: "Library is caught up", tone: "ok", detail: "All three stages are current." };
+  }
+  return stages.some(({ report }) => report)
+    ? { label: "Waiting on the indexer", tone: "quiet", detail: "See the stage reports below for details." }
+    : { label: "Waiting for worker reports", tone: "quiet", detail: "No indexing reports are available yet." };
 }
 
-export const workflowEdges = {
-  discovery: "Photo registered",
-  preview: "Preview ready",
-  nas: "Photo registered",
-  flickr: "Flickr responds",
-};
+export function backupReport(pipelines: readonly Pipeline[]) {
+  const rank = ["flickr_backup", "flickr_recent_backup", "flickr_scoped_backup"];
+  const backups = rank.flatMap(key => pipelines.filter(worker => worker.key === key));
+  return backups.find(worker => !worker.stale && worker.running)
+    ?? backups.find(worker => !worker.stale)
+    ?? backups[0];
+}

@@ -116,7 +116,8 @@ export interface Pipeline {
   rate_per_minute: number | null;
   eta: string;
   measured_at: string | null;
-  phase?: string;
+  phase?: string | null;
+  stage?: string | null;
 }
 
 /**

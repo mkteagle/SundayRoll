@@ -1,138 +1,100 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { NavIcon } from "@/components/kx/icons";
 import type { Pipeline } from "@/components/kx/use-library";
-import { stageDetails, stageLabels, stageSummary, stageWorkers, workflowEdges, type LoadState, type Stage } from "./workflow-model";
+import { NavIcon } from "@/components/kx/icons";
+import { libraryOverview, libraryStages, pipelineStatus, type LibraryStage, type PipelineStatus } from "./workflow-model";
 import styles from "./workflow.module.css";
 
-const stageIcons: Record<Stage, string> = {
-  nas: "M4 6h16v12H4z M4 13h16 M7 16h2",
-  preview: "M3 4h18v16H3z M3 17l5-5 4 4 3-3 6 6 M15 8h.01",
+const number = new Intl.NumberFormat();
+const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+const icons: Record<LibraryStage["key"], string> = {
+  discovery: "M3 6h7l2 2h9v11H3z",
+  previews: "M3 4h18v16H3z M3 17l5-5 4 4 3-3 6 6 M15 8h.01",
   r2: "M6 18a4 4 0 0 1-.6-8A6.5 6.5 0 0 1 18 9a4.5 4.5 0 0 1 1 9 M12 21V12m-3 3 3-3 3 3",
-  flickr: "M4 15v4h16v-4 M12 16V4m-4 4 4-4 4 4",
-  outcome: "M4 6h10 M4 12h6 M4 18h8 M14 12l2 2 4-5",
 };
 
-function Arrow({ edge, from = false }: { edge: string; from?: boolean }) {
-  return (
-    <div className={styles.arrow} data-from={from}>
-      <span>{edge}</span><i aria-hidden="true" />
-    </div>
-  );
+export function Status({ status }: { status: PipelineStatus }) {
+  return <span className={styles.status} data-tone={status.tone}>{status.label}</span>;
 }
 
-function Report({ worker, stage }: { worker: Pipeline; stage: Stage }) {
-  const showProgress = worker.percent != null && worker.total != null && worker.total > 0;
+export function ReportTime({ value }: { value?: string | null }) {
+  if (!value || !Number.isFinite(Date.parse(value))) return null;
+  return <time dateTime={value}>{timestamp.format(new Date(value))}</time>;
+}
+
+export function WorkerReport({ worker }: { worker: Pipeline }) {
+  const metrics = [
+    worker.failed ? `${number.format(worker.failed)} failed attempts` : "",
+    worker.running && worker.rate_per_minute ? `${number.format(Math.round(worker.rate_per_minute))}/min` : "",
+    worker.running && worker.eta ? `${worker.eta} left` : "",
+  ].filter(Boolean);
   return (
     <div className={styles.report}>
-      <div>{worker.detail}</div>
-      {stage === "outcome" && !!worker.failed && <div>{worker.failed.toLocaleString("en-US")} retry outcomes in this run</div>}
-      {showProgress && (
-        <div className={styles.progress}>
-          <progress aria-label={worker.label} value={worker.percent!} max={100} />
-          <span>{worker.percent}%{worker.eta && worker.running ? ` · ${worker.eta} left` : ""}</span>
-        </div>
-      )}
-      {worker.measured_at && !Number.isNaN(Date.parse(worker.measured_at)) && (
-        <div className={styles.reportTime}>Reported <time dateTime={worker.measured_at}>{new Date(worker.measured_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</time></div>
-      )}
+      <div className={styles.reportHead}><strong>{worker.label}</strong><Status status={pipelineStatus(worker)} /></div>
+      <p>{worker.detail}</p>
+      <p>{number.format(worker.done)}{worker.total !== null && ` of ${number.format(worker.total)}`}{metrics.length > 0 && ` · ${metrics.join(" · ")}`}</p>
+      <ReportTime value={worker.measured_at} />
     </div>
   );
 }
 
-export function IndexerWorkflow({ pipelines, load }: { pipelines: readonly Pipeline[]; load: LoadState }) {
-  const [selected, setSelected] = useState<Stage>("preview");
-  const chartRef = useRef<HTMLDivElement>(null);
-  const pathRef = useRef<SVGPathElement>(null);
-  const workers = stageWorkers(pipelines);
-  const detail = stageDetails[selected];
-  const report = workers[selected];
-
-  useEffect(() => {
-    const chart = chartRef.current;
-    const path = pathRef.current;
-    const source = chart?.querySelector('[data-stage="nas"]');
-    const [topArrow, bottomArrow] = chart?.querySelectorAll('[data-from="true"] i') ?? [];
-    if (!chart || !path || !source || !topArrow || !bottomArrow) return;
-
-    const draw = () => {
-      const origin = chart.getBoundingClientRect();
-      const node = source.getBoundingClientRect();
-      const top = topArrow.getBoundingClientRect();
-      const bottom = bottomArrow.getBoundingClientRect();
-      if (!top.width || !bottom.width) {
-        path.removeAttribute("d");
-        return;
-      }
-      const branch = top.left - origin.left;
-      const sourceY = node.top - origin.top + node.height / 2;
-      const topY = top.top - origin.top + top.height / 2;
-      const bottomY = bottom.top - origin.top + bottom.height / 2;
-      const forkY = Math.min(bottomY, Math.max(topY, sourceY));
-      path.setAttribute("d", `M ${node.right - origin.left} ${sourceY} H ${branch} V ${forkY} M ${branch} ${topY} V ${bottomY}`);
-    };
-    draw();
-    const observer = new ResizeObserver(draw);
-    [chart, source, topArrow, bottomArrow].forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
-  }, []);
-
-  function stageButton(stage: Stage) {
-    return (
-      <button
-        type="button"
-        data-stage={stage}
-        className={styles.stage}
-        aria-pressed={stage === selected}
-        aria-controls="indexer-stage-detail"
-        onClick={() => setSelected(stage)}
-      >
-        <span className={styles.stageLabel}><NavIcon d={stageIcons[stage]} size={16} />{stageLabels[stage]}</span>
-        <span className={styles.stageSummary}>
-          {stageSummary(stage, workers[stage], load)}
-        </span>
-      </button>
-    );
-  }
-
+function StageRow({ stage, worker }: { stage: LibraryStage; worker?: Pipeline }) {
+  const { key, title, description, unit } = stage;
+  const status = pipelineStatus(worker);
+  const previewFailures = key === "previews" ? worker?.failed ?? 0 : 0;
+  const progress = worker?.percent;
+  const showProgress = progress != null && worker?.total != null && worker.total > 0;
   return (
-    <section className={styles.workflow} aria-label="Indexer workflow">
-      <header className={styles.header}>
-        <div>
-          <h2>Photo workflow</h2>
-          <p>Each photo moves through the library and Flickr independently.</p>
+    <li className={styles.stage} data-tone={status.tone}>
+      <div className={styles.stageIcon}><NavIcon d={icons[key]} size={20} /></div>
+      <div className={styles.stageBody}>
+        <div className={styles.stageHead}>
+          <h3>{title}</h3>
+          <Status status={status} />
         </div>
+        <p className={styles.stageDescription}>{description}</p>
+        {worker && (
+          <>
+            <div className={styles.stageMetrics}>
+              <strong>{number.format(worker.done)} {unit}</strong>
+              {worker.remaining != null && worker.remaining > 0 && <span>{number.format(worker.remaining)} remaining</span>}
+              {previewFailures > 0 && <span className={styles.issue}>{number.format(previewFailures)} failed</span>}
+              {!!worker.excluded && <span>{number.format(worker.excluded)} excluded</span>}
+              {worker.running && !!worker.rate_per_minute && <span>{number.format(Math.round(worker.rate_per_minute))}/min</span>}
+            </div>
+            {showProgress && (
+              <div className={styles.stageProgress}>
+                <progress value={progress} max={100} aria-label={`${title} · ${previewFailures ? "files checked" : "progress"}`} />
+                <span>{progress}%{previewFailures > 0 ? " checked" : ""}</span>
+              </div>
+            )}
+            <details className={styles.stageDetail}>
+              <summary>Report details</summary>
+              <p>{worker.detail}</p>
+              {worker.total !== null && <p>{number.format(worker.total)} {key === "r2" ? "thumbnails available for upload" : "files in this stage"}</p>}
+              <ReportTime value={worker.measured_at} />
+            </details>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function IndexerWorkflow({ reports }: { reports: ReadonlyMap<string, Pipeline> }) {
+  const overview = libraryOverview(reports);
+  return (
+    <section aria-labelledby="library-indexing-title" className={styles.card}>
+      <header className={styles.cardHeading}>
+        <h2 id="library-indexing-title">Library indexing</h2>
+        <p>Each file can move ahead as soon as its previous step is ready.</p>
       </header>
-      <div className={styles.chart} ref={chartRef}>
-        <svg className={styles.fork} aria-hidden="true"><path ref={pathRef} fill="none" stroke="currentColor" /></svg>
-        {stageButton("nas")}
-        <div className={styles.lane}>
-          <h3>Library and thumbnails</h3>
-          <div className={styles.track}>
-            <Arrow edge={workflowEdges.discovery} from />
-            {stageButton("preview")}
-            <Arrow edge={workflowEdges.preview} />
-            {stageButton("r2")}
-          </div>
-        </div>
-        <div className={styles.lane}>
-          <h3>Optional Flickr copy</h3>
-          <div className={styles.track}>
-            <Arrow edge={workflowEdges.nas} from />
-            {stageButton("flickr")}
-            <Arrow edge={workflowEdges.flickr} />
-            {stageButton("outcome")}
-          </div>
-        </div>
+      <div className={styles.overview} data-tone={overview.tone} aria-live="polite">
+        <Status status={overview} />
+        <span>{overview.detail}</span>
       </div>
-      <div className={styles.detail} id="indexer-stage-detail">
-        <div aria-live="polite">
-          <div className={styles.detailTitle}><h3>{detail.title}</h3><span>{detail.label}</span></div>
-          <p>{detail.description}</p>
-        </div>
-        {report && <Report worker={report} stage={selected} />}
-      </div>
+      <ol className={styles.stages}>
+        {libraryStages.map(stage => <StageRow key={stage.key} stage={stage} worker={reports.get(stage.key)} />)}
+      </ol>
     </section>
   );
 }

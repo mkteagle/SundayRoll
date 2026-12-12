@@ -1,38 +1,46 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pipeline } from "../components/kx/use-library";
-import { stageSummary, stageWorkers, workflowEdges } from "../app/(main)/pipelines/workflow-model";
+import { backupReport, libraryOverview, libraryStages, pipelineStatus } from "../app/(main)/pipelines/workflow-model";
 
 function worker(key: string, changes: Partial<Pipeline> = {}): Pipeline {
   return {
     key, label: key, detail: "", done: 0, total: null, percent: null, remaining: null,
-    running: true, rate_per_minute: null, eta: "", measured_at: null, ...changes,
+    running: false, rate_per_minute: null, eta: "", measured_at: null, ...changes,
   };
 }
 
-test("shows reported counts and keeps Flickr's count scoped to this run", () => {
-  assert.equal(stageSummary("nas", worker("discovery", { done: 2576048 }), "ready"), "2,576,048 registered");
-  assert.equal(stageSummary("r2", worker("r2", { complete: true }), "ready"), "Caught up");
-  assert.equal(stageSummary("outcome", worker("flickr_backup", { done: 1889 }), "ready"), "1,889 linked this run");
-  assert.equal(stageSummary("flickr", worker("flickr_backup", { rate_per_minute: 9 }), "ready"), "About 9 links/min recently");
+test("shows the library stages in dependency order", () => {
+  assert.deepEqual(libraryStages.map(stage => stage.key), ["discovery", "previews", "r2"]);
 });
 
-test("distinguishes waiting, missing, and stale Flickr reports", () => {
-  assert.equal(stageSummary("flickr", worker("flickr_backup", { running: false, phase: "retrying" }), "ready"), "Waiting to retry");
-  assert.equal(stageSummary("outcome", worker("flickr_backup", { stale: true }), "ready"), "Last report is out of date");
-  assert.equal(stageSummary("outcome", undefined, "ready"), "No worker report");
-  assert.equal(stageSummary("outcome", undefined, "unavailable"), "Status unavailable");
-});
-
-test("uses the fresh backup worker and never counts the legacy matcher as uploads", () => {
-  const recent = worker("flickr_recent_backup", { done: 7 });
-  assert.equal(stageWorkers([worker("flickr_match"), worker("flickr_backup", { stale: true }), recent]).outcome, recent);
-  assert.equal(stageWorkers([worker("flickr_match")]).outcome, undefined);
-});
-
-test("shows individual photo events on both branches", () => {
-  assert.deepEqual(workflowEdges, {
-    discovery: "Photo registered", preview: "Preview ready",
-    nas: "Photo registered", flickr: "Flickr responds",
+test("surfaces the live preview failure even when the phase still says previews", () => {
+  const previews = worker("previews", { phase: "previews", stage: "failed" });
+  assert.deepEqual(pipelineStatus(previews), { label: "Worker failed", tone: "warning" });
+  assert.deepEqual(libraryOverview(new Map([["previews", previews]])), {
+    label: "Needs attention", tone: "warning", detail: "Prepare previews · worker failed",
   });
+});
+
+test("requires current reports from all library workers before showing caught up", () => {
+  const workers = libraryStages.map(({ key }) => [key, worker(key, { complete: true })] as const);
+  assert.equal(libraryOverview(new Map(workers)).label, "Library is caught up");
+  assert.equal(libraryOverview(new Map(workers.slice(0, 2))).label, "Waiting on the indexer");
+  assert.equal(pipelineStatus(worker("discovery", { complete: true, stale: true })).label, "Report overdue");
+});
+
+test("keeps backup status independent and prefers a current active transfer", () => {
+  const stopped = worker("flickr_backup", { stale: true });
+  const recent = worker("flickr_recent_backup", { running: true, done: 7 });
+  const reconciling = worker("flickr_match", { running: true });
+  assert.equal(backupReport([stopped, recent, reconciling]), recent);
+  assert.equal(backupReport([reconciling]), undefined);
+  assert.equal(libraryOverview(new Map([["flickr_backup", stopped]])).label, "Waiting for worker reports");
+});
+
+test("distinguishes a capacity pause from a failure", () => {
+  assert.deepEqual(pipelineStatus(worker("r2", { phase: "waiting_for_capacity" })), {
+    label: "Waiting for NAS capacity", tone: "quiet",
+  });
+  assert.equal(pipelineStatus(worker("r2", { phase: "reconciling" })).label, "Checking published thumbnails");
 });

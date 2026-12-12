@@ -19,14 +19,12 @@ import psycopg2
 
 from discover_nas_library import save_status
 from flickr_match_worker import fingerprint_stat, record_match
+from flickr_backup_policy import IMAGE_FORMATS, IMAGE_MAX_BYTES, VIDEO_FORMATS, VIDEO_MAX_BYTES
 from storage.local import LocalStorageProvider
 import throttle
 
 STATUS_FILE = "worker-status/flickr-nas-backup-status.json"
 ZERO_UUID = "00000000-0000-0000-0000-000000000000"
-IMAGE_FORMATS = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".tiff", ".tif", ".bmp"}
-VIDEO_FORMATS = {".mp4", ".mov", ".avi", ".wmv", ".mpeg", ".mpg", ".3gp", ".m2ts", ".ogg", ".ogv"}
-
 
 def pending(query, cursor, limit, new_since=None, registered_since=None, *,
             source_folders=(), exclude_recent_since=None, photo_ids=None):
@@ -71,8 +69,8 @@ def pending(query, cursor, limit, new_since=None, registered_since=None, *,
 def supported(row):
     suffix = Path(row["original_filename"] or row["provider_key"]).suffix.lower()
     if row["media_kind"] == "video":
-        return suffix in VIDEO_FORMATS and row["byte_size"] <= 1_000_000_000
-    return suffix in IMAGE_FORMATS and row["byte_size"] <= 200_000_000
+        return suffix in VIDEO_FORMATS and row["byte_size"] <= VIDEO_MAX_BYTES
+    return suffix in IMAGE_FORMATS and row["byte_size"] <= IMAGE_MAX_BYTES
 
 
 async def copy_to_flickr(main, storage, creds, row, attempts):
