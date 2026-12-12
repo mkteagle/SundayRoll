@@ -125,6 +125,7 @@
 .stageDescription { margin: 4px 0 12px; color: var(--ink-3); font-size: 13px; line-height: 1.45; }
 .stageMetrics { justify-content: flex-start; color: var(--ink-3); font-size: 12px; }
 .stageMetrics strong { color: var(--ink); font-size: 13px; }
+.reviewLink { color: var(--brand-link); text-decoration: underline; }
 
 .stageProgress {
   display: grid;

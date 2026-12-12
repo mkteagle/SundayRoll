@@ -6688,6 +6688,14 @@ def get_pipeline_flickr_coverage(user=Depends(get_current_user)):
     return {"coverage": coverage}
 
 
+@app.get("/pipelines/preview-failures")
+def get_preview_failures(after: uuid.UUID | None = None, limit: int = Query(50, ge=1, le=100),
+                         admin=Depends(require_admin)):
+    from preview_review import failures
+
+    return failures(db_query, str(after) if after else None, limit)
+
+
 @app.get("/pipelines/files/{photo_id}")
 def get_pipeline_file(photo_id: uuid.UUID, admin=Depends(require_admin)):
     from pipeline_catalog import file_progress

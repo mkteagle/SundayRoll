@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Pipeline } from "@/components/kx/use-library";
 import { NavIcon } from "@/components/kx/icons";
 import { libraryOverview, libraryStages, pipelineStatus, type LibraryStage, type PipelineStatus } from "./workflow-model";
@@ -37,7 +38,9 @@ export function WorkerReport({ worker }: { worker: Pipeline }) {
   );
 }
 
-function StageRow({ stage, worker }: { stage: LibraryStage; worker?: Pipeline }) {
+function StageRow({ stage, worker, allowPreviewReview }: {
+  stage: LibraryStage; worker?: Pipeline; allowPreviewReview: boolean;
+}) {
   const { key, title, description, unit } = stage;
   const status = pipelineStatus(worker);
   const previewFailures = key === "previews" ? worker?.failed ?? 0 : 0;
@@ -60,7 +63,11 @@ function StageRow({ stage, worker }: { stage: LibraryStage; worker?: Pipeline })
               {worker.remaining != null && worker.remaining > 0 && (
                 <span>{number.format(worker.remaining)} {checkingThumbnails ? "inventory entries to verify" : "queued"}</span>
               )}
-              {previewFailures > 0 && <span className={styles.issue}>{number.format(previewFailures)} need review</span>}
+              {previewFailures > 0 && (allowPreviewReview
+                ? <Link href="/pipelines/preview-failures" className={styles.reviewLink}>
+                    Review {number.format(previewFailures)} failures →
+                  </Link>
+                : <span className={styles.issue}>{number.format(previewFailures)} need review</span>)}
               {!!worker.excluded && <span>{number.format(worker.excluded)} excluded</span>}
               {worker.running && !!worker.rate_per_minute && <span>{number.format(Math.round(worker.rate_per_minute))}/min</span>}
             </div>
@@ -83,7 +90,9 @@ function StageRow({ stage, worker }: { stage: LibraryStage; worker?: Pipeline })
   );
 }
 
-export function IndexerWorkflow({ reports }: { reports: ReadonlyMap<string, Pipeline> }) {
+export function IndexerWorkflow({ reports, allowPreviewReview }: {
+  reports: ReadonlyMap<string, Pipeline>; allowPreviewReview: boolean;
+}) {
   const overview = libraryOverview(reports);
   return (
     <section aria-labelledby="library-indexing-title" className={styles.card}>
@@ -96,7 +105,8 @@ export function IndexerWorkflow({ reports }: { reports: ReadonlyMap<string, Pipe
         <span>{overview.detail}</span>
       </div>
       <ol className={styles.stages}>
-        {libraryStages.map(stage => <StageRow key={stage.key} stage={stage} worker={reports.get(stage.key)} />)}
+        {libraryStages.map(stage => <StageRow key={stage.key} stage={stage} worker={reports.get(stage.key)}
+          allowPreviewReview={allowPreviewReview} />)}
       </ol>
     </section>
   );

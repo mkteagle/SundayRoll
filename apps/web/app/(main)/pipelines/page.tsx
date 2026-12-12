@@ -64,7 +64,7 @@ export default function PipelinesPage() {
       {data && (
         <>
           <div className={styles.layout}>
-            <IndexerWorkflow reports={reports} />
+            <IndexerWorkflow reports={reports} allowPreviewReview={isAdmin} />
             <aside className={styles.sidebar}>
               <section className={styles.card} aria-labelledby="backup-status-title">
                 <header className={styles.cardHeading}>
