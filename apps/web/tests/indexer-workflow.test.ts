@@ -42,5 +42,8 @@ test("distinguishes a capacity pause from a failure", () => {
   assert.deepEqual(pipelineStatus(worker("r2", { phase: "waiting_for_capacity" })), {
     label: "Waiting for NAS capacity", tone: "quiet",
   });
-  assert.equal(pipelineStatus(worker("r2", { phase: "reconciling" })).label, "Checking published thumbnails");
+  assert.equal(pipelineStatus(worker("r2", { phase: "reconciling" })).label, "Checking thumbnail inventory");
+  assert.deepEqual(pipelineStatus(worker("r2", { phase: "caught_up", remaining: 2 })), {
+    label: "Inventory needs review", tone: "warning",
+  });
 });

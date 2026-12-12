@@ -41,6 +41,7 @@ function StageRow({ stage, worker }: { stage: LibraryStage; worker?: Pipeline })
   const { key, title, description, unit } = stage;
   const status = pipelineStatus(worker);
   const previewFailures = key === "previews" ? worker?.failed ?? 0 : 0;
+  const checkingThumbnails = key === "r2" && (worker?.phase === "reconciling" || worker?.phase === "caught_up");
   const progress = worker?.percent;
   const showProgress = progress != null && worker?.total != null && worker.total > 0;
   return (
@@ -56,8 +57,10 @@ function StageRow({ stage, worker }: { stage: LibraryStage; worker?: Pipeline })
           <>
             <div className={styles.stageMetrics}>
               <strong>{number.format(worker.done)} {unit}</strong>
-              {worker.remaining != null && worker.remaining > 0 && <span>{number.format(worker.remaining)} remaining</span>}
-              {previewFailures > 0 && <span className={styles.issue}>{number.format(previewFailures)} failed</span>}
+              {worker.remaining != null && worker.remaining > 0 && (
+                <span>{number.format(worker.remaining)} {checkingThumbnails ? "inventory entries to verify" : "queued"}</span>
+              )}
+              {previewFailures > 0 && <span className={styles.issue}>{number.format(previewFailures)} need review</span>}
               {!!worker.excluded && <span>{number.format(worker.excluded)} excluded</span>}
               {worker.running && !!worker.rate_per_minute && <span>{number.format(Math.round(worker.rate_per_minute))}/min</span>}
             </div>

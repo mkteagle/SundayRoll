@@ -15,7 +15,7 @@ const waitingLabels: Record<string, string> = {
   preparing_nas_catalog: "Preparing the NAS catalog",
   queued: "Queued",
   reading_flickr: "Reading Flickr inventory",
-  reconciling: "Checking published thumbnails",
+  reconciling: "Checking thumbnail inventory",
   restoring_flickr_albums: "Restoring Flickr albums",
   retrying: "Waiting to retry",
   waiting_for_capacity: "Waiting for NAS capacity",
@@ -23,6 +23,7 @@ const waitingLabels: Record<string, string> = {
   waiting_for_flickr_batch: "Between Flickr batches",
   waiting_for_flickr_downloads: "Waiting for Flickr downloads",
   waiting_for_flickr_match: "Waiting for Flickr matching",
+  waiting_for_nas: "Waiting for NAS capacity",
   waiting_for_previews: "Waiting for previews",
 };
 
@@ -34,6 +35,9 @@ export function pipelineStatus(pipeline?: Pipeline): PipelineStatus {
   if (phase === "needs_review" || phase === "reconciliation_needed") return { label: "Needs review", tone: "warning" };
   if (phase === "failed" || stage === "failed") return { label: "Worker failed", tone: "warning" };
   if (phase === "stopped") return { label: "Stopped", tone: "warning" };
+  if (pipeline.key === "r2" && phase === "caught_up" && (pipeline.remaining ?? 0) > 0) {
+    return { label: "Inventory needs review", tone: "warning" };
+  }
   if (complete || phase === "caught_up") return { label: "Caught up", tone: "ok" };
   const label = phase ? waitingLabels[phase] : undefined;
   if (label) return { label, tone: running ? "active" : "quiet" };
