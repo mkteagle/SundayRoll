@@ -1,5 +1,7 @@
 ARG SUNDAYROLL_API_IMAGE
 FROM ${SUNDAYROLL_API_IMAGE}
 
-WORKDIR /app
-COPY . /app/
+USER root
+WORKDIR /opt/sundayroll-flickr
+COPY . .
+RUN chmod -R a+rX /opt/sundayroll-flickr

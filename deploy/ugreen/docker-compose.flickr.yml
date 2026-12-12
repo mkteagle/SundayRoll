@@ -24,10 +24,12 @@ services:
       PHOTO_LIBRARY_ROOT: /data/library
       PHOTO_STORAGE_ROOT: /data/originals
       SUNDAYROLL_FLICKR_CONCURRENCY: ${SUNDAYROLL_FLICKR_CONCURRENCY:-4}
-    entrypoint: [python, -u, /app/flickr_nas_backup.py]
+    entrypoint: [python, -u, /opt/sundayroll-flickr/flickr_nas_backup.py]
     command:
       - --watch
       - --apply
+      - --checkpoint
+      - /checkpoint/backup.sqlite
       - --status
       - /status/flickr-nas-backup-status.json
     volumes:
@@ -36,7 +38,7 @@ services:
       - ${KINDRED_DATA_ROOT:?Set the NAS data path}/backend/worker-status:/status
       - type: bind
         source: ${SUNDAYROLL_FLICKR_CHECKPOINT:?Set the existing checkpoint directory}
-        target: /app/flickr-backup
+        target: /checkpoint
         bind:
           create_host_path: false
     healthcheck:
