@@ -113,10 +113,10 @@ services:
   video-worker:
     image: kindred-api:${KINDRED_REVISION:?Set KINDRED_REVISION}
     restart: unless-stopped
-    # ffmpeg happily takes every core it is given. Poster frames are the least
-    # urgent thing running, so it gets the smallest share.
+    # Two playback encodes share the same CPU quota to preserve browsing capacity.
     cpus: 2.0
-    mem_limit: 1g
+    mem_limit: 2g
+    memswap_limit: 3g
     command: ["python", "-u", "/app/video_queue.py"]
     depends_on:
       api:

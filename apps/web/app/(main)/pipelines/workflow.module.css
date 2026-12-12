@@ -204,7 +204,6 @@
 .coverage dt { color: var(--ink-3); font-size: 12px; }
 .coverage dd { margin: 0; color: var(--ink); font-weight: 650; font-size: 16px; }
 .backupReport { width: 100%; padding-top: 8px; margin-top: 2px; border-top: 1px solid var(--line); }
-.backupReport summary { margin-bottom: 6px; color: var(--brand-link); font-size: 12px; cursor: pointer; }
 .backupReport p { margin-top: 4px; }
 
 @media (max-width: 650px) {

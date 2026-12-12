@@ -105,6 +105,8 @@ export interface Pipeline {
   excluded?: number;
   failed?: number;
   skipped?: number;
+  workers?: number | null;
+  in_flight?: number | null;
   key: string;
   label: string;
   detail: string;

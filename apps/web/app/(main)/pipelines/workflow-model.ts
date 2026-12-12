@@ -10,6 +10,7 @@ export type LibraryStage = typeof libraryStages[number];
 export type PipelineStatus = { label: string; tone: "ok" | "active" | "warning" | "quiet" };
 
 const waitingLabels: Record<string, string> = {
+  backing_up: "Backing up to Flickr",
   checking_completion: "Checking remaining work",
   counting_thumbnails: "Counting thumbnails",
   preparing_nas_catalog: "Preparing the NAS catalog",

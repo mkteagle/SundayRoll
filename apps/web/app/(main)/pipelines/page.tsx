@@ -91,13 +91,17 @@ export default function PipelinesPage() {
                   ) : <p role="status">{coverageQuery.isError ? "Flickr totals are unavailable." :
                     coverageQuery.isPending ? "Loading Flickr totals…" : "No verified Flickr connection."}</p>}
                   {backup && (
-                    <details className={styles.backupReport}>
-                      <summary>Worker report</summary>
+                    <div className={styles.backupReport}>
                       <Status status={pipelineStatus(backup)} />
-                      <p>{backup.done.toLocaleString()} linked this run</p>
-                      {!!backup.failed && <p>{backup.failed.toLocaleString()} failed attempts</p>}
+                      <p>
+                        {backup.done.toLocaleString()} linked since startup
+                        {!backup.stale && backup.in_flight != null && !!backup.workers && (
+                          <> · {backup.in_flight} of {backup.workers} jobs in flight</>
+                        )}
+                      </p>
+                      {!!backup.failed && <p>{backup.failed.toLocaleString()} attempts marked for retry</p>}
                       <ReportTime value={backup.measured_at} />
-                    </details>
+                    </div>
                   )}
                 </div>
               </section>
