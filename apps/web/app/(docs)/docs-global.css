@@ -106,3 +106,12 @@
   padding-inline-start: 0.625rem;
   border-inline-start: 1px solid var(--line);
 }
+
+.kindred-docs .prose-no-margin.overflow-auto:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+:root:not([data-theme="dark"]) .kindred-docs .shiki code span[style*="#D73A49" i] {
+  color: #a52236;
+}
