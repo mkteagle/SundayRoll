@@ -4186,11 +4186,12 @@ dialog::backdrop { background: rgba(18, 18, 24, .6); backdrop-filter: blur(6px);
   margin-bottom: 6px;
 }
 .legal-content a {
-  color: var(--ember);
-  text-decoration: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .16em;
 }
 .legal-content a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 /* Features grid */
