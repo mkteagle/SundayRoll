@@ -65,7 +65,7 @@ function LoginForm() {
     <aside className="kr-login-story">
       <img className="kr-login-photo" src="/demo/photos/family-campfire-1.jpg" width="400" height="600" alt="" />
       <Link className="kr-login-wordmark" href="/" aria-label="Sunday Roll home">
-        <img src="/brand/sunday-roll-wordmark-dark.png" width="188" height="40" alt="" />
+        <img src="/brand/wordmark-dark-384.webp" width="188" height="40" alt="" />
       </Link>
       <div className="kr-login-story-copy">
         <div className="kr-story-title">Life happens.<br />Keep it close.</div>

@@ -29,7 +29,7 @@ export default function HomePage() {
         <nav aria-label="Main">
           <a href="#how-it-works">How it works</a>
           <a href="#self-hosting">Self-hosting</a>
-          <Link href="/login" className="kr-nav-signin">Sign in</Link>
+          <Link prefetch={false} href="/login" className="kr-nav-signin">Sign in</Link>
         </nav>
       </header>
 
@@ -39,14 +39,14 @@ export default function HomePage() {
             <h1 id="landing-title">One family photo library.</h1>
             <p>Keep your photos and videos together on your own NAS or server.</p>
             <div className="kr-landing-actions">
-              <Link className="kr-primary" href="/demo">Explore the demo <Arrow /></Link>
-              <Link className="kr-landing-setup-link" href={setupPath}>Set up Sunday Roll <Arrow /></Link>
+              <Link prefetch={false} className="kr-primary" href="/demo">Explore the demo <Arrow /></Link>
+              <Link className="kr-landing-setup-link" prefetch={false} href={setupPath}>Set up Sunday Roll <Arrow /></Link>
             </div>
           </div>
           <img
             className="kr-landing-hero-photo"
             src="/landing/picnic.webp"
-            srcSet="/landing/picnic-540.webp 540w, /landing/picnic.webp 930w"
+            srcSet="/landing/picnic-540.webp 540w, /landing/picnic-780.webp 780w, /landing/picnic.webp 930w"
             sizes="100vw"
             width="930"
             height="494"
@@ -66,15 +66,15 @@ export default function HomePage() {
           <div className="kr-landing-feature-grid">
             <article>
               <h3>Browse your memories.</h3>
-              <p><Link href="/docs/features/together">Find photos of two people together</Link>, or browse by date and place.</p>
+              <p><Link prefetch={false} href="/docs/features/together">Find photos of two people together</Link>, or browse by date and place.</p>
             </article>
             <article>
               <h3>Bring in your family.</h3>
-              <p><Link href="/docs/household/accounts">Invite your household</Link>. Everyone can browse and upload. Only <Link href="/docs/household/roles">admins</Link> can delete photos.</p>
+              <p><Link prefetch={false} href="/docs/household/accounts">Invite your household</Link>. Everyone can browse and upload. Only <Link prefetch={false} href="/docs/household/roles">admins</Link> can delete photos.</p>
             </article>
             <article>
               <h3>Keep what’s yours.</h3>
-              <p>Keep your originals on your storage. <Link href="/docs/features/upload">Import Google Takeout archives</Link> with the command-line tool.</p>
+              <p>Keep your originals on your storage. <Link prefetch={false} href="/docs/features/upload">Import Google Takeout archives</Link> with the command-line tool.</p>
             </article>
             <article>
               <h3>Take it anywhere.</h3>
@@ -86,8 +86,8 @@ export default function HomePage() {
         <section className="kr-landing-self-host" id="self-hosting" aria-labelledby="landing-self-host-title">
           <div className="kr-landing-container">
             <h2 id="landing-self-host-title">Self-host your family album.</h2>
-            <p>You’ll need a Docker-capable NAS or Linux server. Check the <Link href="/docs/getting-started/requirements">system requirements</Link> and review the <Link href="/docs/self-hosting/nas">NAS setup guide</Link> before importing your originals.</p>
-            <Link className="kr-primary" href={setupPath}>Set up Sunday Roll <Arrow /></Link>
+            <p>You’ll need a Docker-capable NAS or Linux server. Check the <Link prefetch={false} href="/docs/getting-started/requirements">system requirements</Link> and review the <Link prefetch={false} href="/docs/self-hosting/nas">NAS setup guide</Link> before importing your originals.</p>
+            <Link className="kr-primary" prefetch={false} href={setupPath}>Set up Sunday Roll <Arrow /></Link>
           </div>
         </section>
       </main>
@@ -99,7 +99,7 @@ export default function HomePage() {
         <span>A private home for your family’s photos and videos.</span>
         <nav aria-label="Legal">
           <a href="https://github.com/mkteagle/SundayRoll">Source code</a>
-          <Link href="/docs">Docs</Link>
+          <Link prefetch={false} href="/docs">Docs</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </nav>

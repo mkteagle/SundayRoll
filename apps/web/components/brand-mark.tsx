@@ -13,8 +13,8 @@ export function BrandMark({ className, size = 48 }: { className?: string; size?:
 export function BrandWordmark({ className, alt = "Sunday Roll" }: { className?: string; alt?: string }) {
   return (
     <>
-      <img src="/brand/sunday-roll-wordmark.png" alt={alt} className={className} data-mark-theme="light" />
-      <img src="/brand/sunday-roll-wordmark-dark.png" alt={alt} className={className} data-mark-theme="dark" />
+      <img src="/brand/wordmark-384.webp" alt={alt} className={className} data-mark-theme="light" />
+      <img src="/brand/wordmark-dark-384.webp" alt={alt} className={className} data-mark-theme="dark" />
     </>
   );
 }

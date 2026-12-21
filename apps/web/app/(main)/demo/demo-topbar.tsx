@@ -53,7 +53,7 @@ export function DemoTopbar() {
         <div className="nb-inner">
           {/* Brand */}
           <Link href="/demo" className="nb-brand">
-            <img src="/brand/sunday-roll-wordmark.png" alt="Sunday Roll" className="nb-logo" />
+            <img src="/brand/wordmark-384.webp" alt="Sunday Roll" className="nb-logo" />
           </Link>
 
           {/* Primary nav */}
