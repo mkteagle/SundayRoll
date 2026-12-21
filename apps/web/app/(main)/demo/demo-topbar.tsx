@@ -71,15 +71,8 @@ export function DemoTopbar() {
               );
             })}
 
-            {/* Timeline */}
-            <Link href="/demo" className={`nb-link ${pathname === "/demo/timeline" ? "is-active" : ""}`}>
-              Timeline
-            </Link>
-
-            {/* Locations */}
-            <Link href="/demo" className={`nb-link ${pathname === "/demo/locations" ? "is-active" : ""}`}>
-              Locations
-            </Link>
+            <Link href="/demo#recent" className="nb-link">Recent photos</Link>
+            <Link href="/docs/getting-started/installation" className="nb-link">Set up</Link>
 
             {/* More dropdown */}
             <div className="nb-dropdown" ref={moreRef}>
@@ -114,15 +107,6 @@ export function DemoTopbar() {
           {/* Right actions */}
           <div className="nb-actions">
             <DemoSearch />
-
-            {/* Notifications bell (static) */}
-            <button className="nb-icon-btn" aria-label="Notifications" title="Notifications">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                <path d="M13.73 21a2 2 0 01-3.46 0"/>
-              </svg>
-            </button>
 
             {/* User avatar */}
             <div className="nb-dropdown" ref={userRef}>

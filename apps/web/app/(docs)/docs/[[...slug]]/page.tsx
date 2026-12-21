@@ -1,3 +1,4 @@
+import { DocsTabTitle } from '@/components/docs-title';
 import { pageMetadata, origin } from '@/lib/public-site';
 import { source } from '@/lib/docs/source';
 import {
@@ -31,6 +32,7 @@ async function CachedArticle({ slug }: { slug?: string[] }) {
         '@context': 'https://schema.org', '@type': 'TechArticle',
         headline: page.data.title, description: page.data.description, url: origin + page.url,
       }).replace(/</g, '\\u003c') }} />
+      <DocsTabTitle title={page.data.title} />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
@@ -55,5 +57,5 @@ export async function generateMetadata(
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
-  return pageMetadata(page.url, page.data.title, page.data.description ?? 'SundayRoll documentation');
+  return { ...pageMetadata(page.url, page.data.title, page.data.description ?? 'SundayRoll documentation'), title: page.data.title };
 }

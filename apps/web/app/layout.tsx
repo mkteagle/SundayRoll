@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: {
     default: "Sunday Roll — Private Family Photo Library",
-    template: "%s | Sunday Roll",
+    template: "%s | SundayRoll",
   },
   description: "A calmer home for family photos, with people, places, and moments organized for the whole household.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://sundayroll.app"),

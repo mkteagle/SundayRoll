@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { DEMO_CATEGORIES, DEMO_STATS, DEMO_TIMELINE } from "./demo-data";
-import { photoThumb } from "@/lib/photo-url";
 
 const fmt = new Intl.NumberFormat();
 
@@ -85,7 +84,7 @@ export default function DemoLibraryPage() {
         })}
 
         {/* Recent photos grid */}
-        <section style={{ marginTop: 32 }}>
+        <section id="recent" style={{ marginTop: 32 }}>
           <div className="content-head" style={{ marginBottom: 12 }}>
             <div>
               <h2 style={{ margin: 0, fontFamily: "var(--display)", fontSize: 28 }}>
@@ -99,7 +98,7 @@ export default function DemoLibraryPage() {
           <div className="clip-results-grid">
             {DEMO_TIMELINE.flatMap((m) => m.photos).slice(0, 12).map((tp, i) => (
               <div key={i} className="clip-result-card">
-                <img src={photoThumb(tp)} alt="" />
+                <img src={tp.thumb_url} alt="" />
                 <div className="clip-result-info">
                   <span className="clip-result-title">{tp.photo_title}</span>
                   <span className="clip-result-score">{tp.date_taken}</span>
