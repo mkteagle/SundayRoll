@@ -36,10 +36,11 @@ export function PublicAnalytics() {
       const action = actions.get(link.getAttribute("href") ?? "");
       if (action) void analytics.then(client => client?.capture(action, { source_path: path }, { send_instantly: true }));
     }
-    document.addEventListener("click", onClick);
+    // Capture before client navigation replaces the source route and its listener.
+    document.addEventListener("click", onClick, true);
     return () => {
       active = false;
-      document.removeEventListener("click", onClick);
+      document.removeEventListener("click", onClick, true);
     };
   }, [path]);
   return null;
