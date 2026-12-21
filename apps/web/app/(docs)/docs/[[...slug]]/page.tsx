@@ -1,3 +1,4 @@
+import { pageMetadata, origin } from '@/lib/public-site';
 import { source } from '@/lib/docs/source';
 import {
   DocsBody,
@@ -26,6 +27,10 @@ async function CachedArticle({ slug }: { slug?: string[] }) {
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        '@context': 'https://schema.org', '@type': 'TechArticle',
+        headline: page.data.title, description: page.data.description, url: origin + page.url,
+      }).replace(/</g, '\\u003c') }} />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
@@ -50,8 +55,5 @@ export async function generateMetadata(
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
-  return {
-    title: page.data.title,
-    description: page.data.description,
-  };
+  return pageMetadata(page.url, page.data.title, page.data.description ?? 'SundayRoll documentation');
 }

@@ -154,6 +154,7 @@
   line-height: 1.4;
 }
 
+.kr-landing-self-host p a,
 .kr-landing-feature-grid a {
   color: var(--brand-link);
   text-decoration: underline;

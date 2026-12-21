@@ -12,7 +12,7 @@ export default function DemoLayout({
       <DemoTopbar />
       {children}
       {/* Demo mode indicator bar */}
-      <div style={{
+      <div role="region" aria-label="Demo status" style={{
         position: "fixed",
         bottom: 0,
         left: 0,
@@ -38,10 +38,10 @@ export default function DemoLayout({
         </svg>
         Demo mode
         <span style={{ opacity: 0.5, margin: "0 4px" }}>|</span>
-        <span style={{ opacity: 0.6, fontWeight: 500, textTransform: "none", letterSpacing: "normal" }}>
-          Mock data only. Everything resets on refresh.
+        <span style={{ opacity: 1, fontWeight: 500, textTransform: "none", letterSpacing: "normal" }}>
+          Sample photos only.
         </span>
-        <a href="/login" style={{ marginLeft: 12, color: "var(--gold-soft)", textDecoration: "none", fontWeight: 700 }}>
+        <a href="/login" style={{ marginLeft: 12, color: "#fff", textDecoration: "none", fontWeight: 700 }}>
           Sign in &rarr;
         </a>
       </div>

@@ -1383,6 +1383,7 @@ img {
   margin: 0 0 18px;
 }
 
+.content-head h1,
 .content-head h2 {
   margin: 0;
   font-family: var(--display);

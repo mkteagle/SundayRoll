@@ -1,3 +1,4 @@
+import { PublicAnalytics } from "@/components/public-analytics";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -6,13 +7,13 @@ export const metadata: Metadata = {
     template: "%s | Sunday Roll",
   },
   description: "A calmer home for family photos, with people, places, and moments organized for the whole household.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://sundayroll.app"),
   openGraph: {
     type: "website",
     siteName: "Sunday Roll",
     title: "Sunday Roll — Private Family Photo Library",
     description: "A calmer home for family photos, with people, places, and moments organized for the whole household.",
-    url: process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
+    url: process.env.NEXT_PUBLIC_BASE_URL || "https://sundayroll.app",
     images: [{ url: "/brand/sunday-roll-icon.png", width: 192, height: 192, alt: "Sunday Roll" }],
   },
   twitter: {
@@ -42,7 +43,7 @@ export default function RootLayout({
     // component never renders, so every screen sticks on its server-
     // rendered skeleton and no query ever runs.
     <html lang="en" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>{children}<PublicAnalytics /></body>
     </html>
   );
 }

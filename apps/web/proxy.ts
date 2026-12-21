@@ -1,23 +1,60 @@
+import { origin, isPublicPage } from "./lib/public-site";
+import { GET as notFoundPage } from "./app/404/route";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { decryptToken } from "@/lib/oauth";
 
 const RETIRED_HOST = "kindredphotos.app";
 
+const privateSections = new Set([
+  "activity",
+  "albums",
+  "animals",
+  "categories",
+  "colors",
+  "connect",
+  "duplicates",
+  "events",
+  "favorites",
+  "gallery",
+  "inbox",
+  "landmarks",
+  "live-photos",
+  "locations",
+  "objects",
+  "people",
+  "photos",
+  "pipelines",
+  "review",
+  "s",
+  "search",
+  "settings",
+  "shares",
+  "states",
+  "storage",
+  "sync",
+  "timeline",
+  "together",
+  "upload",
+  "vehicles",
+  "videos"
+]);
+
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.hostname === RETIRED_HOST) {
+  const { pathname, hostname } = request.nextUrl;
+  const safeMethod = request.method === "GET" || request.method === "HEAD";
+  if (hostname === RETIRED_HOST && (!safeMethod || !isPublicPage(pathname))) {
     return NextResponse.redirect("https://sundayroll.app/404", 303);
   }
 
   const session = request.cookies.get("kindred_session");
   const flickrToken = request.cookies.get("flickr_token");
-  const { pathname } = request.nextUrl;
+
 
   // Existing hosted sign-in sessions and native app callbacks still use this host.
-  if (request.nextUrl.hostname === "www.kindredphotos.app" &&
-      ((pathname === "/" && !session && !flickrToken) || pathname === "/privacy" ||
-       pathname === "/terms" || pathname === "/docs" || pathname.startsWith("/docs/"))) {
-    const canonical = new URL("https://sundayroll.app");
+  if (hostname === RETIRED_HOST || (hostname === "www.kindredphotos.app" &&
+      safeMethod && isPublicPage(pathname) && (pathname !== "/" || (!session && !flickrToken)))) {
+    const canonical = new URL(origin);
     canonical.pathname = pathname;
     canonical.search = request.nextUrl.search;
     return NextResponse.redirect(canonical, 308);
@@ -31,9 +68,7 @@ export function proxy(request: NextRequest) {
 
   // Allow: landing page, demo, login, join, reset, API routes, docs, static files
   if (
-    pathname === "/" ||
-    pathname === "/demo" ||
-    pathname.startsWith("/demo/") ||
+    isPublicPage(pathname) ||
     pathname === "/login" ||
     pathname === "/404" ||
     pathname === "/pair" ||
@@ -41,10 +76,7 @@ export function proxy(request: NextRequest) {
     pathname === "/.well-known/webauthn" ||
     pathname.startsWith("/join") ||
     pathname.startsWith("/reset") ||
-    pathname === "/privacy" ||
-    pathname === "/terms" ||
     pathname.startsWith("/api/") ||
-    pathname.startsWith("/docs") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
     pathname.startsWith("/screenshots") ||
@@ -56,6 +88,10 @@ export function proxy(request: NextRequest) {
   ) {
     return NextResponse.next();
   }
+
+  // Unknown public URLs must not look like a successful login page to crawlers.
+  const section = pathname.split("/")[1];
+  if (safeMethod && !privateSections.has(section)) return notFoundPage();
 
   // Allow if either session cookie or legacy flickr token exists
   if (!session && !flickrToken) {

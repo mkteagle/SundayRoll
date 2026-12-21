@@ -9,6 +9,7 @@ export default function DocsRootLayout({
 }) {
   return (
     <RootProvider
+      search={{ preload: false }}
       theme={{
         attribute: 'data-theme',
         storageKey: THEME_KEY,
@@ -16,7 +17,7 @@ export default function DocsRootLayout({
         enableSystem: false,
       }}
     >
-      <div className="kindred-docs">{children}</div>
+      <main className="kindred-docs">{children}</main>
     </RootProvider>
   );
 }

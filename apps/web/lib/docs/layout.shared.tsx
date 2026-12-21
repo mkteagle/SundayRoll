@@ -23,6 +23,5 @@ export function baseOptions(): BaseLayoutProps {
         external: true,
       },
     ],
-    githubUrl: 'https://github.com/mkteagle/SundayRoll',
   };
 }

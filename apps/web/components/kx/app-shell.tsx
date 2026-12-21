@@ -24,6 +24,8 @@ function isBareRoute(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/login" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
     pathname.startsWith("/join") ||
     pathname.startsWith("/reset") ||
     pathname.startsWith("/demo")

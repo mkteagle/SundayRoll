@@ -1,9 +1,14 @@
+import { origin, pageMetadata } from "@/lib/public-site";
 import Link from "next/link";
 import { NavIcon } from "@/components/kx/icons";
 import "./landing.css";
 
 const setupPath = "/docs/getting-started/installation";
 const appStore = "https://teag.me/r/9Ltt9LRG";
+
+const title = "SundayRoll — Self-hosted family photo library";
+const description = "Store family photos and videos on your own NAS or server. Give everyone a sign-in, search by people and places, and import Google Takeout archives.";
+export const metadata = pageMetadata("/", title, description);
 
 function Arrow() {
   return <NavIcon d="M4 12h15m-6-6 6 6-6 6" size={18} />;
@@ -12,9 +17,14 @@ function Arrow() {
 export default function HomePage() {
   return (
     <div className="kx kr-public kr-landing">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org", "@type": "SoftwareApplication", name: "SundayRoll",
+        url: origin + "/", applicationCategory: "MultimediaApplication", operatingSystem: "Web, iOS",
+        description, image: origin + "/landing/picnic.webp", softwareHelp: origin + "/docs",
+      }) }} />
       <header className="kr-public-nav kr-landing-container">
         <Link href="/" aria-label="Sunday Roll home">
-          <img src="/brand/sunday-roll-wordmark.png" width="154" height="33" alt="Sunday Roll" />
+          <img src="/brand/wordmark-384.webp" width="154" height="33" alt="Sunday Roll" />
         </Link>
         <nav aria-label="Main">
           <a href="#how-it-works">How it works</a>
@@ -26,16 +36,18 @@ export default function HomePage() {
       <main>
         <section aria-labelledby="landing-title">
           <div className="kr-landing-intro kr-landing-container">
-            <h1 id="landing-title">Every little thing, together.</h1>
-            <p>A private photo library for the people you love.</p>
+            <h1 id="landing-title">One family photo library.</h1>
+            <p>Keep your photos and videos together on your own NAS or server.</p>
             <div className="kr-landing-actions">
-              <Link className="kr-primary" href="/login">Open your library <Arrow /></Link>
+              <Link className="kr-primary" href="/demo">Explore the demo <Arrow /></Link>
               <Link className="kr-landing-setup-link" href={setupPath}>Set up Sunday Roll <Arrow /></Link>
             </div>
           </div>
           <img
             className="kr-landing-hero-photo"
             src="/landing/picnic.webp"
+            srcSet="/landing/picnic-540.webp 540w, /landing/picnic.webp 930w"
+            sizes="100vw"
             width="930"
             height="494"
             fetchPriority="high"
@@ -54,15 +66,15 @@ export default function HomePage() {
           <div className="kr-landing-feature-grid">
             <article>
               <h3>Browse your memories.</h3>
-              <p>Find photos and videos by people, albums, dates, and places.</p>
+              <p><Link href="/docs/features/together">Find photos of two people together</Link>, or browse by date and place.</p>
             </article>
             <article>
               <h3>Bring in your family.</h3>
-              <p>Invite family to your private library so everyone can keep and share together.</p>
+              <p><Link href="/docs/household/accounts">Invite your household</Link>. Everyone can browse and upload. Only <Link href="/docs/household/roles">admins</Link> can delete photos.</p>
             </article>
             <article>
               <h3>Keep what’s yours.</h3>
-              <p>Self-host on a NAS or your own server, with the originals on storage you control.</p>
+              <p>Keep your originals on your storage. <Link href="/docs/features/upload">Import Google Takeout archives</Link> with the command-line tool.</p>
             </article>
             <article>
               <h3>Take it anywhere.</h3>
@@ -74,7 +86,7 @@ export default function HomePage() {
         <section className="kr-landing-self-host" id="self-hosting" aria-labelledby="landing-self-host-title">
           <div className="kr-landing-container">
             <h2 id="landing-self-host-title">Self-host your family album.</h2>
-            <p>Run Sunday Roll on your own NAS or server and keep your family memories private, together, and in your control.</p>
+            <p>You’ll need a Docker-capable NAS or Linux server. Check the <Link href="/docs/getting-started/requirements">system requirements</Link> and review the <Link href="/docs/self-hosting/nas">NAS setup guide</Link> before importing your originals.</p>
             <Link className="kr-primary" href={setupPath}>Set up Sunday Roll <Arrow /></Link>
           </div>
         </section>
@@ -82,10 +94,12 @@ export default function HomePage() {
 
       <footer className="kr-public-footer kr-landing-container">
         <Link href="/" aria-label="Sunday Roll home">
-          <img src="/brand/sunday-roll-wordmark.png" width="108" height="23" alt="Sunday Roll" />
+          <img src="/brand/wordmark-384.webp" width="108" height="23" alt="Sunday Roll" />
         </Link>
         <span>A private home for your family’s photos and videos.</span>
         <nav aria-label="Legal">
+          <a href="https://github.com/mkteagle/SundayRoll">Source code</a>
+          <Link href="/docs">Docs</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </nav>

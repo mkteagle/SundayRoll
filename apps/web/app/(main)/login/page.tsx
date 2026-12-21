@@ -68,13 +68,13 @@ function LoginForm() {
         <img src="/brand/sunday-roll-wordmark-dark.png" width="188" height="40" alt="" />
       </Link>
       <div className="kr-login-story-copy">
-        <h1>Life happens.<br />Keep it close.</h1>
+        <div className="kr-story-title">Life happens.<br />Keep it close.</div>
         <p>A home for the moments you never want to lose.</p>
       </div>
     </aside>
     <main className="kr-login-main"><Link className="kr-back" href="/">← Back to Sunday Roll</Link><div className="kr-login-form">
       <img className="kr-login-mark" src="/brand/sunday-roll-icon.png" width="46" height="46" alt="" />
-      <h2>{rawReturn ? "Welcome back." : "Your people. Your place."}</h2><p>{returnPath === "/settings/integrations" ? "Use the sign-in method that already opens your library to manage connections." : "Sign in to your Sunday Roll library."}</p>
+      <h1>{rawReturn ? "Welcome back." : "Sign in to SundayRoll"}</h1><p>{returnPath === "/settings/integrations" ? "Use the sign-in method that already opens your library to manage connections." : "Use the account you created for your household."}</p>
       {message && <div className="kr-auth-error" role="alert">{message}</div>}
       {(supportsPasskeys || providers.data?.google || providers.data?.apple) && <><div className="kr-social-buttons">
         {supportsPasskeys && <button type="button" disabled={Boolean(passkeyBusy) || busy} onClick={() => void signInWithDevice()}>{passkeyBusy === "current" ? "Waiting for passkey…" : "Sign in with a passkey"}</button>}
